@@ -1233,7 +1233,7 @@ Environment=WAX_S3_ENDPOINT=https://s3.delo.sh
 ```
 These are committed `op://` references, referenced by item UUID as the global rule requires. Nothing is added to the repo `.env.op`, because the mise hook would materialize a plaintext password into `.env`.
 
-**1Password:** `deploy/provision-transcriptions` creates three DATABASE items in DeLoSecrets, shaped like "Candybar Postgres Role" (server, port, database, username, password, dsn):
+**DeLoSecrets:** `deploy/provision-transcriptions` creates three DATABASE items in DeLoSecrets, shaped like "Candybar Postgres Role" (server, port, database, username, password, dsn):
 - "Transcriptions Postgres Owner"
 - "Transcriptions Postgres App"
 - "Transcriptions Postgres RO"
@@ -1386,7 +1386,7 @@ Work on HeyMa `main` and commit and push after each step. Step 0 first: claim a 
 
 | # | File(s) | Work | Acceptance check |
 |---|---|---|---|
-| 1 | `deploy/provision-transcriptions` (new, `#!/usr/bin/python3`, dry run by default, modelled on `deploy/provision-inference`) | Find or create the three 1Password items. Pipe the B.1 SQL to `sudo -n -u postgres psql`. Print the item UUIDs. Idempotent: an existing role gets `ALTER ROLE … PASSWORD` from the vault. | After `--apply`, `psql "postgresql://transcriptions_app@localhost/transcriptions"` connects with the vault password; `\dx` shows vector 0.8.0 and pg_trgm 1.6; a second `--apply` changes nothing. |
+| 1 | `deploy/provision-transcriptions` (new, `#!/usr/bin/python3`, dry run by default, modelled on `deploy/provision-inference`) | Find or create the three DeLoSecrets items. Pipe the B.1 SQL to `sudo -n -u postgres psql`. Print the item UUIDs. Idempotent: an existing role gets `ALTER ROLE … PASSWORD` from the vault. | After `--apply`, `psql "postgresql://transcriptions_app@localhost/transcriptions"` connects with the vault password; `\dx` shows vector 0.8.0 and pg_trgm 1.6; a second `--apply` changes nothing. |
 | 2 | `src/wax/transcriptions/migrations/0001_core.sql`, `0002_search.sql`, `migrate.py`, `config.py`, `db.py`, `__init__.py` (stubs) | SQL exactly as in B.2 and C.4; runner as in D.10 | `wax transcripts migrate` applies 2 files, a re-run applies 0, and `SELECT * FROM tx.check_invariants()` returns 0 rows. |
 | 3 | `extract.py` + `tests/transcriptions_extract_test.py` | Section B.3 rules | Tests pass. A throwaway run over the real vault (`/usr/bin/python3 -c …`, read-only) gives origins of about wax 449, hermes-stt about 334, legacy about 78, test 3, with no exceptions. |
 | 4 | `chunking.py` + test | Section C.1 | Tests pass. Over the real vault: about 7.4k chunks, max token estimate ≤ 512, and 517 single-chunk notes (±5). |
@@ -1506,7 +1506,7 @@ Work on HeyMa `main` and commit and push after each step. Step 0 first: claim a 
      nonexistent path, patches `config.UNIT_PATH` the same way, and drops inherited DSN/password vars.
      Listed in `ENV_SPECS`.
    - **Unit placeholders.** The committed waxd unit carries the D.9 lines with
-     `op://DeLoSecrets/REPLACE_WITH_{APP,OWNER}_ITEM_UUID/password` until the 1Password items exist
+     `op://DeLoSecrets/REPLACE_WITH_{APP,OWNER}_ITEM_UUID/password` until the DeLoSecrets items exist
      (none did on 2026-10-28). `db._password` refuses a placeholder reference with a provisioning hint
      instead of a failing `op read` on every tick. `deploy/provision-transcriptions --apply` fills both
      placeholders in the template; the unit still has to be committed and installed.

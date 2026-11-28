@@ -42,7 +42,7 @@ A route the gateway catalog does not (yet) carry is warned about and skipped,
 not an error, so this can be re-run after a gateway deploy. Idempotent: an
 existing consumer is re-scoped in place (key, op:// item and expiry
 preserved); a missing one is minted with no expiry. The tool saves the key in
-1Password itself; nothing here reads or prints it. Dry run by default.
+DeLoSecrets itself; nothing here reads or prints it. Dry run by default.
 """
 import argparse
 import json

@@ -688,7 +688,7 @@ def probe_project_extraction(add, *, repo: Path, effective: dict[str, str],
             detail = f"{origin}/key/info: {err or 'no info object'}"
         add(_probe("jev api key", bad, detail + unused,
                    "mint a HeyMa virtual key on jev-litellm (/key/generate with the master key), "
-                   "store it in 1Password and point WAX_JEV_API_KEY_OP at it"))
+                   "store it in DeLoSecrets and point WAX_JEV_API_KEY_OP at it"))
         return
     alias = info.get("key_alias") or "<no alias>"
     spend, budget = info.get("spend"), info.get("max_budget")
@@ -705,7 +705,7 @@ def probe_project_extraction(add, *, repo: Path, effective: dict[str, str],
               + ("no budget cap" if budget is None
                  else f"spend {float(spend or 0):.6f}/{budget:g} USD per {info.get('budget_duration') or 'lifetime'}"))
     if literal:
-        add(_probe("jev api key", WARN, detail + "; a literal key, not 1Password",
+        add(_probe("jev api key", WARN, detail + "; a literal key, not DeLoSecrets",
                    f"move it into {reference} and drop WAX_JEV_API_KEY"))
     else:
         add(_probe("jev api key", PASS, detail))
@@ -790,7 +790,7 @@ def probe_jev_pass_key(add, slug: str, *, effective: dict[str, str], yenv: dict[
                   else f"{where} was rejected by {base} ({err.split(':')[0]})" if err.startswith(("HTTP 401", "HTTP 403"))
                   else f"{base}/key/info: {err or 'no info object'}")
         add(_probe(name, bad, detail + unused, f"mint a HeyMa virtual key on jev-litellm for {slug}, "
-                   "store it in 1Password and point the pass's WAX_JEV_API_KEY_OP at it"))
+                   "store it in DeLoSecrets and point the pass's WAX_JEV_API_KEY_OP at it"))
         return
     alias = info.get("key_alias") or "<no alias>"
     spend, budget = info.get("spend"), info.get("max_budget")
@@ -805,7 +805,7 @@ def probe_jev_pass_key(add, slug: str, *, effective: dict[str, str], yenv: dict[
                   + ("no budget cap" if budget is None
                      else f"spend {float(spend or 0):.6f}/{budget:g} USD per {info.get('budget_duration') or 'lifetime'}"))
         if literal:
-            add(_probe(name, WARN, detail + "; a literal key, not 1Password",
+            add(_probe(name, WARN, detail + "; a literal key, not DeLoSecrets",
                        f"move it into {reference} and drop WAX_JEV_API_KEY"))
         else:
             add(_probe(name, PASS, detail))
@@ -1058,7 +1058,7 @@ def probe_all() -> list[dict[str, Any]]:
     if key:
         key_source = "WAX_TITLE_API_KEY (a literal key in the environment)"
         add(_probe("title-slug api key", WARN,
-                   "resolved from a literal env value, not 1Password",
+                   "resolved from a literal env value, not DeLoSecrets",
                    f"move it into {primary} and drop WAX_TITLE_API_KEY"))
     else:
         key = _op_read(primary)
@@ -2723,7 +2723,7 @@ def contacts_command(args, J: bool) -> int:
         result["changed"] = len(result.get("changed") or [])  # counts only: numbers stay in the ledger
         _emit(result, True) if J else print(
             f"{result['state']}: {result.get('numbers', '?')} number(s) from {result.get('items', '?')} "
-            f"1Password item(s); {result['changed']} changed"
+            f"DeLoSecrets item(s); {result['changed']} changed"
             + (f" ({result['detail']})" if result.get("detail") else ""))
         return 0 if result["state"] in ("refreshed", "fresh") else 2
     if args.sub == "list":
@@ -3443,9 +3443,9 @@ def main() -> int:
     clr.add_argument("--item", help="one item id only")
 
     co_ = sub.add_parser("contacts", parents=[common],
-                         help="the phone contact directory (1Password Identity items) that names call parties"
+                         help="the phone contact directory (DeLoSecrets Identity items) that names call parties"
                          ).add_subparsers(dest="sub", required=True)
-    co_.add_parser("sync", parents=[common], help="re-read the directory from 1Password now")
+    co_.add_parser("sync", parents=[common], help="re-read the directory from DeLoSecrets now")
     co_.add_parser("list", parents=[common], help="names in the directory (numbers masked to the last four digits)")
     co_.add_parser("status", parents=[common], help="size, age and last error of the directory")
     co_.add_parser("who", parents=[common], help="the contact name for one number (exit 1 when unknown)").add_argument(

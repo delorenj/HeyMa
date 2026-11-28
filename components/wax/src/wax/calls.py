@@ -389,7 +389,7 @@ def derive(conn: sqlite3.Connection, session: str) -> Optional[dict[str, Any]]:
                              "AND call_session_id!=? ORDER BY started_at DESC LIMIT 1", (remote, session)).fetchone()
         name = known["remote_name"] if known else None
     # `remote_name` holds CNAM only. The contact directory is applied where a name is shown
-    # (remote_name() below), so a contact deleted or renamed in 1Password never lingers here,
+    # (remote_name() below), so a contact deleted or renamed in DeLoSecrets never lingers here,
     # and the webhook's call.ended event / ntfy line carry no 1Password-sourced name.
 
     forwarded_from = reason = None
@@ -593,7 +593,7 @@ def ingest_event(raw: Any, *, via: str = "webhook", fetch: bool = True) -> dict[
         result["ended"] = _announce(conn, result["call"]) if stored["new"] else False
         if result["call"]:
             # For the ntfy line only (n8n reads it; the bloodbank event keeps CNAM `remote_name`).
-            # Cache only: `wax calls sync` keeps it fresh, and the webhook must not wait on 1Password.
+            # Cache only: `wax calls sync` keeps it fresh, and the webhook must not wait on DeLoSecrets.
             name = contacts.name_for(result["call"].get("remote_number"), refresh_stale=False)
             if name:
                 result["call"]["contact_name"] = name

@@ -28,7 +28,7 @@ Errors print `error: ... (<code>)` and exit 2. API codes: `no_api_key`, `telnyx_
 
 | Knob | Default |
 |---|---|
-| `WAX_CONTACTS`, `WAX_CONTACTS_VAULT`, `WAX_CONTACTS_TTL_S` | `1password` (`off` disables), `DeLoSecrets`, `900` |
+| `WAX_CONTACTS`, `WAX_CONTACTS_VAULT`, `WAX_CONTACTS_TTL_S` | `1password` (`off` disables; the source label of the contact directory), `DeLoSecrets`, `900` |
 | `WAX_TELNYX_API` | `https://api.telnyx.com/v2` |
 | `WAX_TELNYX_API_KEY_OP` | `op://DeLoSecrets/74k7nz3xkryqns4lpf65a323ue/credential` |
 | `WAX_TELNYX_LINE`, `WAX_TELNYX_CELL`, `WAX_CALLS_ME` | the DID, the Verizon cell, "Me" |
@@ -54,10 +54,17 @@ Discrepancy (2026-11-05, reported, not fixed): the manifest carries `enabled = f
 
 ### Who the other party is: the contact directory
 
+<<<<<<< HEAD
 Remote names come first from the **contact directory** (`components/wax/src/wax/contacts.py`, 2026-11-17). The phone's address book never reaches this box and Telnyx keeps no contacts, so DeLoSecrets is canonical (agents read it via op; humans edit it in Bitwarden, folder DeLoSecrets): every **Identity** item in `DeLoSecrets` with a phone field is a contact, labelled by its `call name` / `nickname` field, else its first name, else its title. To name a caller, give their Identity item a phone number; the next `wax calls sync` (Candybar, every 10 min) picks it up, and every call from that number shows the name from then on; `wax calls relabel --apply` fixes notes already transcribed. Items holding our own line or cell (and items named like them) are the operator and skipped; a number on two differently named items is ambiguous and unused.
 
 - Read path: one `op item list | op item get -` round-trip, cached in `var/wax.db` (`contacts`) as the last good read (a vault outage keeps the old names). Refreshed when older than `WAX_CONTACTS_TTL_S` (900 s) by `wax calls sync`, the call-metadata pass and channel labelling; the Telephony page and `wax calls relabel` (dry run and apply alike) read the cache only. Nothing in it ever raises.
 - The name is applied where it is shown (`calls.remote_name()`), never stored in `calls.remote_name`, which stays CNAM-only. So a contact deleted or renamed in Bitwarden never lingers. The announcement carries it by the operator's choice (2026-11-17): `wax calls event` adds `call.contact_name` (cache only, never a vault (op) round-trip on the webhook); the n8n workflow shows it first on the ntfy line (`← Alex · answered · 42s`) and sends it as the bloodbank `call.ended` `data.remote_name` (contact, else CNAM, else null; the schema defines that field as CNAM or the contact book, and x-sender consumers read it).
+=======
+Remote names come first from the **contact directory** (`components/wax/src/wax/contacts.py`, 2026-11-17). The phone's address book never reaches this box and Telnyx keeps no contacts, so DeLoSecrets is canonical: every **Identity** item in `DeLoSecrets` with a phone field is a contact, labelled by its `call name` / `nickname` field, else its first name, else its title. To name a caller, give their Identity item a phone number; the next `wax calls sync` (Candybar, every 10 min) picks it up, and every call from that number shows the name from then on; `wax calls relabel --apply` fixes notes already transcribed. Items holding our own line or cell (and items named like them) are the operator and skipped; a number on two differently named items is ambiguous and unused.
+
+- Read path: one `op item list | op item get -` round-trip, cached in `var/wax.db` (`contacts`) as the last good read (a DeLoSecrets outage keeps the old names). Refreshed when older than `WAX_CONTACTS_TTL_S` (900 s) by `wax calls sync`, the call-metadata pass and channel labelling; the Telephony page and `wax calls relabel` (dry run and apply alike) read the cache only. Nothing in it ever raises.
+- The name is applied where it is shown (`calls.remote_name()`), never stored in `calls.remote_name`, which stays CNAM-only. So a contact deleted or renamed in DeLoSecrets never lingers. The announcement carries it by the operator's choice (2026-11-17): `wax calls event` adds `call.contact_name` (cache only, never a DeLoSecrets round-trip on the webhook); the n8n workflow shows it first on the ntfy line (`← Alex · answered · 42s`) and sends it as the bloodbank `call.ended` `data.remote_name` (contact, else CNAM, else null; the schema defines that field as CNAM or the contact book, and x-sender consumers read it).
+>>>>>>> 2fbbdd6 (docs: 1Password is frozen, DeLoSecrets lives in Bitwarden (folder DeLoSecrets))
 - Channel B's label, `call-remote-name`, `wax calls list`, the Telephony page and voice-id's caller-id rule (a far channel labelled with a name is that contact) all read it.
 - Privacy: the directory includes family items. Contact names reach private surfaces (notes, transcripts store, Telephony page) the operator's ntfy `telephony` line and the bloodbank `call.ended` event (`data.remote_name`, operator's choice 2026-11-17), so Candystore and every bus consumer see them too; logs carry counts; `wax contacts list` masks numbers. Only Identity name and phone fields are read, never a credential. `WAX_CONTACTS=off` disables it (the test suite pins this).
 - Check: `wax contacts status`, `wax contacts who <number>`.

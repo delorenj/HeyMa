@@ -4,7 +4,7 @@
 Local inference is retired for this pass. `qwen3.6:latest` was deleted from the
 Ollama host on 2026-08-15 and every run 404'd for the next five days without one
 human-visible symptom, so the provider is now pure configuration: base URL, model
-id, and 1Password key path arrive as contract-C env injected from
+id, and DeLoSecrets key path arrive as contract-C env injected from
 title-slug.yaml. The route is the AutomaticAI gateway's `automaticai/auto/fast`
 (titles/summaries role) on the scoped `heyma-wax-inference` token; any
 OpenAI-compatible POST /chat/completions works, so switching routes is a

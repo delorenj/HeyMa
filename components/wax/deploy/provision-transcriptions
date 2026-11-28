@@ -5,7 +5,7 @@ Design of record: docs/TRANSCRIPTIONS-STORE.md (B.1 bootstrap, D.9 secrets, F st
 
 What it owns, and nothing else:
 
-- Three 1Password DATABASE items in DeLoSecrets, shaped like "Candybar Postgres
+- Three DeLoSecrets DATABASE items in DeLoSecrets, shaped like "Candybar Postgres
   Role" (type, server, port, database, username, password, dsn):
       Transcriptions Postgres Owner   transcriptions_owner   `wax transcripts migrate`
       Transcriptions Postgres App     transcriptions_app     waxd + the wax CLI
@@ -48,7 +48,7 @@ VAULT = "DeLoSecrets"
 DATABASE = "transcriptions"
 HOST = "localhost"
 PORT = 5432
-# key -> (role, 1Password item title, what uses it)
+# key -> (role, DeLoSecrets item title, what uses it)
 ROLES = {
     "owner": ("transcriptions_owner", "Transcriptions Postgres Owner", "wax transcripts migrate (schema owner)"),
     "app": ("transcriptions_app", "Transcriptions Postgres App", "waxd and the wax CLI"),
@@ -117,7 +117,7 @@ def authenticates(role: str, password: str, database: str) -> Optional[bool]:
         return False
 
 
-# ---------------------------------------------------------------- 1Password
+# ---------------------------------------------------------------- DeLoSecrets
 
 def find_items() -> dict:
     """title -> item id for the three DATABASE items. Two items with one title is refused:

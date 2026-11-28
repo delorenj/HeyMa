@@ -93,7 +93,7 @@ never stops that product's service.
 5. **Stable code signing.** TCC grants follow the code signature. With today's
    ad-hoc signing, every rebuild can drop the Microphone, Accessibility and Full
    Disk Access grants. A self-signed code-signing certificate (free; key in
-   1Password) keeps the designated requirement stable across rebuilds. A Developer
+   DeLoSecrets) keeps the designated requirement stable across rebuilds. A Developer
    ID ($99/yr) would also remove the cask's quarantine workaround. That is a
    spending decision for Jarad.
 6. **`heyma setup`.** An interactive, idempotent walkthrough: "Install Wax? Vinyl?

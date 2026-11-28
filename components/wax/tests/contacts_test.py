@@ -1,6 +1,6 @@
 """The contact directory (wax.contacts) and the call labels it feeds.
 
-Hermetic: a temporary ledger and fake 1Password items; `op` is never run.
+Hermetic: a temporary ledger and fake DeLoSecrets items; `op` is never run.
 """
 
 import json
