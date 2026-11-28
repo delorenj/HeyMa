@@ -29,7 +29,7 @@ Migrations: `0001_core`, `0002_search`, `0003_skips_are_history`, `0004_classifi
 
 ## Roles and secrets
 
-| Role | Used by | 1Password item (DeLoSecrets) |
+| Role | Used by | DeLoSecrets item (via op) |
 |---|---|---|
 | `transcriptions_owner` | migrations | `op://DeLoSecrets/xgnmsebepsybgd627rtudh2iuq/password` |
 | `transcriptions_app` | waxd and the CLI | `op://DeLoSecrets/dncjuqof2przgk6me6ct6f2xma/password` |
@@ -103,7 +103,7 @@ back, clears `pruned_at`, and the next sweep un-stamps the store.
 
 ## Provisioning a fresh host
 
-`components/wax/deploy/provision-transcriptions` is a dry run by default; `--apply` creates the 1Password items, roles, database and extensions and fills the unit placeholders. Then commit the unit, run `deploy/install-systemd-user`, `wax transcripts migrate`, restart waxd, and follow the F.1 backfill runbook.
+`components/wax/deploy/provision-transcriptions` is a dry run by default; `--apply` creates the DeLoSecrets items (via op), roles, database and extensions and fills the unit placeholders. Then commit the unit, run `deploy/install-systemd-user`, `wax transcripts migrate`, restart waxd, and follow the F.1 backfill runbook.
 
 ## Do not
 

@@ -106,7 +106,7 @@ components/wax/deploy/provision-inference --apply    # mint or re-scope
 
 It owns `MEMBERS` (chain order), mints or re-scopes the `heyma-wax-inference`
 consumer in place (key, `op://` item and expiry preserved), saves the key in
-1Password itself, and prints nothing secret. A route the gateway catalog does not
+DeLoSecrets itself (via op), and prints nothing secret. A route the gateway catalog does not
 carry is warned about and **skipped, not an error**, so re-run it after a gateway
 deploy. Out on purpose: Kimi (AAI-55), Hyper (AAI-64), every OpenRouter route
 and the auto policy's own free rung (AAI-56), and any team-account route

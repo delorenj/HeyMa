@@ -44,7 +44,7 @@ Each release script dry-runs by default (prints `unchanged` / `would change`) an
 
 **`XHWRrrYCzu4ifdS7` (notifications):** live today it is two Bloodbank Trigger → ntfy pairs (`audio.file.received` → "Transcription Started"; `audio.transcription.completed` → "Transcription Complete"). The release adds a completion formatter and an intake branch (`bloodbank.audio.intake.detected` → ntfy). Consequence of it not being applied: **nothing relays intake events to ntfy** (moot while `ticketable` is disabled) and there is no formatted completion message. Formatter code and node tests exist and pass (`node --test format-completion.test.js format-intake.test.js`).
 
-Secrets stay in 1Password (`op://` refs in the release scripts; never inline). The n8n API key and the ntfy credential are referenced, never copied into workflow JSON.
+Secrets stay in DeLoSecrets (`op://` refs in the release scripts; never inline). The n8n API key and the ntfy credential are referenced, never copied into workflow JSON.
 
 ### Authoring workflows are drafts — never publish them
 

@@ -872,7 +872,7 @@ check ep-scripts-executable  "every enabled pass script is runnable"  "missing s
 check title-provider-reachable "title provider API reachable"         "provider down"
 check title-model-present    "pinned title model is offered"          "model missing"
 check title-chain-offered    "every title-chain member is offered"    "chain degraded"
-check title-api-key          "title provider key resolves from 1Password" "no key"
+check title-api-key          "title provider key resolves from DeLoSecrets (op)" "no key"
 check frontmatters-editor    "frontmatters editor resolvable"         "apply step will fail"
 
 banner "Transcription dependencies"
