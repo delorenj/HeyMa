@@ -55,8 +55,9 @@ h.wax = wax
 opened = []
 patch.object(h.Gio.AppInfo, "launch_default_for_uri", side_effect=lambda uri, ctx: opened.append(uri) or True).start()
 
-# Exercise GNOME's real isolated keyfile backend, including command dispatch
-# through the existing tracked toggle source, with only its child wax mocked.
+# Exercise GNOME's real isolated keyfile backend, then invoke its stored command
+# directly. This does NOT exercise key activation through a GNOME compositor.
+# Only the tracked toggle's child wax command is mocked; no audio is recorded.
 old, duplicate, other = [hotkey.BASE + p + "/" for p in ("old", "duplicate", "other")]
 hotkey._run("set", hotkey.SCHEMA, "custom-keybindings", repr([old, duplicate, other]))
 for p, cmd, key in ((old, str(ROOT / "components/wax/bin/wax-toggle"), "<Control>backslash"),
@@ -92,14 +93,13 @@ with media.open("wb") as raw, wave.open(raw, "wb") as wav:
     wav.writeframes(b"\1\0" * 8000)
     raw.flush()
     assert watch_folders.copy_received() == []
-subprocess.run([str(ROOT / "bin/wax"), "watch-folders", "--accept", str(media)], check=True, capture_output=True)
 with patch.object(worker.dropoff, "copy_received", return_value=[]), patch.object(worker, "next_item", return_value=None) as selection:
     worker.run_once()
 assert selection.called and (paths.INBOX / media.name).read_bytes() == media.read_bytes()
 assert watch_folders.copy_received() == []
 assert watch_folders.folders() == [str(source)]
 
-results: dict[str, Any] = {"watch_acceptance_worker_parity": True, "hotkey_persistence_dispatch_dedup": True}
+results: dict[str, Any] = {"watch_automatic_worker_parity": True, "hotkey_persistence_stored_command_dedup": True}
 windows = []
 Original = h.HeyMaWindow
 
@@ -197,7 +197,7 @@ class Window(Original):
             assert len(self.window.get_application().get_windows()) == 1
             tree = subprocess.check_output(["xwininfo", "-root", "-tree"], text=True)
             assert "HeyMa — Vinyl Settings" not in tree
-            results["exact_pinned_legacy_activation_same_window"] = True
+            results["warm_pinned_legacy_activation_same_window"] = True
             results["phonograph_unavailable_existing_routes"] = True
             self.show_page("settings")
             self.proc = subprocess.Popen([str(home / ".local/bin/vinyl-settings")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)

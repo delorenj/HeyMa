@@ -1,12 +1,14 @@
-"""Producer-accepted media, copied by waxd's existing intake pass only.
+"""Copy closed selected-folder media in waxd's existing intake pass.
 
-A .wav appearing in a directory is not a completion signal. After closing it,
-producers/operators run ``wax watch-folders --accept /absolute/clip.wav``. That
-publishes a digest-bound acceptance record atomically. Audio and records stay
-in place for retry/recovery; an appended/replaced file requires new acceptance.
+Linux read leases are a kernel completion fence: writable descriptors/mappings
+prevent acquisition, and new writers must wait for release. This also recovers
+files closed while waxd was down, without a second watcher or a size timer.
+Explicit digest receipts remain supported for older producers.
 """
 from __future__ import annotations
 
+import errno
+import fcntl
 import json
 import logging
 import os
@@ -130,9 +132,19 @@ def accept(raw: str) -> str:
     return str(source) + READY
 
 
-def _import(fd: int, record_name: str) -> Path | None:
-    with os.fdopen(_regular(fd, record_name)) as accepted:
-        record = json.loads(accepted.read(16384))
+def _fingerprint(fd: int) -> list[int]:
+    st = os.fstat(fd)
+    return [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
+
+
+def _import(fd: int, record_name: str, *, record: dict | None = None,
+            completion_check=lambda: None) -> Path | None:
+    if record is None:
+        with os.fdopen(_regular(fd, record_name)) as accepted:
+            receipt = _fingerprint(accepted.fileno())
+            record = json.loads(accepted.read(16384))
+    else:
+        receipt = record["completed"]
     if not isinstance(record, dict):
         raise ValueError(f"Invalid acceptance record: {record_name}")
     name = record.get("name", "")
@@ -146,10 +158,34 @@ def _import(fd: int, record_name: str) -> Path | None:
     media = _regular(fd, name)
     try:
         pinned = Path(f"/proc/self/fd/{media}")
-        if _identity(media) != record.get("identity") or ledger.sha256_file(pinned) != digest:
+        fingerprint = _fingerprint(media)
+        if _identity(media) != record.get("identity"):
             raise ValueError(f"Accepted source changed; close producer and --accept again: {name}")
         item_id = digest[:16]
-        if ledger.connect().execute("SELECT 1 FROM items WHERE item_id=?", (item_id,)).fetchone():
+        conn = ledger.connect()
+        known = conn.execute("SELECT sha256 FROM items WHERE item_id=?", (item_id,)).fetchone()
+        directory = _identity(fd)
+        cache_key = f"watch-accepted:{directory[0]}:{directory[1]}:{record_name}"
+        cache_value = json.dumps([receipt, fingerprint, digest])
+        validated = conn.execute("SELECT v FROM meta WHERE k=?", (cache_key,)).fetchone()
+        # Only an unchanged, previously verified receipt/source AND a full ledger
+        # digest can take the no-I/O path. New/reaccepted receipts always hash.
+        if known and known["sha256"] == digest and validated and validated["v"] == cache_value:
+            return None
+        if ledger.sha256_file(pinned) != digest or _fingerprint(media) != fingerprint:
+            raise ValueError(f"Accepted source changed; close producer and --accept again: {name}")
+
+        def remember():
+            if _fingerprint(media) != fingerprint:
+                raise ValueError(f"Accepted source changed during intake: {name}")
+            completion_check()
+            conn.execute("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                         (cache_key, cache_value))
+
+        if known:
+            if known["sha256"] != digest:
+                raise ValueError(f"Ledger digest disagrees with accepted source: {name}")
+            remember()
             return None
         paths.INBOX.mkdir(parents=True, exist_ok=True)
         source = Path(name)
@@ -160,7 +196,9 @@ def _import(fd: int, record_name: str) -> Path | None:
         candidates = [plain, alternate, *sorted(paths.INBOX.glob(alternate.stem + "-*" + source.suffix))]
         for candidate in candidates:
             if not candidate.is_symlink() and candidate.is_file() and ledger.sha256_file(candidate) == digest:
+                completion_check()
                 ledger.upsert_item(candidate, origin="watch-folder")
+                remember()
                 return candidate
         staging = paths.INBOX / f".watch-{uuid.uuid4().hex}.part"
         with os.fdopen(os.dup(media), "rb") as src, staging.open("xb") as dst:
@@ -169,12 +207,69 @@ def _import(fd: int, record_name: str) -> Path | None:
             os.fsync(dst.fileno())
         if ledger.sha256_file(staging) != digest:
             raise ValueError(f"Accepted source changed during copy; partial preserved: {staging}")
+        completion_check()
         destination = rename.move_noclobber(staging, alternate if os.path.lexists(plain) else plain)
         if ledger.sha256_file(destination) != digest:
             raise ValueError(f"Inbox content changed before registration: {destination}")
+        completion_check()
         ledger.upsert_item(destination, origin="watch-folder")
+        remember()
         return destination
     finally:
+        os.close(media)
+
+
+def _closed_media(fd: int, name: str) -> Path | None:
+    """Kernel-fenced close handoff, including arrivals during daemon downtime."""
+    import signal
+
+    media = _regular(fd, name)
+    leased = False
+    try:
+        # SIGURG is ignored by default, unlike SIGIO. A competing writer marks
+        # the lease breaking; checking F_GETLEASE before publication refuses it.
+        fcntl.fcntl(media, fcntl.F_SETOWN, os.getpid())
+        fcntl.fcntl(media, fcntl.F_SETSIG, signal.SIGURG)
+        try:
+            fcntl.fcntl(media, fcntl.F_SETLEASE, fcntl.F_RDLCK)
+            leased = True
+        except OSError as exc:
+            if exc.errno == errno.EAGAIN:  # open writer/mapping: retry next existing intake pass
+                return None
+            raise RuntimeError(f"Automatic intake needs Linux read-lease support on this filesystem: {name}") from exc
+
+        fingerprint = _fingerprint(media)
+        directory = _identity(fd)
+        key = f"watch-closed:{directory[0]}:{directory[1]}:{name}"
+        conn = ledger.connect()
+        saved = conn.execute("SELECT v FROM meta WHERE k=?", (key,)).fetchone()
+        record = json.loads(saved["v"]) if saved else None
+        if record and record.get("completed") == fingerprint:
+            digest = record["sha256"]
+            known = conn.execute("SELECT sha256 FROM items WHERE item_id=?", (digest[:16],)).fetchone()
+            if known and known["sha256"] == digest:
+                return None
+        else:
+            digest = ledger.sha256_file(Path(f"/proc/self/fd/{media}"))
+            record = {"schema": 1, "name": name, "sha256": digest,
+                      "identity": _identity(media), "completed": fingerprint}
+
+        def completed():
+            if fcntl.fcntl(media, fcntl.F_GETLEASE) != fcntl.F_RDLCK or _fingerprint(media) != fingerprint:
+                raise ValueError(f"Producer reopened source during intake; retry after close: {name}")
+            current = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            if [current.st_dev, current.st_ino] != _identity(media):
+                raise ValueError(f"Source replaced during intake: {name}")
+
+        completed()
+        # The durable completion receipt is inside the existing ledger, never
+        # in the producer folder. A crash retries this same verified identity.
+        conn.execute("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                     (key, json.dumps(record)))
+        return _import(fd, name + READY, record=record, completion_check=completed)
+    finally:
+        if leased:
+            fcntl.fcntl(media, fcntl.F_SETLEASE, fcntl.F_UNLCK)
         os.close(media)
 
 
@@ -184,11 +279,15 @@ def copy_received() -> list[Path]:
         fd = None
         try:
             fd = _configured_directory(folder)
-            for name in sorted(os.listdir(fd)):
-                if not name.endswith(READY) or name.startswith("."):
+            names = sorted(os.listdir(fd))
+            for name in names:
+                if name.startswith("."):
+                    continue
+                explicit = name.endswith(READY)
+                if not explicit and (Path(name).suffix.lower() not in state.MEDIA_SUFFIXES or name + READY in names):
                     continue
                 try:
-                    destination = _import(fd, name)
+                    destination = _import(fd, name) if explicit else _closed_media(fd, name)
                     if destination is not None:
                         imported.append(destination)
                 except (OSError, RuntimeError, ValueError, TypeError, AttributeError):

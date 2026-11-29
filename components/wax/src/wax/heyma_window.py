@@ -325,7 +325,7 @@ class SettingsPage:
         body.append(pipeline)
 
         watch = Adw.PreferencesGroup(title="Watch folders",
-                                     description="Sources stay in place. After closing each recording, run wax watch-folders --accept /absolute/clip.wav. One folder per line.")
+                                     description="Closed recordings are copied automatically by Wax; sources stay in place. One folder per line.")
         self.watch_entry = Gtk.TextView(monospace=True, wrap_mode=Gtk.WrapMode.NONE,
                                         height_request=90)
         watch.add(self.watch_entry)
@@ -370,7 +370,7 @@ class SettingsPage:
         folders = [line.strip() for line in text.splitlines() if line.strip()]
         def done(result):
             ok, data, error = result
-            self.watch_error.set_text("Saved; close media then run wax watch-folders --accept /absolute/clip.wav." if ok else
+            self.watch_error.set_text("Saved; Wax automatically copies closed recordings; source audio stays in place." if ok else
                                       f"Folders unchanged: {error}")
             if ok:
                 self.watch_entry.get_buffer().set_text("\n".join(data))
@@ -558,6 +558,15 @@ def vinyl_endpoint(text: str) -> str:
     return f"{host}:{int(port)}"
 
 
+def vinyl_pairing_ready(home: Path) -> bool:
+    """Readiness by metadata only; never open or inspect credential bytes."""
+    token = home / ".config/vinyl/token"
+    try:
+        return token.is_file() and token.stat().st_size > 0
+    except OSError:
+        return False
+
+
 class VinylPage:
     def __init__(self):
         self.widget = _scroller(body := Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16,
@@ -639,7 +648,7 @@ class VinylPage:
             config = config or {}
             if not isinstance(config, dict) or not isinstance(config.get("server", ""), str):
                 raise ValueError(f"Invalid Vinyl client configuration: {config_path}; fix client.json")
-            paired = (ctx.home / ".config/vinyl/token").is_file()
+            paired = vinyl_pairing_ready(ctx.home)
             login = subprocess.run(["systemctl", "--user", "is-enabled", "vinyld-client.service"],
                                    capture_output=True, text=True, timeout=8)
             return status, config.get("server", ""), paired, login.stdout.strip() == "enabled", login.stderr.strip()
@@ -652,7 +661,8 @@ class VinylPage:
             self._apply_status(status)
             if login_error:
                 self.runtime_error.set_text(self.runtime_error.get_text() + f"\nStartup status unavailable: {login_error}")
-            self.pairing.set_subtitle("Pairing file present (connection not verified)" if paired else "Pairing file missing")
+            self.pairing.set_subtitle("Pairing file ready (connection not verified)" if paired else
+                                      "Pairing file missing, empty or unavailable")
             if self.endpoint.get_text() == self._loaded_endpoint:
                 self.endpoint.set_text(str(endpoint))
             self._loaded_endpoint = str(endpoint)

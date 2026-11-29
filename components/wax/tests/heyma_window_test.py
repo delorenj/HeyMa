@@ -207,5 +207,61 @@ class PageArgumentTest(unittest.TestCase):
             heyma_window.requested_page(["--page", "nope"])
 
 
+class VinylPairingReadinessTest(unittest.TestCase):
+    def test_missing_empty_nonempty_and_directory_without_reading_credentials(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            token = home / ".config/vinyl/token"
+            token.parent.mkdir(parents=True)
+            with patch.object(Path, "open", side_effect=AssertionError("must not read credentials")):
+                self.assertFalse(heyma_window.vinyl_pairing_ready(home))
+            token.touch()
+            with patch.object(Path, "open", side_effect=AssertionError("must not read credentials")):
+                self.assertFalse(heyma_window.vinyl_pairing_ready(home))
+            token.write_bytes(b"fixture-not-a-real-credential")
+            with patch.object(Path, "open", side_effect=AssertionError("must not read credentials")):
+                self.assertTrue(heyma_window.vinyl_pairing_ready(home))
+            token.unlink()
+            token.mkdir()
+            self.assertFalse(heyma_window.vinyl_pairing_ready(home))
+
+    def test_metadata_failure_is_not_ready(self):
+        with patch.object(Path, "is_file", return_value=True), \
+                patch.object(Path, "stat", side_effect=PermissionError("fixture denied")):
+            self.assertFalse(heyma_window.vinyl_pairing_ready(Path("/fixture-home")))
+
+    def test_page_refresh_uses_metadata_readiness(self):
+        from types import SimpleNamespace
+        class Field:
+            def __init__(self): self.value = ""
+            def get_text(self): return self.value
+            def set_text(self, text): self.value = text
+            def set_subtitle(self, text): self.value = text
+            def set_active(self, value): pass
+            def set_sensitive(self, value): pass
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            token = home / ".config/vinyl/token"
+            token.parent.mkdir(parents=True)
+            page = heyma_window.VinylPage.__new__(heyma_window.VinylPage)
+            page._loading = False
+            page._loaded_endpoint = ""
+            page.pairing, page.endpoint, page.login, page.runtime_error = (Field() for _ in range(4))
+            page._apply_status = lambda status: None
+            adapters = SimpleNamespace(Context=lambda: SimpleNamespace(home=home, read_json=lambda p: {}))
+            with patch.object(heyma_window, "_shell_adapters", return_value=adapters), \
+                    patch.object(heyma_window, "vinyl_cli", return_value=(True, {}, "")), \
+                    patch.object(heyma_window.subprocess, "run", return_value=SimpleNamespace(stdout="enabled", stderr="")), \
+                    patch.object(heyma_window, "_background", side_effect=lambda work, done: done(work())):
+                page.refresh()
+                self.assertEqual(page.pairing.value, "Pairing file missing, empty or unavailable")
+                token.touch()
+                page.refresh()
+                self.assertEqual(page.pairing.value, "Pairing file missing, empty or unavailable")
+                token.write_bytes(b"fixture-not-a-real-credential")
+                page.refresh()
+                self.assertEqual(page.pairing.value, "Pairing file ready (connection not verified)")
+
+
 if __name__ == "__main__":
     unittest.main()
