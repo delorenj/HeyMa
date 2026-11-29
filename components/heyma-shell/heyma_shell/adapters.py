@@ -262,15 +262,10 @@ def vinyl_command(ctx: Context) -> list[str] | None:
 
 
 def vinyl_settings_command(ctx: Context) -> list[str] | None:
-    """`vinyl-settings` (a sibling UI), launched with the system GTK interpreter."""
-    override = ctx.environ.get("VINYL_SETTINGS")
-    if override:
-        return shlex.split(override)
-    for candidate in (Path("/usr/lib/vinyl/bin/vinyl-settings"),
-                      ctx.root / "components" / "vinyl" / "bin" / "vinyl-settings"):
-        if ctx.exists(candidate):
-            return ["/usr/bin/python3", str(candidate)]
-    return None
+    """Compatibility entry point: return HeyMa's Vinyl page, never the retired sibling UI."""
+    if vinyl_command(ctx) is None:
+        return None
+    return [str(ctx.root / "bin" / "heyma"), "--page", "vinyl"]
 
 
 VINYL_HOT_STATES = ("listening", "stopping")

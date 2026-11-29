@@ -10,7 +10,7 @@ import sys
 from . import paths, registry
 
 WINDOW = paths.ROOT / "components" / "wax" / "bin" / "heyma"
-OWN = ("status", "tray", "setup", "help", "-h", "--help")
+OWN = ("status", "tray", "setup", "hotkey", "help", "-h", "--help")
 
 
 def open_window(argv: list[str]) -> int:
@@ -30,6 +30,9 @@ def build_parser() -> argparse.ArgumentParser:
                        "exits 0 when every section is ok or off, 2 when any is warn or fail")
     status.add_argument("--json", action="store_true", help="the heyma.shell.status.v1 document")
     sub.add_parser("tray", help="run the one tray (heyma-tray.service does this)")
+    hotkey = sub.add_parser("hotkey", help="show or replace the GNOME Wax recorder shortcut")
+    hotkey.add_argument("--set", metavar="ACCELERATOR", help="e.g. <Control><Alt>backslash")
+    hotkey.add_argument("--json", action="store_true")
     setup = sub.add_parser(
         "setup", help="set up products on this host and record them in ~/.config/heyma/host.toml "
                       "(each step calls the product's own setup; exits 0 ready, 2 degraded, 3 failed)")
@@ -57,6 +60,16 @@ def main(argv: list[str] | None = None) -> int:
         doc = registry.collect()
         print(json.dumps(doc, indent=2, sort_keys=True) if args.json else registry.render_text(doc))
         return registry.exit_code(doc)
+    if args.command == "hotkey":
+        from . import hotkey
+        toggle = paths.ROOT / "components" / "wax" / "bin" / "wax-toggle"
+        try:
+            binding = hotkey.save(args.set, toggle) if args.set is not None else hotkey.current(toggle)
+        except (ValueError, RuntimeError, OSError) as exc:
+            print(f"heyma hotkey: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps({"binding": binding}) if args.json else binding)
+        return 0
     if args.command == "setup":
         from . import setup as host_setup
         try:

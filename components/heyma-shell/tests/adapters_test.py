@@ -147,14 +147,10 @@ class VinylAdapterTest(unittest.TestCase):
         row = adapters.vinyl_adapter(world.context())
         self.assertEqual((row["installed"], row["running"], row["health"]), (True, False, "fail"))
 
-    def test_settings_command_prefers_the_deb_then_the_checkout(self):
-        deb = FakeWorld(present=["/usr/lib/vinyl/bin/vinyl-settings",
-                                 "/repo/components/vinyl/bin/vinyl-settings"])
-        self.assertEqual(adapters.vinyl_settings_command(deb.context()),
-                         ["/usr/bin/python3", "/usr/lib/vinyl/bin/vinyl-settings"])
-        checkout = FakeWorld(present=["/repo/components/vinyl/bin/vinyl-settings"])
-        self.assertEqual(adapters.vinyl_settings_command(checkout.context()),
-                         ["/usr/bin/python3", "/repo/components/vinyl/bin/vinyl-settings"])
+    def test_settings_command_routes_to_one_heyma_window(self):
+        world = FakeWorld(present=["/usr/bin/vinyl", "/usr/lib/vinyl/bin/vinyl-settings"])
+        self.assertEqual(adapters.vinyl_settings_command(world.context()),
+                         ["/repo/bin/heyma", "--page", "vinyl"])
         self.assertIsNone(adapters.vinyl_settings_command(FakeWorld().context()))
 
     def test_never_imports_vinyl_code(self):

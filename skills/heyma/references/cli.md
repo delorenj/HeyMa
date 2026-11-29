@@ -35,6 +35,10 @@ the vault ([transcription](transcription.md)).
 
 The hotkey must call `~/.local/bin/wax-toggle` (symlink to `components/wax/bin/wax-toggle`), never a PATH lookup of `wax rec toggle`.
 
+## Watch folders
+
+`wax --json watch-folders` lists configured source directories. `wax --json watch-folders --set /absolute/source [OTHER...]` replaces the list; bare `--set` clears it. Directories must exist, be readable/writable and not overlap the Wax runtime (especially receive-only `dropoff/`). waxd's existing intake pass copies media into `inbox/`, verifies bytes and leaves sources untouched. No new watcher or timer. Changes become active in the next running waxd intake pass after deployment/restart; this command does not restart waxd. Invalid paths leave settings unchanged.
+
 ## State and inspection
 
 | Command | What it does |

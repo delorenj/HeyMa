@@ -56,7 +56,9 @@ LOG_SOURCES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 PAGES = (
-    ("settings", "Settings", "emblem-system-symbolic"),
+    ("settings", "Wax", "emblem-system-symbolic"),
+    ("vinyl", "Vinyl", "audio-input-microphone-symbolic"),
+    ("phonograph", "Phonograph", "applications-internet-symbolic"),
     ("telephony", "Telephony", "call-start-symbolic"),
     ("logs", "Logs", "utilities-terminal-symbolic"),
 )
@@ -235,7 +237,10 @@ GLib = GObject = Gio = Gtk = Gdk = Adw = Pango = None
 def _background(work: Callable[[], Any], done: Callable[[Any], None]) -> None:
     """Run `work` off the main loop; hand its result to `done` on it."""
     def runner():
-        result = work()
+        try:
+            result = work()
+        except Exception as exc:
+            result = (False, None, f"{type(exc).__name__}: {exc}")
         GLib.idle_add(lambda: (done(result), False)[1])
     threading.Thread(target=runner, daemon=True).start()
 
@@ -318,6 +323,67 @@ class SettingsPage:
             row.add_suffix(button)
             pipeline.add(row)
         body.append(pipeline)
+
+        watch = Adw.PreferencesGroup(title="Watch folders",
+                                     description="waxd copies audio into inbox; sources stay in place. One absolute folder per line.")
+        self.watch_entry = Gtk.TextView(monospace=True, wrap_mode=Gtk.WrapMode.NONE,
+                                        height_request=90)
+        watch.add(self.watch_entry)
+        watch_button = Gtk.Button(label="Save folders", halign=Gtk.Align.END)
+        watch_button.connect("clicked", self._save_watch)
+        watch.add(watch_button)
+        self.watch_error = Gtk.Label(xalign=0, wrap=True)
+        watch.add(self.watch_error)
+        body.append(watch)
+
+        hotkey = Adw.PreferencesGroup(title="Recorder shortcut",
+                                      description="GNOME custom shortcut invoking the existing wax-toggle. Example: Ctrl+backslash")
+        self.hotkey_entry = Gtk.Entry()
+        hotkey.add(self.hotkey_entry)
+        hotkey_button = Gtk.Button(label="Save shortcut", halign=Gtk.Align.END)
+        hotkey_button.connect("clicked", self._save_hotkey)
+        hotkey.add(hotkey_button)
+        self.hotkey_error = Gtk.Label(xalign=0, wrap=True)
+        hotkey.add(self.hotkey_error)
+        body.append(hotkey)
+        self._refresh_extra()
+
+    def _refresh_extra(self):
+        def done(result):
+            if not isinstance(result, tuple) or len(result) != 2:
+                self.watch_error.set_text(f"Cannot load settings: {result}")
+                return
+            watch, hotkey = result
+            if watch[0] and isinstance(watch[1], list):
+                self.watch_entry.get_buffer().set_text("\n".join(watch[1]))
+            else:
+                self.watch_error.set_text(f"Cannot load folders: {watch[2]}")
+            if hotkey[0] and isinstance(hotkey[1], dict):
+                self.hotkey_entry.set_text(hotkey[1].get("binding", ""))
+            else:
+                self.hotkey_error.set_text(f"Shortcut unavailable: {hotkey[2]}")
+        _background(lambda: (wax("watch-folders"), shell_cli("hotkey", "--json")), done)
+
+    def _save_watch(self, _button):
+        buf = self.watch_entry.get_buffer()
+        text = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)
+        folders = [line.strip() for line in text.splitlines() if line.strip()]
+        def done(result):
+            ok, data, error = result
+            self.watch_error.set_text("Saved; waxd will copy new audio on its next intake pass." if ok else
+                                      f"Folders unchanged: {error}")
+            if ok:
+                self.watch_entry.get_buffer().set_text("\n".join(data))
+        _background(lambda: wax("watch-folders", "--set", *folders), done)
+
+    def _save_hotkey(self, _button):
+        binding = self.hotkey_entry.get_text().strip()
+        def done(result):
+            ok, data, error = result
+            self.hotkey_error.set_text("Shortcut saved" if ok else f"Shortcut unchanged: {error}")
+            if ok:
+                self.hotkey_entry.set_text(data.get("binding", binding))
+        _background(lambda: shell_cli("hotkey", "--set", binding, "--json"), done)
 
     # -- data -------------------------------------------------------------------
     def refresh(self) -> None:
@@ -444,6 +510,206 @@ def telephony_config(*args: str) -> tuple[bool, Any, str]:
         return True, data, ""
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         return False, None, f"{type(exc).__name__}: {exc}"
+
+
+def shell_cli(*args: str) -> tuple[bool, Any, str]:
+    command = component.ROOT.parent.parent / "bin" / "heyma"
+    try:
+        proc = subprocess.run([str(command), *args], capture_output=True, text=True, timeout=12)
+        data = json.loads(proc.stdout) if proc.stdout.strip() else None
+        if proc.returncode:
+            return False, data, (proc.stderr or proc.stdout or "HeyMa command failed").strip()
+        return True, data, ""
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return False, None, f"{type(exc).__name__}: {exc}"
+
+
+def _shell_adapters():
+    root = component.ROOT.parent.parent / "components" / "heyma-shell"
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from heyma_shell import adapters
+    return adapters
+
+
+def vinyl_cli(*args: str) -> tuple[bool, Any, str]:
+    adapters = _shell_adapters()
+    command = adapters.vinyl_command(adapters.Context())
+    if command is None:
+        return False, None, "Vinyl CLI not installed"
+    try:
+        proc = subprocess.run([*command, *args], capture_output=True, text=True, timeout=15)
+        if proc.returncode:
+            return False, None, f"Vinyl command exited {proc.returncode}; check Vinyl client setup"
+        return True, json.loads(proc.stdout) if args == ("status",) else None, ""
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return False, None, f"{type(exc).__name__}: {exc}"
+
+
+_CLIENT_LABEL = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
+
+
+def vinyl_endpoint(text: str) -> str:
+    host, sep, port = text.strip().rpartition(":")
+    if not sep or len(host) > 253 or not all(_CLIENT_LABEL.fullmatch(label) for label in host.split(".")) \
+            or not port.isascii() or not port.isdecimal() or not 1 <= int(port) <= 65535 \
+            or (host.replace(".", "").isdigit()):
+        raise ValueError("Use a DNS hostname:port, for example server.example:7733")
+    return f"{host}:{int(port)}"
+
+
+class VinylPage:
+    def __init__(self):
+        self.widget = _scroller(body := Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16,
+                                                margin_top=24, margin_bottom=24, margin_start=24, margin_end=24))
+        group = Adw.PreferencesGroup(title="Vinyl", description="Live dictation client; saving never restarts it")
+        self.state = Adw.ActionRow(title="Checking client…")
+        group.add(self.state)
+        self.pairing = Adw.ActionRow(title="Pairing")
+        group.add(self.pairing)
+        self.endpoint = Gtk.Entry(placeholder_text="server.example:7733")
+        group.add(self.endpoint)
+        button = Gtk.Button(label="Save server (restart client after dictation)", halign=Gtk.Align.END)
+        button.connect("clicked", self.save)
+        group.add(button)
+        self.login = Adw.SwitchRow(title="Start client at login", subtitle="Future logins only; does not stop dictation")
+        self.login.connect("notify::active", self._login)
+        group.add(self.login)
+        trace = Gtk.Button(label="Copy trace reference", halign=Gtk.Align.START)
+        trace.connect("clicked", self._copy_trace)
+        group.add(trace)
+        log = Gtk.Button(label="Open client log", halign=Gtk.Align.START)
+        log.connect("clicked", self._open_log)
+        group.add(log)
+        self.error = Gtk.Label(xalign=0, wrap=True)
+        group.add(self.error)
+        body.append(group)
+        self._syncing = False
+        self.trace_ref = ""
+        self._loaded_endpoint = ""
+        self._loading = False
+        self.refresh()
+
+    def refresh(self):
+        if getattr(self, "_loading", False):
+            return
+        self._loading = True
+        def work():
+            status = vinyl_cli("status")
+            adapters = _shell_adapters()
+            ctx = adapters.Context()
+            config_path = ctx.home / ".config/vinyl/client.json"
+            config = ctx.read_json(config_path)
+            if config is None and config_path.exists():
+                raise ValueError(f"Cannot read Vinyl client configuration: {config_path}; fix client.json")
+            config = config or {}
+            if not isinstance(config, dict) or not isinstance(config.get("server", ""), str):
+                raise ValueError(f"Invalid Vinyl client configuration: {config_path}; fix client.json")
+            paired = (ctx.home / ".config/vinyl/token").is_file()
+            login = subprocess.run(["systemctl", "--user", "is-enabled", "vinyld-client.service"],
+                                   capture_output=True, text=True, timeout=8)
+            return status, config.get("server", ""), paired, login.stdout.strip() == "enabled", login.stderr.strip()
+        def done(result):
+            self._loading = False
+            if len(result) == 3 and result[0] is False:
+                self.error.set_text(result[2]); return
+            status, endpoint, paired, login, login_error = result
+            ok, snap, error = status
+            snap = snap if isinstance(snap, dict) else {}
+            self.state.set_title("Listening" if ok and snap.get("state") in ("listening", "stopping") else
+                                 "Ready" if ok else "Client unavailable")
+            self.state.set_subtitle(error or (snap.get("server") or snap.get("last_error") or "Client answered"))
+            self.error.set_text(f"Startup status unavailable: {login_error}" if login_error else "")
+            self.trace_ref = snap.get("trace_ref", "") if ok else ""
+            self.pairing.set_subtitle("Pairing file present (connection not verified)" if paired else "Pairing file missing")
+            if not self.endpoint.get_text() or self.endpoint.get_text() == getattr(self, "_loaded_endpoint", ""):
+                self.endpoint.set_text(str(endpoint))
+            self._loaded_endpoint = str(endpoint)
+            self._syncing = True
+            self.login.set_active(login)
+            self.login.set_sensitive(not login_error)
+            self._syncing = False
+        _background(work, done)
+
+    def save(self, _button):
+        try:
+            endpoint = vinyl_endpoint(self.endpoint.get_text())
+        except ValueError as exc:
+            self.error.set_text(str(exc)); return
+        def done(result):
+            self.error.set_text("Saved for next client restart; current dictation unchanged." if result[0] else
+                                f"Server unchanged: {result[2]}")
+            if result[0]:
+                self._loaded_endpoint = endpoint
+        _background(lambda: vinyl_cli("setup", "--mode", "client", "--server", endpoint, "--no-enable"), done)
+
+    def _login(self, row, _pspec):
+        if self._syncing:
+            return
+        enabled = row.get_active()
+        def work():
+            result = subprocess.run(["systemctl", "--user", "enable" if enabled else "disable",
+                                     "vinyld-client.service"], capture_output=True, text=True, timeout=8)
+            return result.returncode == 0, None, result.stderr.strip()
+        def done(result):
+            self.error.set_text("Login preference saved; client unchanged" if result[0] else
+                                f"Login preference unchanged: {result[2]}")
+            if not result[0]:
+                self._syncing = True; row.set_active(not enabled); self._syncing = False
+        _background(work, done)
+
+    def _copy_trace(self, _button):
+        if not self.trace_ref:
+            self.error.set_text("No live trace reference available"); return
+        Gdk.Display.get_default().get_clipboard().set(self.trace_ref)
+        self.error.set_text("Trace reference copied")
+
+    def _open_log(self, _button):
+        log = Path.home() / ".local/state/vinyl/client.log"
+        if log.is_file():
+            try:
+                Gio.AppInfo.launch_default_for_uri(log.as_uri(), None)
+            except GLib.Error as exc:
+                self.error.set_text(f"Cannot open client log: {exc.message}")
+        else:
+            self.error.set_text("Client log: journalctl --user -u vinyld-client.service")
+
+
+class PhonographPage:
+    def __init__(self):
+        self.widget = _scroller(body := Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16,
+                                                margin_top=24, margin_start=24, margin_end=24))
+        group = Adw.PreferencesGroup(title="Phonograph", description="Hosted service; no local installation")
+        self.status = Adw.ActionRow(title="Checking hosted service…")
+        group.add(self.status)
+        button = Gtk.Button(label="Open Phonograph", halign=Gtk.Align.START)
+        button.connect("clicked", self.open)
+        group.add(button)
+        self.error = Gtk.Label(xalign=0, wrap=True)
+        group.add(self.error)
+        body.append(group)
+        self.url = ""
+        self.refresh()
+
+    def refresh(self):
+        def work():
+            adapters = _shell_adapters()
+            return adapters.phonograph_adapter(adapters.Context())
+        def done(row):
+            if not isinstance(row, dict):
+                self.status.set_title("Unavailable"); self.error.set_text(str(row)); return
+            self.url = row.get("detail", {}).get("url", "")
+            self.status.set_title("Healthy" if row["health"] == "ok" else "Unreachable")
+            self.status.set_subtitle(row["summary"])
+        _background(work, done)
+
+    def open(self, _button):
+        if not self.url:
+            self.error.set_text("No hosted URL is configured"); return
+        try:
+            Gio.AppInfo.launch_default_for_uri(self.url, None)
+        except GLib.Error as exc:
+            self.error.set_text(f"Cannot open Phonograph: {exc.message}")
 
 
 class TelephonyPage:
@@ -743,11 +1009,15 @@ class HeyMaWindow:
         self.toasts = Adw.ToastOverlay()
 
         self.settings = SettingsPage(self.toast)
+        self.vinyl = VinylPage()
+        self.phonograph = PhonographPage()
         self.telephony = TelephonyPage(self.toast)
         self.logs = LogsPage()
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE,
                                hexpand=True, vexpand=True)
         self.stack.add_named(self.settings.widget, "settings")
+        self.stack.add_named(self.vinyl.widget, "vinyl")
+        self.stack.add_named(self.phonograph.widget, "phonograph")
         self.stack.add_named(self.telephony.widget, "telephony")
         self.stack.add_named(self.logs.widget, "logs")
         self.toasts.set_child(self.stack)
@@ -831,6 +1101,10 @@ class HeyMaWindow:
             self.logs.start()  # lazily: no journalctl until someone looks
         elif key == "settings":
             self.settings.refresh()
+        elif key == "vinyl":
+            self.vinyl.refresh()
+        elif key == "phonograph":
+            self.phonograph.refresh()
         elif key == "telephony":
             self.telephony.start()
         if self.split.get_collapsed():

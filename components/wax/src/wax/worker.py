@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from . import (archive, config, desktop, documents, dropoff, fence, finalize, ledger, passes, paths, procutil,
-               rename, sanity, sentinel, state, transcribe_adapter)
+               rename, sanity, sentinel, state, transcribe_adapter, watch_folders)
 from . import junk
 
 # Contract B: name only, handler configured exactly once in bin/waxd. Before
@@ -867,6 +867,7 @@ def _process_item(item_id: str, path: Path) -> dict[str, Any]:
 
 def run_once() -> Optional[dict[str, Any]]:
     dropoff.copy_received()
+    watch_folders.copy_received()
     # Selection and operator skip share a short lock. The expensive work runs
     # outside it; the durable claim closes the race before the lock is released.
     with _SELECTION_LOCK:

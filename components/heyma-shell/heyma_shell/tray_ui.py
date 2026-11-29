@@ -26,7 +26,7 @@ from pathlib import Path
 
 from . import model, paths, registry
 from .adapters import (VOXXY_TEST_LINE, Context, phonograph_base_url, quick_installed,
-                       vinyl_command, vinyl_settings_command, voxxy_base_url, voxxy_command)
+                       vinyl_command, voxxy_base_url, voxxy_command)
 
 log = logging.getLogger("heyma.tray")
 
@@ -224,7 +224,6 @@ def main() -> int:
     ctx = shell.ctx
     vinyl_cmd = vinyl_command(ctx)
     voxxy_cmd = voxxy_command(ctx)
-    settings_cmd = vinyl_settings_command(ctx)
     wax_cli = str(ctx.wax_cli)
     heyma = str(ctx.root / "bin" / "heyma")
     toggle = str(ctx.root / "components" / "wax" / "bin" / "wax-toggle")
@@ -287,7 +286,7 @@ def main() -> int:
         "settings": lambda: _popen([heyma, "--page", "settings"]),
         "quit": Gtk.main_quit,
         "vinyl.trace": copy_trace,
-        "vinyl.settings": lambda: settings_cmd and _popen(settings_cmd),
+        "vinyl.settings": lambda: _popen([heyma, "--page", "vinyl"]),
         "telephony.silence": ringer.silence,
         "telephony.page": lambda: _popen([heyma, "--page", "telephony"]),
         "phonograph.open": lambda: _popen(["xdg-open", phonograph_base_url(ctx)]),
@@ -296,13 +295,13 @@ def main() -> int:
                                                                 VOXXY_TEST_LINE]),
         "voxxy.open": lambda: _popen(["xdg-open", voxxy_base_url(ctx)]),
     }
-    indicator = build_tray_class(wax_tray)(actions, vinyl_settings=settings_cmd is not None)
+    indicator = build_tray_class(wax_tray)(actions, vinyl_settings=vinyl_cmd is not None)
 
     def tick():
         try:
             inputs = shell.inputs()
             view = model.verdict(inputs)
-            indicator.apply(view, model.labels(inputs, view, vinyl_settings=settings_cmd is not None))
+            indicator.apply(view, model.labels(inputs, view, vinyl_settings=vinyl_cmd is not None))
             if isinstance(inputs.wax_snap, dict):
                 indicator.set_queue(inputs.wax_snap.get("tray_items") or [],
                                     inputs.wax_snap.get("silent"))

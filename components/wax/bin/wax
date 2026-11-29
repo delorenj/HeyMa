@@ -60,6 +60,7 @@ from wax import (archive, catalog, capture, component, config, documents, events
                  reconcile, sanity, sentinel, split, state, transcribe_adapter, transcriptions, vault_sweep,
                  worker)  # noqa: E402
 from wax import settings as operator_settings  # noqa: E402
+from wax import watch_folders  # noqa: E402
 from wax import calls as telephony  # noqa: E402
 from wax import contacts  # noqa: E402
 from wax import telephony as telephony_shadow  # noqa: E402
@@ -3239,6 +3240,11 @@ def main() -> int:
     sub.add_parser("catalog", parents=[common],
                    help="safe discovery: passes and pipelines, no env/bodies/stderr")
 
+    watch = sub.add_parser("watch-folders", parents=[common],
+                           help="show or replace source folders copied into the Wax inbox by waxd")
+    watch.add_argument("--set", nargs="*", metavar="DIRECTORY",
+                       help="replace the configured folders (empty clears); existing writable directories only")
+
     # `wax pipeline` keeps its historical meaning (enable/disable/status of the
     # worker's audio pipeline) and gains the versioned-graph surface: list,
     # compile, show and bindings. Existing invocations are unchanged.
@@ -3544,6 +3550,15 @@ def main() -> int:
     # Python 3.14's argparse lets a subparser's `--json` default (False) overwrite a leading `wax --json …`;
     # the comment above promises any position, and Holocene spawns `wax --json transcripts browse`.
     J = bool(args.json) or "--json" in sys.argv[1:]
+
+    if args.cmd == "watch-folders":
+        try:
+            result = watch_folders.folders() if args.set is None else watch_folders.save(args.set)
+        except (ValueError, OSError) as exc:
+            print(f"wax watch-folders: {exc}", file=sys.stderr)
+            return 2
+        _emit(result, J)
+        return 0
 
     if args.cmd == "rec":
         if args.sub == "toggle":
