@@ -2,106 +2,687 @@ name wax
 bin wax
 about "Control and inspect the Wax recorder"
 flag --json help="Machine-readable output"
+flag --usage-spec help="Print the usage specification"
 cmd rec help="Capture lifecycle" {
-    cmd start
-    cmd stop
-    cmd cancel
-    cmd salvage
-    cmd quiesce
-    cmd list
-    cmd toggle
+    flag --json help="Machine-readable output"
+    cmd start help="Start a capture" {
+        flag --json help="Machine-readable output"
+        flag --label help="Recording label" {
+            arg <LABEL>
+        }
+        flag --bitrate help="Audio bitrate (default 32k)" {
+            arg <BITRATE>
+        }
+    }
+    cmd stop help="Stop a capture" {
+        flag --json help="Machine-readable output"
+        arg "[RID]" required=#false help="Capture id (default: active)"
+    }
+    cmd cancel help="Cancel a capture" {
+        flag --json help="Machine-readable output"
+        arg "[RID]" required=#false help="Capture id (default: active)"
+    }
+    cmd salvage help="Salvage a capture's segments" {
+        flag --json help="Machine-readable output"
+        arg "[RID]" required=#false help="Capture id (default: active)"
+    }
+    cmd quiesce help="Stop an active capture for session shutdown; idle is success" {
+        flag --json help="Machine-readable output"
+    }
+    cmd list help="List captures" {
+        flag --json help="Machine-readable output"
+    }
+    cmd toggle help="Start if ready, stop if recording" {
+        flag --json help="Machine-readable output"
+        flag --label help="Recording label" {
+            arg <LABEL>
+        }
+    }
 }
-cmd split help="Split a recording at a long quiet" {
-    cmd run
-    cmd submit
-    cmd list
+cmd split help="Cut a recording left running at the long quiet it ran into (waveform only); `wax split [TARGET]` means `wax split run [TARGET]`" {
+    flag --json help="Machine-readable output"
+    cmd run help="(default) detect the boundary, halt the item, cut and hold the parts" {
+        flag --json help="Machine-readable output"
+        flag --dry-run help="Only report the proposed boundary; change nothing"
+        flag --submit var=#true help="After the split, send this part (1-based, or `all`) to the inbox; repeatable" {
+            arg <PART>
+        }
+        flag --force help="Split again although this audio already has a settled split"
+        flag --halt-timeout-s help="How long to wait for the item's in-flight work to settle (default 180)" {
+            arg <SECONDS>
+        }
+        flag --min-quiet-s help="A trailing quiet run must last this long (seconds)" {
+            arg <SECONDS>
+        }
+        flag --margin-db help="Activity is this far above the adaptive noise floor" {
+            arg <DB>
+        }
+        flag --floor-dbfs help="Activity is never below this absolute level" {
+            arg <DBFS>
+        }
+        flag --min-range-db help="Noise-to-loud spread needed to see any activity" {
+            arg <DB>
+        }
+        flag --blip-s help="A burst this short inside quiet is not activity" {
+            arg <SECONDS>
+        }
+        flag --tail-slack-s help="The quiet run may end this long before the audio ends" {
+            arg <SECONDS>
+        }
+        flag --pad-s help="Keep this much of the quiet run with the first part" {
+            arg <SECONDS>
+        }
+        flag --min-active-s help="Activity required before the cut" {
+            arg <SECONDS>
+        }
+        flag --min-drop-db help="The quiet run must sit this far under the loud level" {
+            arg <DB>
+        }
+        arg "[TARGET]" required=#false help="Capture id, item id (>= 6 hex), or audio file name/path; default: the recording capture, else the item in processing"
+    }
+    cmd submit help="Send held parts to the inbox (normal S3-verified path)" {
+        flag --json help="Machine-readable output"
+        arg <SPLIT_ID> help="Split id"
+        arg <PARTS> var=#true help="1-based part numbers, or `all`"
+    }
+    cmd list help="Held splits and their parts" {
+        flag --json help="Machine-readable output"
+        arg "[SPLIT_ID]" required=#false help="Split id"
+    }
 }
-cmd state help="Derive state from disk"
-cmd status help="Recorder and queue health"
-cmd history help="Append-only transition log"
-cmd items help="Inbox items"
-cmd queue help="Inbox work"
-cmd skip help="Park an item"
-cmd retry help="Requeue items"
+cmd state help="Derive a machine's state from disk" {
+    flag --json help="Machine-readable output"
+    flag --cold help="(default) pure filesystem derivation"
+    arg "[MACHINE]" required=#false help="Machine (default both)" {
+        choices "stream" "inbox" "both"
+    }
+}
+cmd status help="Both machines, queue, and pass/diarization health (exit 2 if unhealthy)" {
+    flag --json help="Machine-readable output"
+}
+cmd history help="Append-only transition log" {
+    flag --json help="Machine-readable output"
+    flag -n help="Rows (default 20)" {
+        arg <N>
+    }
+    flag --machine help="Restrict to one machine" {
+        arg <MACHINE> {
+            choices "stream" "inbox" "item"
+        }
+    }
+}
+cmd items help="Item states for audio still on disk (--all: every row ever minted); --id: one item, with why it failed" {
+    flag --json help="Machine-readable output"
+    flag --id help="One item: state, why it failed, enrichment_complete, completion, exhausted and pass rows" {
+        arg <ITEM_ID>
+    }
+    flag --all help="Count every row ever minted, including audio that now lives only in S3"
+}
+cmd queue help="Inbox work: needs attention, waiting, active; finished rows with --all (what the tray menu shows)" {
+    flag --json help="Machine-readable output"
+    flag --clear-completed help="Dismiss finished rows from the tray list (nothing is deleted)"
+    flag --all help="Also list finished rows"
+}
+cmd skip help="Park a waiting, failed or suspect inbox item in skipped/ (audio is moved, never deleted)" {
+    flag --json help="Machine-readable output"
+    arg <ITEM_ID> help="Item id"
+}
+cmd retry help="Requeue a failed or suspect inbox item (id), or all of them (--all); bare lists failures and exits 2" {
+    flag --json help="Machine-readable output"
+    flag --all help="Retry every failed or suspect item in the inbox"
+    arg "[ITEM_ID]" required=#false help="The failed or suspect item to retry (see wax queue); without an id, --all is required"
+}
 cmd ep help="Enrichment passes" {
-    cmd run-selected
-    cmd list
-    cmd run
-    cmd replan
-    cmd run-all
-    cmd status
-    cmd sweep
+    flag --json help="Machine-readable output"
+    cmd run-selected help="Run selected passes for one item" {
+        flag --json help="Machine-readable output"
+        arg <ITEM_ID> help="Item id"
+        arg <SLUGS> var=#true help="Pass slugs"
+    }
+    cmd list help="Registered passes: enabled, version, outcome tally" {
+        flag --json help="Machine-readable output"
+    }
+    cmd run help="Run ONE pass for ONE transcript" {
+        flag --json help="Machine-readable output"
+        flag --attempt help="Force an attempt number (default: one past the last recorded)" {
+            arg <N>
+        }
+        flag --live help="Run the LIVE registry's pass definition, not the item's frozen plan entry (finished items only)"
+        arg <SLUG> help="Pass slug"
+        arg <ITEM_ID> help="Item id"
+    }
+    cmd replan help="Move ONE unfinished item's plan onto the current authority (dry run unless --apply)" {
+        flag --json help="Machine-readable output"
+        flag --apply help="Write the new plan (nothing runs)"
+        arg <ITEM_ID> help="Item id"
+    }
+    cmd enable help="Switch a pass back ON for every pipeline" {
+        flag --json help="Machine-readable output"
+        arg <SLUG> help="Pass slug"
+    }
+    cmd disable help="Switch a pass OFF: runs record it skipped (operator_disabled)" {
+        flag --json help="Machine-readable output"
+        arg <SLUG> help="Pass slug"
+    }
+    cmd run-all help="Run every enabled pass for one item" {
+        flag --json help="Machine-readable output"
+        arg <ITEM_ID> help="Item id"
+    }
+    cmd status help="Recorded pass outcomes, newest first" {
+        flag --json help="Machine-readable output"
+        arg "[ITEM_ID]" required=#false help="Item id"
+    }
+    cmd sweep help="Re-drive stranded failed passes" {
+        flag --json help="Machine-readable output"
+        flag --max-attempts help="Skip passes already tried this many times (default 3)" {
+            arg <N>
+        }
+        flag --slug help="Limit the sweep to one pass" {
+            arg <SLUG>
+        }
+        flag --dry-run help="List targets, run nothing"
+        flag --limit help="Process at most N targets" {
+            arg <N>
+        }
+    }
 }
-cmd catalog
-cmd pipeline {
-    cmd enable
-    cmd disable
-    cmd status
-    cmd list
-    cmd compile
-    cmd import
-    cmd show
-    cmd bindings
+cmd catalog help="Safe discovery: passes and pipelines, no env/bodies/stderr" {
+    flag --json help="Machine-readable output"
 }
-cmd documents {
-    cmd list
-    cmd scan
-    cmd backfill
-    cmd run
-    cmd retry
-    cmd sweep-empty
-    cmd sweep-untitled
+cmd pipeline help="Audio pipeline enable/disable/status plus the versioned-graph surface" {
+    flag --json help="Machine-readable output"
+    cmd enable help="Start the background drain loop" {
+        flag --json help="Machine-readable output"
+    }
+    cmd disable help="Stop the background drain loop" {
+        flag --json help="Machine-readable output"
+    }
+    cmd status help="Is the background drain loop enabled" {
+        flag --json help="Machine-readable output"
+    }
+    cmd list help="Enrichment pipelines: authored/compiled identity and drift" {
+        flag --json help="Machine-readable output"
+    }
+    cmd compile help="Validate and store authored graphs (explicit; nothing auto-compiles)" {
+        flag --json help="Machine-readable output"
+        arg "[NAMES]" required=#false var=#true help="Pipeline names (default: every authored one)"
+    }
+    cmd import help="Compile a supported exported n8n workflow JSON into a pipeline" {
+        flag --json help="Machine-readable output"
+        flag --name help="Pipeline name slug (default: derived from the workflow name)" {
+            arg <NAME>
+        }
+        arg <FILE> help="Path to the exported workflow JSON"
+    }
+    cmd show help="One pipeline's compiled snapshot" {
+        flag --json help="Machine-readable output"
+        arg <NAME> help="Pipeline name"
+    }
+    cmd bindings help="Document folder bindings and processed counts" {
+        flag --json help="Machine-readable output"
+        arg "[NAME]" required=#false help="Pipeline name"
+    }
 }
-cmd tx
-cmd transcripts {
-    cmd sync
-    cmd prune
-    cmd unprune
-    cmd search
-    cmd show
-    cmd history
-    cmd migrate
-    cmd embed
-    cmd link-harvest
-    cmd browse
+cmd documents help="Ordinary Markdown document enrichment" {
+    flag --json help="Machine-readable output"
+    cmd list help="List documents" {
+        flag --json help="Machine-readable output"
+        flag --binding help="Restrict to one binding id" {
+            arg <BINDING>
+        }
+        flag --state help="Restrict to one state" {
+            arg <STATE> {
+                choices "pending" "processing" "processed" "failed" "seeded" "trashed" "gone"
+            }
+        }
+    }
+    cmd scan help="Seed new bindings, then process new arrivals and retryable failures" {
+        flag --json help="Machine-readable output"
+        arg "[PIPELINE]" required=#false help="Naming a pipeline runs it even while compiled enabled: false"
+    }
+    cmd backfill help="Explicitly process seeded-but-unrun documents" {
+        flag --json help="Machine-readable output"
+        flag --limit help="Process at most N documents" {
+            arg <N>
+        }
+        arg <PIPELINE> help="Pipeline name"
+    }
+    cmd run help="Run one compiled pipeline over one document (manual/preview)" {
+        flag --json help="Machine-readable output"
+        flag --binding help="Binding id that owns the run (receipts and retries)" {
+            arg <BINDING>
+        }
+        arg <PIPELINE> help="Pipeline name"
+        arg <FILE> help="Document path"
+    }
+    cmd retry help="Re-arm exhausted document receipts (resets their attempt budget)" {
+        flag --json help="Machine-readable output"
+        flag --doc help="Restrict to one document id (doc-<16hex>)" {
+            arg <DOC>
+        }
+        arg "[PIPELINE]" required=#false help="Restrict to one pipeline (default: all)"
+    }
+    cmd sweep-empty help="Trash empty notes and write off vanished documents, now" {
+        flag --json help="Machine-readable output"
+        flag --dry-run help="Report only; change nothing"
+    }
+    cmd sweep-untitled help="Trash empty Untitled*.md, summarize + title + rename the rest, now" {
+        flag --json help="Machine-readable output"
+        flag --dry-run help="Report only; change nothing"
+    }
 }
-cmd reconcile
-cmd events
-cmd migrate
-cmd archive
-cmd transcribe
-cmd drain
-cmd failures {
-    cmd list
-    cmd sweep
+cmd tx help="Latest transcript or project/date listing (read-only)" {
+    flag --json help="Machine-readable output"
+    flag --project help="Project name or ID instead of positional words" {
+        arg <PROJECT>
+    }
+    flag --today help="List today's transcripts through now"
+    flag --yesterday help="List yesterday's transcripts"
+    flag --week help="List this week's transcripts from Monday"
+    flag --list help="List transcript metadata instead of latest content"
+    flag "-n --limit" help="List at most N rows (implies --list; default 1000)" {
+        arg <N>
+    }
+    flag --raw help="Print exact note bytes for latest transcript"
+    flag --include-hermes help="Include Hermes STT voice commands"
+    arg "[PROJECT]" required=#false var=#true help="Project name or ID (default: latest overall)"
 }
-cmd calls {
-    cmd sync
-    cmd event
-    cmd backfill
-    cmd list
+cmd transcripts help="Versioned transcript store (Postgres `transcriptions`)" {
+    flag --json help="Machine-readable output"
+    cmd sync help="Project queued snapshots, then reconcile vault + ledger" {
+        flag --json help="Machine-readable output"
+        flag --dry-run help="Report what would change; write nothing"
+        flag --check help="Parity report only; exit 2 on drift"
+        flag --embed help="Also run the embed sweep until nothing is pending"
+        flag --limit help="Reconcile at most N notes (0 = all)" {
+            arg <N>
+        }
+    }
+    cmd prune help="Move junk notes to the vault .trash; a dry run unless --apply" {
+        flag --json help="Machine-readable output"
+        flag --apply help="Move the notes (default: report only)"
+        flag --reason var=#true help="Only these reasons (repeatable); body-lost only when named" {
+            arg <REASON> {
+                choices "empty" "voicemail" "no-content" "too-short" "call-noise" "duplicate-call" "body-lost"
+            }
+        }
+        flag --keep var=#true help="Never prune this reason (repeatable)" {
+            arg <REASON> {
+                choices "empty" "voicemail" "no-content" "too-short" "call-noise" "duplicate-call" "body-lost"
+            }
+        }
+        flag --min-words help="Fewer spoken words than this is too-short (default 4)" {
+            arg <N>
+        }
+        flag --min-age help="Leave notes modified in the last N seconds (default 1800)" {
+            arg <SECONDS>
+        }
+        flag --limit help="Act on at most N notes (0 = all)" {
+            arg <N>
+        }
+        flag "--verbose -v" help="Also list notes held back (young, in flight, locked, body-lost)"
+    }
+    cmd unprune help="Put pruned notes back from the vault .trash (by run id or note name)" {
+        flag --json help="Machine-readable output"
+        flag --run help="Restore every note of one prune run (its id is printed by prune --apply)" {
+            arg <RUN>
+        }
+        flag --dry-run help="Report only; change nothing"
+        arg "[NOTE]" required=#false var=#true help="Note file name or path, as pruned"
+    }
+    cmd search help="Hybrid semantic + keyword search over latest versions" {
+        flag --json help="Machine-readable output"
+        flag "-n --limit" help="Rows (default 10)" {
+            arg <N>
+        }
+        flag --since help="ISO date/datetime (effective_at >=)" {
+            arg <WHEN>
+        }
+        flag --until help="ISO date/datetime (effective_at <)" {
+            arg <WHEN>
+        }
+        flag --classification var=#true help="Restrict classifications (repeatable)" {
+            arg <CLASSIFICATION> {
+                choices "monolog" "meeting" "phone_call" "other"
+            }
+        }
+        flag --tag var=#true help="Restrict tags (repeatable)" {
+            arg <TAG>
+        }
+        flag --project var=#true help="Restrict projects (repeatable)" {
+            arg <PROJECT>
+        }
+        flag --origin var=#true help="Restrict origins (repeatable)" {
+            arg <ORIGIN> {
+                choices "wax" "hermes-stt" "legacy"
+            }
+        }
+        flag --min-duration help="Minimum duration in seconds" {
+            arg <SECONDS>
+        }
+        flag --max-duration help="Maximum duration in seconds" {
+            arg <SECONDS>
+        }
+        flag --min-words help="Minimum spoken words" {
+            arg <N>
+        }
+        flag --lexical help="No query embedding (keyword + title only)"
+        arg <QUERY> var=#true help="Query words"
+    }
+    cmd show help="One transcript: identity + latest (or --version N)" {
+        flag --json help="Machine-readable output"
+        flag --version help="version_no (default: latest)" {
+            arg <N>
+        }
+        flag --raw help="Print that version's exact note bytes"
+        arg <REF> help="Transcript id (1878 or #1878), wax item id, or note filename/path (fuzzy)"
+    }
+    cmd history help="Every version and pass run of one transcript" {
+        flag --json help="Machine-readable output"
+        arg <REF> help="Transcript id (1878 or #1878), wax item id, or note filename/path (fuzzy)"
+    }
+    cmd migrate help="Apply pending schema migrations (owner role)" {
+        flag --json help="Machine-readable output"
+        flag --dry-run help="Report only; write nothing"
+    }
+    cmd embed help="Embed pending chunk/doc vectors now" {
+        flag --json help="Machine-readable output"
+        flag --limit help="Embed at most N inputs (0 = until nothing is pending)" {
+            arg <N>
+        }
+    }
+    cmd link-harvest help="Ingest px harvest artifacts: which tickets each transcript produced" {
+        flag --json help="Machine-readable output"
+        flag --report help="Also list stored runs and every unmatched run"
+        flag --dry-run help="Read and match, then roll every write back"
+        arg "[PATH]" required=#false var=#true help="Artifact files or directories (default: $WAX_HARVEST_DIR)"
+    }
+    cmd browse help="Read-only listing for Holocene's Transcripts tab (ro role; never a body or path)" {
+        flag --json help="Machine-readable output"
+        flag --view help="Browse view (default all)" {
+            arg <VIEW> {
+                choices "monolog" "meeting" "phone_call" "other" "unsorted" "all"
+            }
+        }
+        flag --include-hermes help="Also list hermes-stt voice commands"
+        flag --limit help="Rows (default 1000, max 2000)" {
+            arg <N>
+        }
+        flag --since help="ISO date/datetime (effective_at >=)" {
+            arg <WHEN>
+        }
+        flag --until help="ISO date/datetime (effective_at <)" {
+            arg <WHEN>
+        }
+        flag --project help="Only rows whose project_ids include this id" {
+            arg <PROJECT>
+        }
+        flag --id help="One transcript with its tickets and pass history (the detail call)" {
+            arg <ID>
+        }
+    }
 }
-cmd contacts {
-    cmd sync
-    cmd list
-    cmd status
-    cmd add
-    cmd heard
-    cmd remove
-    cmd show
-    cmd fix
+cmd reconcile help="Rebuild the ledger from durable sources" {
+    flag --json help="Machine-readable output"
+    flag --rebuild help="Execute the rebuild"
 }
-cmd dict
-cmd voices {
-    cmd list
-    cmd show
-    cmd name
-    cmd merge
-    cmd tui
-    cmd sync
+cmd events help="Bloodbank outbox" {
+    flag --json help="Machine-readable output"
+    arg "[ACTION]" required=#false help="Action (default backlog)" {
+        choices "backlog" "drain"
+    }
 }
-cmd vault {
-    cmd sweep
-    cmd unsweep
+cmd migrate help="Fold legacy dirs into the one inbox" {
+    flag --json help="Machine-readable output"
+    flag --plan help="READ-ONLY: classify and write a manifest"
+    flag --dry-run help="Show exactly what apply would do"
+    flag --apply help="EXECUTE the plan (moves/copies; deletes nothing)"
 }
-cmd doctor
+cmd archive help="Upload to S3 and size-verify" {
+    flag --json help="Machine-readable output"
+    flag --audit help="Audit an existing archive entry"
+    arg <FILE> help="Audio file"
+}
+cmd transcribe help="Transcribe with the sanity gate" {
+    flag --json help="Machine-readable output"
+    arg <FILE> help="Audio file"
+}
+cmd drain help="Process waiting inbox items now (one-shot); pulls dropoff/ into inbox/ first" {
+    flag --json help="Machine-readable output"
+    flag -n help="Max items to process (default 1)" {
+        arg <N>
+    }
+    flag --dry-run help="Only report what is waiting and what is failed; does not pull dropoff/ or process"
+}
+cmd failures help="Recent Wax failures as signatures; `sweep` files each once as an urgent HEYMA ticket through px" {
+    flag --json help="Machine-readable output"
+    flag --since help="Failures newer than this (30m, 1h, 7d, 2w; default 7d)" {
+        arg <DURATION>
+    }
+    flag --grace help="A non-final failure is ticket-worthy after failing this long (default 1h)" {
+        arg <DURATION>
+    }
+    cmd list help="(default) read-only: signatures and their tickets" {
+        flag --json help="Machine-readable output"
+        flag --since help="Failures newer than this (30m, 1h, 7d, 2w; default 7d)" {
+            arg <DURATION>
+        }
+        flag --grace help="A non-final failure is ticket-worthy after failing this long (default 1h)" {
+            arg <DURATION>
+        }
+    }
+    cmd sweep help="File new signatures, comment new subjects, refile regressions (px)" {
+        flag --json help="Machine-readable output"
+        flag --since help="Failures newer than this (30m, 1h, 7d, 2w; default 7d)" {
+            arg <DURATION>
+        }
+        flag --grace help="A non-final failure is ticket-worthy after failing this long (default 1h)" {
+            arg <DURATION>
+        }
+        flag --max help="At most this many new tickets per run (default 5); the rest wait, logged" {
+            arg <N>
+        }
+        flag --dry-run help="No px, no ledger writes; print titles and bodies"
+    }
+}
+cmd calls help="Phone calls (Telnyx): the call log and its audio" {
+    flag --json help="Machine-readable output"
+    cmd sync help="Reconcile CDRs, recordings and webhook events from Telnyx" {
+        flag --json help="Machine-readable output"
+        flag --since help="Window: 2d, 6h, 90m or ISO (default 2d)" {
+            arg <WINDOW>
+        }
+        flag --no-fetch help="Record voicemail but do not download it"
+    }
+    cmd event help="Ingest one Telnyx webhook envelope (JSON on stdin)" {
+        flag --json help="Machine-readable output"
+        flag --file help="Read the envelope from a file instead of stdin" {
+            arg <FILE>
+        }
+        flag --no-fetch help="Record voicemail but do not download it"
+    }
+    cmd backfill help="Fetch trunk recordings Telnyx kept in its own bucket into the inbox" {
+        flag --json help="Machine-readable output"
+        flag --dry-run help="List what would be fetched"
+        flag --min-seconds help="Skip stubs shorter than this (default 3)" {
+            arg <SECONDS>
+        }
+    }
+    cmd list help="The call log, newest first" {
+        flag --json help="Machine-readable output"
+        flag --limit help="Rows (default 30)" {
+            arg <N>
+        }
+        flag --outcome help="answered | voicemail | missed | declined | no_answer | failed" {
+            arg <OUTCOME>
+        }
+    }
+    cmd telephony help="Read-only local shadow screening and Wax processing snapshot" {
+        flag --json help="Machine-readable output"
+        flag --limit help="Recent calls, 1-100 (default 30)" {
+            arg <N>
+        }
+    }
+    cmd alert help="Offline facade: forwards to bin/telephony alert (no live gating)" {
+        flag --json help="Machine-readable output"
+        arg "[ARGS]" required=#false var=#true help="Forwarded to bin/telephony alert"
+    }
+    cmd alert-mode help="Offline target-watch Alert Mode (no live gating); facade forwards to bin/telephony alert" {
+        flag --json help="Machine-readable output"
+        arg "[ARGS]" required=#false var=#true help="Forwarded to bin/telephony alert"
+    }
+    cmd show help="One call: legs, recordings, events" {
+        flag --json help="Machine-readable output"
+        arg <REF> help="call_session_id, call_leg_id, item id or file name"
+    }
+    cmd relabel help="Put contact names on call notes transcribed with a number (dry run unless --apply)" {
+        flag --json help="Machine-readable output"
+        flag --apply help="Write the notes (default: list what would change)"
+        flag --item help="One item id only" {
+            arg <ITEM>
+        }
+    }
+}
+cmd contacts help="The phone contact directory (1Password Identity items) that names call parties" {
+    flag --json help="Machine-readable output"
+    cmd sync help="Re-read the directory from 1Password now" {
+        flag --json help="Machine-readable output"
+    }
+    cmd list help="Names in the directory (numbers masked to the last four digits)" {
+        flag --json help="Machine-readable output"
+    }
+    cmd status help="Size, age and last error of the directory" {
+        flag --json help="Machine-readable output"
+    }
+    cmd who help="The contact name for one number (exit 1 when unknown)" {
+        flag --json help="Machine-readable output"
+        arg <NUMBER> help="Any written form: +190****1234, (908) 555-1234, 9085551234"
+    }
+}
+cmd dict help="The HeyMa custom dictionary (Dictionary.yaml): add words, see how they fare" {
+    flag --json help="Machine-readable output"
+    cmd add help="Add a word; shows how it already appears in your transcripts" {
+        flag --json help="Machine-readable output"
+        flag --about help="One line saying what it is" {
+            arg <ABOUT>
+        }
+        flag --heard var=#true help="A mis-hearing you have actually seen (repeatable); optional, see the scan" {
+            arg <FORM>
+        }
+        flag --section help="Put it under this section header (default: 'Added with wax dict')" {
+            arg <SECTION>
+        }
+        flag --update help="Amend an existing word instead of refusing"
+        flag --force help="List a heard form the linter refuses"
+        flag --dry-run help="Show the change and the scan; write nothing"
+        flag --no-scan help="Skip the transcript scan"
+        flag --no-commit help="Do not git commit + push Dictionary.yaml"
+        arg <TERM> help="The word exactly as it should be written, e.g. Skillex"
+    }
+    cmd heard help="Add mis-hearings to a word already in the dictionary" {
+        flag --json help="Machine-readable output"
+        flag --force help="List a form the linter refuses"
+        flag --dry-run help="Show the change; write nothing"
+        flag --no-scan help="Skip the transcript scan"
+        flag --no-commit help="Do not git commit + push Dictionary.yaml"
+        arg <TERM> help="The word"
+        arg <FORM> var=#true help="Mis-hearings"
+    }
+    cmd remove help="Remove a word, or only some of its mis-hearings" {
+        flag --json help="Machine-readable output"
+        flag --heard var=#true help="Remove only this mis-hearing (repeatable)" {
+            arg <FORM>
+        }
+        flag --dry-run help="Show the change; write nothing"
+        flag --no-commit help="Do not git commit + push Dictionary.yaml"
+        arg <TERM> help="The word"
+    }
+    cmd list help="Every word, by section" {
+        flag --json help="Machine-readable output"
+        arg "[FILTER]" required=#false help="Only words, descriptions or mis-hearings containing this"
+    }
+    cmd show help="One word, and how it fares in your transcripts" {
+        flag --json help="Machine-readable output"
+        flag --no-scan help="Skip the transcript scan"
+        arg <TERM> help="The word"
+    }
+    cmd fix help="Run the dictionary pass on every transcript that may mis-spell this word" {
+        flag --json help="Machine-readable output"
+        flag --dry-run help="List the notes; change nothing"
+        flag --limit help="At most this many notes" {
+            arg <N>
+        }
+        arg <TERM> help="The word"
+    }
+}
+cmd voices help="The voice registry: who the voice-id pass has heard, and naming them" {
+    flag --json help="Machine-readable output"
+    cmd list help="Every registered voice, most heard first" {
+        flag --json help="Machine-readable output"
+    }
+    cmd show help="One voice: its note and every transcript it was heard in" {
+        flag --json help="Machine-readable output"
+        arg <VOICE> help="Voice id (or a unique prefix) or name"
+    }
+    cmd name help="Name a voice (writes its note), then relabel its transcripts" {
+        flag --json help="Machine-readable output"
+        flag --no-sync help="Do not relabel transcripts now"
+        arg <VOICE> help="Voice id (or a unique prefix) or current name"
+        arg <NAME> help="Who it is, as it should appear in transcripts"
+    }
+    cmd merge help="The same person registered twice: fold one voice into another" {
+        flag --json help="Machine-readable output"
+        arg <KEEP> help="The voice to keep"
+        arg <DROP> help="The voice folded into it (its note is marked merged, never deleted)"
+    }
+    cmd tui help="Full-screen voice naming: hear each unnamed voice's clips, name it, merge duplicates" {
+        flag --json help="Machine-readable output"
+        flag --no-sync help="Do not relabel transcripts after a name or merge"
+        flag --no-play help="Never play audio (naming and merging only)"
+    }
+    cmd sync help="Relabel transcripts whose voices were named or renamed since they were processed" {
+        flag --json help="Machine-readable output"
+        flag --dry-run help="List the transcripts; change nothing"
+    }
+}
+cmd vault help="Vault-wide hygiene: prune, title, consolidate and organize the Obsidian vault" {
+    flag --json help="Machine-readable output"
+    cmd sweep help="Plan (or with --apply, do) the vault sweep; dry run by default" {
+        flag --json help="Machine-readable output"
+        flag --apply help="Move files (to .trash, a new name, or Inbox/)"
+        flag --only var=#true help="Run only this action (repeatable)" {
+            arg <ACTION> {
+                choices "prune-empty" "prune-temp" "untitled" "consolidate" "organize"
+            }
+        }
+        flag --min-age help="Leave files modified in the last N seconds (default $WAX_VAULT_SWEEP_MIN_AGE_S, 86400)" {
+            arg <SECONDS>
+        }
+        flag --limit help="Make at most N changes (at least 1; 0 is refused, not 'unlimited')" {
+            arg <N>
+        }
+        flag "--verbose -v" help="Also list held files (young, linked, locked)"
+    }
+    cmd unsweep help="Undo one vault sweep run from var/vault-sweep.jsonl" {
+        flag --json help="Machine-readable output"
+        flag --run required=#true help="The run id printed by `wax vault sweep --apply`" {
+            arg <RUN>
+        }
+        flag --dry-run help="Report only; change nothing"
+    }
+}
+cmd doctor help="Resolved config + probe every dependency (exit 2 fail, 1 warn, 0 clean)" {
+    flag --json help="Machine-readable output"
+    flag --quiet help="Print nothing; exit code only"
+}
+cmd telephony help="Offline facade: `wax telephony alert|alert-mode ...` forwards to bin/telephony alert (no live gating)" {
+    flag --json help="Machine-readable output"
+    cmd alert help="Facade: forwarded to bin/telephony alert" {
+        flag --json help="Machine-readable output"
+        arg "[ARGS]" required=#false var=#true help="Forwarded to bin/telephony alert"
+    }
+    cmd alert-mode help="Facade: forwarded to bin/telephony alert" {
+        flag --json help="Machine-readable output"
+        arg "[ARGS]" required=#false var=#true help="Forwarded to bin/telephony alert"
+    }
+}
