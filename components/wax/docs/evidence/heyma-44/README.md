@@ -1,125 +1,182 @@
-# HEYMA-44 — generated Wax hub commands (candidate evidence)
+# HEYMA-44 — repaired generated Wax command candidate
 
-Candidate branch `heyma-44-generated-commands`, worktree
-`/home/delorenj/HeyMa/.worktrees/heyma-44-generated-commands`, base commit
-`e49e9dfa4f4fa9aaba1386e72ba3d43bc6067d8d` (main HEAD at dispatch).
-Scratch logs: `$TMPDIR/heyma44/` (usage-lint.log, commands-dryrun-after.log,
-skill-lint.log, pytest.log, skill-markers.sha256, outside-before.txt).
+**Awaiting fresh independent specification and quality review; not landed or
+pushed.** BMAD remains `in-review`. No reviewer approval is claimed.
 
-This is implementation evidence only. Independent spec and quality reviews of
-the exact candidate commit are arranged by the parent; no reviewer approval is
-claimed here.
+- Worktree: `/home/delorenj/HeyMa/.worktrees/heyma-44-generated-commands`
+- Branch: `heyma-44-generated-commands`
+- Base: `e49e9dfa4f4fa9aaba1386e72ba3d43bc6067d8d`
+- Rejected/repaired predecessor: `bd201f798cdb81d49806c9849a2ede921cf547fa`
+- The final candidate's full ID and clean-tree readback are recorded after
+  committing in active-profile scratch `heyma44-repair/candidate-readback.json`.
+  A commit cannot embed its own content-derived ID. Use the exact ID in that
+  readback/parent handoff for re-review, not the rejected predecessor.
+- Scratch root: `/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/`
 
-## What changed (owned paths)
+## Scope and authority
 
-- `components/wax/wax.usage.kdl` — reconciled with the real argparse tree
-  (`components/wax/bin/wax:3112-3532`) and the pre-argparse facade dispatch
-  (`components/wax/bin/wax:3102-3108`). 105 command paths total: 101 argparse
-  paths + 4 facade-only paths (`telephony`, `telephony alert`,
-  `telephony alert-mode`, `calls alert`; `calls alert-mode` is argparse-registered).
-  Fixes from the intake audit: dictionary verbs moved from `contacts` to
-  `dict`; added `contacts who`, `ep enable/disable`, and
-  `calls telephony/alert-mode/show/relabel`; every registered flag declared,
-  including per-command `--json` (accepted at any position) and the pre-parse
-  root `--usage-spec`.
-- `skills/heyma/usage.kdl` — NEW regular file (not a symlink), byte copy of
-  `python3 components/wax/bin/wax --usage-spec` output. sha256 of both files:
-  `85f297081d0b0c5a4f68b27b224aee4ce0f7fb24b4ec3c64791a7deb4b901426`.
-- `skills/heyma/SKILL.md` — one scoped `## Commands (generated)` section with
-  exactly one ordered `skillex:commands:start/end` pair; the block between
-  them is generator output (105 rows). Outside-marker bytes are provably
-  unchanged (see Byte preservation).
-- `skills/heyma/references/cli.md` — one added paragraph naming `usage.kdl`,
-  the generator, `W_HUB_COMMANDS_DRIFT` and the no-link/no-hand-edit rule;
-  all prior prose retained.
-- `components/wax/tests/skill_hub_test.py` — new `HubUsageSpecTest`:
-  parser+facade↔native-spec command/flag parity (facade forms derived from the
-  dispatch tuples in `bin/wax` source, not hardcoded), native `--usage-spec`
-  output↔hub spec byte identity, regular-file assertion, single ordered marker
-  pair. Tool detection: `usage` on PATH, else `mise exec -- usage`; skip if
-  neither exists.
-- `components/wax/tests/hub_commands_generator_test.py` — NEW isolated
-  SKRILL-61 generator contract tests on tmp_path fixture copies of the real
-  hub: deterministic generation + outside-byte preservation; command mutation
-  → `W_HUB_COMMANDS_DRIFT` exit 6, regen clears; flag mutation → same; drift +
-  independent error (`E_HUB_REFERENCE_MISSING`) → exit 3 with both findings,
-  regen clears only the drift; missing spec → `I_HUB_COMMANDS_SPEC_MISSING`
-  skip, bytes unchanged; invalid spec → `E_HUB_COMMANDS_SPEC_INVALID` exit 3,
-  bytes unchanged; none/duplicate/reversed markers → `E_HUB_COMMANDS_MARKERS`
-  exit 3, bytes unchanged; symlinked hub path → refusal exit 3.
-- `_bmad-output/implementation-artifacts/spec-heyma-44-generated-commands.md` —
-  bmad-build plan spec (status in-progress; review is parent-arranged).
-- `_bmad-output/specs/spec-heyma-44-generated-commands/{SPEC.md,cli-authority-and-acceptance.md,.memlog.md}` —
-  the three intake planning files, preserved byte-exact (verified with `cmp`).
+Wax applies because it owns a native CLI/parser and `--usage-spec`, not merely
+a catalog link-source declaration. Canonical authoring is `skills/heyma/`, never
+`.agents/skills/heyma` or an activation link. One ordered marker pair; one
+regular colocated `usage.kdl`; no standalone-transcribe block.
 
-## Checks actually run (all on the worktree)
+The native KDL now has **137 command paths**, equal to Wax registration plus
+actual delegated Alert Mode registration projected through all four source-derived
+spellings: `calls alert`, `calls alert-mode`, `telephony alert`, `telephony
+alert-mode`. Each has required `--targets`/`--state-dir`, optional
+`--projection-cache`/`--identity-config`/`--json`, and inherited flags for
+`status`, `enable`, `disable`, `tone`, `alias add/remove`, and `preview`.
+Opaque `[ARGS]` is gone. `documents list --state` is an unconstrained string,
+as native registration specifies; example states remain help text.
 
-- `mise exec -- usage lint -W components/wax/wax.usage.kdl` → "No issues
-  found.", exit 0 (usage 7.4.0). No warnings: args ordered required-before-
-  optional, variadic last.
-- argparse↔KDL parity probe (same logic as `HubUsageSpecTest`): "PROBLEMS:
-  none"; 101 argparse paths + 4 facade-only = 105 KDL paths; flags identical
-  per path; root adds `--usage-spec`.
-- `python3 components/wax/bin/wax --usage-spec | cmp - skills/heyma/usage.kdl`
-  → byte-identical.
-- Generator (installed `skillex` lacks `skill commands`; source fallback
-  `node /home/delorenj/code/skillex/dist/cli.js`, skillex 0.5.1, node via
-  PATH):
-  - dry run → `changed:true`, exit 0, SKILL.md untouched;
-  - generation → `changed:true`, exit 0, block written;
-  - second generation → `changed:false`, exit 0 (deterministic);
-  - post-generation dry run → `changed:false`;
-  - `skill lint --path skills/heyma --json` → exit 0, zero findings (228
-    lines, 31 files, 283 links; no `W_HUB_COMMANDS_DRIFT`).
-- Byte preservation: pre-generation SKILL.md sha256
-  `49ea4ba024ab5c9b293b4ecace6b25912e0a349fb57b7f4eeccb22fba5a440a1`
-  (after marker insertion) equals the hash of outside-marker bytes after
-  generation (start marker + "\n" + end marker reconstruction). Proven again
-  by `test_generation_deterministic_and_outside_bytes_preserved` on fixtures.
-- `env -u PYTHONPATH /usr/bin/python3 -m pytest tests/skill_hub_test.py
-  tests/hub_commands_generator_test.py -q` in `components/wax` → **21 passed**
-  (exit 0). Note: `/usr/bin/python3` is the runtime (apt packages); the
-  hermes-session `python3` and its `PYTHONPATH` contaminate imports
-  (numpy 3.14 venv), so PYTHONPATH is unset explicitly.
+`tests/hub_usage_authority.py` captures Wax before parsing, never handlers. It
+resolves the delegated module from actual worktree `bin/telephony` AST and
+extracts only downstream registration before `parse_args` and entrypoint argv
+normalization. It does **not** import/run foreign state, registry, policy,
+credentials, audio or business logic. No hardcoded expected grammar replaces
+that authority. Missing downstream source explicitly skips, never fabricates a
+pass; this run had **zero skips**. New registration call/import shapes fail
+closed. External source is not pinned by HeyMa: recheck it during every review.
 
-## Checks NOT run (honest exclusions)
+Parity compares complete short/long option groups, value cardinality,
+requiredness, repetition, ordered positional cardinality and declared choices.
+Display metavars/names are not equality constraints. Split optional TARGET,
+required variadic PARTS, repeated submit and native default-to-run dispatch are
+independently exercised on parser registration only. Runtime behavior and
+`components/wax/bin/wax` / `bin/telephony` remain unchanged from the base.
 
-- Full `components/wax` pytest suite: NOT run and NOT claimed. SKRILL-62 owns
-  separate alias baseline failures; only the two hub test files above were
-  executed.
-- `tests/transcriptions_pg_test.py` (real Postgres): NOT run (live-service
-  boundary).
-- No audio record/playback/transcribe/model/device/voice execution, no DB or
-  pipeline mutation, no installs/restarts/deploys, no registry/catalog/
-  discovery/activation changes. The only native CLI invocation was
-  `wax --usage-spec` (prints a static file; no runtime side effects).
-- `skillex skill commands heyma` (registry name resolution) was NOT used:
-  name resolution points at the main checkout, so the worktree was driven
-  with `--path` as directed.
-- Foreign repos (`/home/delorenj/code/skillex`) were read-only; nothing there
-  was built or edited.
+The supported renderer emits a **command/flag index**, not full invocation
+syntax. The scoped preamble says it omits positional operands, links the CLI
+reference/`usage.kdl`, and explains inherited facade flags. Original router and
+reference prose is retained. Router-only budget excludes generated rows; the
+whole hub remains within Skillex's 500-line budget.
 
-## Standalone `transcribe` — explicit prerequisite/skip (CAP-3)
+## Actual checks
 
-The registry-declared `transcribe` CLI (33god-platform
-`components/transcribe.yaml`, owner repo HeyMa) is the root `bin/transcribe`
-wrapper plus `scripts/transcribe.py` — NOT `wax transcribe`. No tracked native
-usage spec exists for it (verified: no `*.usage.kdl` outside
-`components/wax/wax.usage.kdl`). Per HEYMA-44 AC this is an explicit
-prerequisite/skip: no second block, no handwritten fallback, no hidden
-exclusion. Follow-up: HeyMa owner (via HeyMa PM) authors a separate native
-usage-spec contract for wrapper + Python arguments; Grolf tracks the
-inventory row under 33GOD-142.
+From this worktree, except pytest from `components/wax`:
 
-## Known risks / notes for reviewers
+```text
+MISE_AUTO_INSTALL=0 mise exec -- usage lint -W components/wax/wax.usage.kdl
+# exit 0; 0 errors, 0 warnings, 48 informational missing-help findings
+/usr/bin/python3 -B components/wax/bin/wax --usage-spec > skills/heyma/usage.kdl
+cmp components/wax/wax.usage.kdl skills/heyma/usage.kdl
+# identical regular files
 
-- `components/wax/wax.usage.kdl` is the authored source; `wax --usage-spec`
-  prints it verbatim. If the argparse surface changes without the KDL, both
-  `HubUsageSpecTest` and `W_HUB_COMMANDS_DRIFT` fire — that is the intended
-  guard, since the native output alone cannot detect static-spec drift.
-- Facade parity derives expected forms by regexing the dispatch tuples in
-  `bin/wax`; if the dispatch is restructured, `facade_command_paths()` fails
-  loudly ("update this test") rather than passing silently.
-- Main shared checkout remains dirty with others' work
-  (`components/wax/bin/wax`, `bin/telephony`, etc.); this candidate uses only
-  committed versions and does not touch, stage or stash those paths.
+MISE_AUTO_INSTALL=0 node /home/delorenj/code/skillex/dist/cli.js skill commands \
+  --path <absolute-worktree>/skills/heyma --dry-run --json
+# before repair generation: exit 0, changed:true, skipped:false
+# actual generation: exit 0, changed:true
+# identical second generation: exit 0, changed:false; full bytes compared
+# final source dry-run: exit 0, changed:false, skipped:false
+MISE_AUTO_INSTALL=0 node /home/delorenj/code/skillex/dist/cli.js skill lint \
+  --path <absolute-worktree>/skills/heyma --json
+# exit 0, zero findings; 260 lines, 31 files, 283 links
+
+env -u PYTHONPATH PYTHONDONTWRITEBYTECODE=1 MISE_AUTO_INSTALL=0 \
+  /usr/bin/python3 -m pytest -p no:cacheprovider \
+  --basetemp="$TMPDIR/heyma44-repair/pytest-candidate" \
+  tests/skill_hub_test.py tests/hub_commands_generator_test.py -v
+# 49 passed in 64.64s; exit 0; no skips
+
+git diff --check e49e9dfa4f4fa9aaba1386e72ba3d43bc6067d8d
+# exit 0
+```
+
+Installed Skillex lacks `skill commands`; the delivered source CLI was used
+read-only, not built/installed/edited. Tests use `$SKILLEX_CLI_JS` or portable
+`Path.home()/code/skillex/dist/cli.js`. They probe provisioned `usage --version`
+via PATH then mise with auto-install disabled. Versions: usage 7.4.0, Node
+v26.5.0, system Python 3.13.7. Agent Python/PYTHONPATH mixes incompatible numpy
+packages, so the explicit system interpreter is used.
+
+Initial repair gate: 48 passed / 1 failed because the new freshness assertion
+expected envelope `path` to be a directory; the real CLI reports `SKILL.md`.
+Corrected to the observed contract, then reran complete narrow gates. No runtime
+failure was discarded. Final raw output: [repair-pytest.txt](repair-pytest.txt).
+
+### Negative controls and safety
+
+- **17 valid-KDL mutations** pass real `usage lint -W` and JSON parsing, then
+  fail the actual parity assertion: missing/invented short/long aliases, label
+  value omission, missing file, split optional/variadic operands, repeated and
+  required flags, choices, missing inherited flags, invented facade options
+  and missing delegated verbs. Each test requires that failure.
+- Captured parser accepts `-n`/`--limit`, rejects unsupported `-Z` and missing
+  label value/file/parts/run flag with exit 2, and verifies default split
+  rewriting. Extracted downstream parser verifies every action under all four
+  facade spellings, global flags before/after actions and negative operands.
+- **Checked-in hub is checked as-is**, never regenerated/emptied for freshness.
+  A stale source-copy row fails that same production test with command drift.
+- Full pre-call hub/spec byte snapshots protect dry-run. Actual generation
+  checks exact outside bytes and second-generation full identity. Refusals
+  compare pre-call hub/spec/backing bytes. Real CLI followed by deliberate
+  fixture-only partial writes now fails the production assertions: `dry run
+  must not write` / `refusal changed source bytes`. These are injected faults,
+  not claims of delivered Skillex corruption.
+- Isolated command and flag changes independently yield **exit 6 /
+  W_HUB_COMMANDS_DRIFT**, then regeneration clears each. Independent broken
+  link retains **exit 3 / E_HUB_REFERENCE_MISSING** before/after regeneration;
+  both findings coexist before regeneration.
+- Missing spec: exit 0 / `I_HUB_COMMANDS_SPEC_MISSING`, skip, bytes unchanged.
+  Invalid spec: exit 3 / `E_HUB_COMMANDS_SPEC_INVALID`. Absent/duplicate/reversed
+  markers: exit 3 / `E_HUB_COMMANDS_MARKERS`. Spec/SKILL.md/hub/ancestor symlinks
+  refuse exit 3 with protected source/backing bytes unchanged.
+- A spec **directory** refuses exit 3 / `E_HUB_COMMANDS_SPEC_INVALID`, preserving
+  hub/sentinel bytes. This proves non-file refusal, **not EACCES**. Actual chmod
+  or permission-denied probing was neither authorized nor run.
+
+Actual argv/envelopes, hashes and fault messages:
+[repair-receipts.json](repair-receipts.json). Native lint output:
+[repair-usage-lint.txt](repair-usage-lint.txt). Receipt runner and original
+independent probe scripts/results remain in profile scratch.
+
+## Bytes and identities
+
+| Readback | SHA-256 |
+|---|---|
+| Native KDL = native stdout = hub KDL | `3f4721cfee864b99e10edc1d92731c2601b810feae6e04d915cef3f0590256c3` |
+| Base router = current router minus only scoped insertion | `25dfa7d08a97604958252e6af8d109390e151d631b3faee11d71571a799d01e5` |
+| Outside-marker bytes before/first/final generation | `8482746831a6a1672e7e79ec9fe2113e3a7c871b941519798d44860154c1c54d` |
+| Downstream alert_cli.py (read-only) | `e595203bab416ecf1b5bf251bac2cdc9c19167c4a5682506f67a81245963fa7f` |
+| Delivered Skillex dist/cli.js | `03712a4471198faf460ada24c30fa32f9bbcb98aaeec172a5b80536b5173a83a` |
+
+Removing exactly the generated Commands section reconstructs the original hub
+byte-for-byte. Three intake planning files compare identical to intake-owned
+originals. Exactly one ordered marker pair; no discovery links authored.
+
+**Guard distinction:** parser changes alone fail parser/native parity, **not**
+`W_HUB_COMMANDS_DRIFT`. Lint compares only hub/spec rendering: KDL changes
+without regeneration cause drift. Two identical authored KDL files alone never
+prove parser authority.
+
+## Review repairs, ownership and limits
+
+All three predecessor reviews requested changes. Individual verdicts/repairs
+are in the implementation spec Review Triage Log. Fresh approvals remain
+pending. Three huge owned reviewer-prompt files were preserved in scratch
+`heyma44-repair/review-prompts/` and deleted from the candidate (also recoverable
+from predecessor history), removing 7,394 duplicated generated lines and the
+whitespace failures. No foreign files deleted.
+
+Owned paths: native KDL; hub KDL/SKILL.md/CLI reference; two test modules/new
+registration helper; evidence directory; child implementation spec, three
+unchanged intake planning files and bounded deferred-work entry. Commits use
+explicit owned paths only. Shared dirty status and dirty Wax/telephony hashes
+compared unchanged; no stash/reset/rebase/branch switch/foreign source writes.
+
+- **Fresh exact-candidate independent spec AND quality review required before
+  landing.** Parent owns ticket handback and landing coordination. No Plane
+  writes, push, landing, deployment, restart, install or publication here.
+- Reviewers' safe help probes found pre-existing external target-watch
+  `ImportError: cannot import name IDENTITY_REF from target_watch.targets`.
+  This round only reads static authority, never re-runs foreign CLI/imports.
+  End-to-end facade execution is **not** proven. Owner follow-up is recorded
+  in the bounded deferred-work entry, not repaired here.
+- Full Python suite/SKRILL-62 baseline gate **not run or claimed**. No live
+  Postgres/services/DB/pipeline, audio/device/voice/record/playback,
+  transcription/model, credential/permission or scheduler operations.
+- **Standalone transcribe: explicit prerequisite/skip.** Root `bin/transcribe`
+  plus `scripts/transcribe.py` lacks a native usage spec and is not `wax
+  transcribe`. No fallback/spec/second block authored. HeyMa owner follow-up
+  must define wrapper+Python native contract; return unresolved row to Grolf
+  for **33GOD-142** inventory. It does not block the Wax candidate.

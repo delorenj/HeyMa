@@ -9,11 +9,12 @@ a second skill.
 """
 
 import argparse
+import contextlib
+import io
 import importlib.machinery
 import importlib.util
-import json
+import os
 import re
-import shutil
 import subprocess
 import sys
 import unittest
@@ -21,6 +22,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import yaml
+import pytest
 
 from wax import failures
 
@@ -85,130 +87,21 @@ def wax_command_tree():
     return paths
 
 
-def wax_parser_surface():
-    """Map every `wax <cmd> [<sub>]` path to its registered flag options (canonical long form)."""
-    loader = importlib.machinery.SourceFileLoader("wax_cli_surface_for_hub_test", str(COMPONENT_ROOT / "bin" / "wax"))
-    spec = importlib.util.spec_from_loader(loader.name, loader)
-    module = importlib.util.module_from_spec(spec)
-    loader.exec_module(module)
-
-    def capture(self, *args, **kwargs):
-        raise _Captured(self)
-
-    with patch.object(argparse.ArgumentParser, "parse_args", capture), \
-            patch.object(argparse.ArgumentParser, "parse_known_args", capture):
-        try:
-            module.main()
-        except _Captured as caught:
-            parser = caught.parser
-        else:  # pragma: no cover - main() must parse
-            raise AssertionError("bin/wax main() never parsed arguments")
-
-    surface = {}
-
-    def canonical(action):
-        longs = [o for o in action.option_strings if o.startswith("--")]
-        return longs[0] if longs else action.option_strings[0]
-
-    def walk(p, prefix):
-        flags = set()
-        subs = []
-        for action in p._actions:
-            if isinstance(action, argparse._SubParsersAction):
-                subs.append(action)
-            elif action.option_strings and set(action.option_strings) & {"-h", "--help"}:
-                continue
-            elif action.option_strings:
-                flags.add(canonical(action))
-        surface[prefix] = flags
-        for action in subs:
-            for name, child in action.choices.items():
-                walk(child, prefix + (name,))
-
-    walk(parser, ())
-    return surface
-
-
-def _usage_argv():
-    """Detect the `usage` CLI the way the Skillex generator does: PATH, then mise."""
-    if shutil.which("usage"):
-        return lambda args: ["usage", *args]
-    if shutil.which("mise"):
-        return lambda args: ["mise", "exec", "--", "usage", *args]
-    return None
-
-
-def usage_json(spec_path):
-    """Parse a usage.kdl into the JSON tree the SKRILL-61 generator renders from."""
-    argv = _usage_argv()
-    if argv is None:
-        raise unittest.SkipTest("neither `usage` nor `mise exec -- usage` is available")
-    out = subprocess.run(argv(["generate", "json", "-f", str(spec_path)]),
-                         capture_output=True, text=True, check=True)
-    return json.loads(out.stdout)
-
-
-def usage_spec_tree(spec_path):
-    """Map every command path in a usage.kdl to its declared flags (canonical long form)."""
-    tree = {}
-
-    def walk(cmd, prefix):
-        flags = set()
-        for flag in cmd["flags"]:
-            longs = ["--" + o for o in flag["long"]]
-            shorts = ["-" + o for o in flag["short"]]
-            flags.add(longs[0] if longs else shorts[0])
-        tree[prefix] = flags
-        for name, child in cmd["subcommands"].items():
-            walk(child, prefix + (name,))
-
-    walk(usage_json(spec_path)["cmd"], ())
-    return tree
-
-
-def facade_command_paths():
-    """The pre-argparse facade forms in bin/wax, e.g. `wax telephony alert ...`."""
-    text = (COMPONENT_ROOT / "bin" / "wax").read_text()
-    match = re.search(
-        r'args\[0\] in \(([^)]*)\)\s+and args\[1\] in \(([^)]*)\)', text)
-    if match is None:
-        raise AssertionError("bin/wax facade dispatch moved; update this test")
-    first = re.findall(r"\"([^\"]+)\"", match.group(1))
-    second = re.findall(r"\"([^\"]+)\"", match.group(2))
-    return {(a, b) for a in first for b in second}
+from hub_usage_authority import (  # registration-only helpers; no foreign module imports
+    _usage_argv, alert_parser_authority, capture_wax_parser, facade_command_paths,
+    usage_json, usage_spec_tree, wax_parser_surface,
+)
 
 
 class HubUsageSpecTest(unittest.TestCase):
-    """HEYMA-44: native Wax authority and the colocated hub usage.kdl (SKRILL-61)."""
+    """Full parser grammar parity, separately from static-spec byte identity."""
 
     NATIVE_SPEC = COMPONENT_ROOT / "wax.usage.kdl"
     HUB_SPEC = HUB / "usage.kdl"
 
     def test_native_spec_matches_parser_and_facade(self):
-        """Every argparse command/flag and the early facade forms are in the native spec."""
-        parser = wax_parser_surface()
-        tree = usage_spec_tree(self.NATIVE_SPEC)
-        problems = []
-        facade = facade_command_paths()
-        parser_paths = set(parser)
-        tree_paths = set(tree)
-        facade_only = (facade | {(a,) for a, _ in facade}) - parser_paths
-        # ^ roots not in argparse (telephony) and facade verbs argparse lacks (calls alert)
-        for path in sorted(facade_only):
-            if path not in tree_paths:
-                problems.append(f"facade {path} missing from native spec")
-        for path in sorted(parser_paths - tree_paths):
-            problems.append(f"argparse {' '.join(path) or 'root'} missing from native spec")
-        for path in sorted(tree_paths - parser_paths - facade_only):
-            problems.append(f"native spec declares unknown {' '.join(path) or 'root'}")
-        for path in sorted(parser_paths & tree_paths):
-            want = set(parser[path])
-            if path == ():
-                want.add("--usage-spec")  # pre-parse self-description flag
-            if tree[path] != want:
-                problems.append(
-                    f"{' '.join(path) or 'root'}: parser {sorted(want)} != spec {sorted(tree[path])}")
-        self.assertEqual(problems, [], "reconcile components/wax/wax.usage.kdl with bin/wax")
+        self.assertEqual(usage_spec_tree(self.NATIVE_SPEC), wax_parser_surface(),
+                         "reconcile native KDL with Wax and downstream alert registration")
 
     def test_hub_spec_is_byte_identical_to_native_usage_spec_output(self):
         self.assertTrue(self.HUB_SPEC.is_file() and not self.HUB_SPEC.is_symlink(),
@@ -226,6 +119,99 @@ class HubUsageSpecTest(unittest.TestCase):
         self.assertEqual(len(ends), 1)
         self.assertLess(starts[0], ends[0])
 
+    def test_generated_index_links_to_operand_grammar(self):
+        preamble = (HUB / "SKILL.md").read_text().split("<!-- skillex:commands:start -->")[0]
+        self.assertIn("[cli](references/cli.md)", preamble)
+        self.assertIn("omits positional operands", preamble)
+        self.assertIn("usage.kdl", preamble)
+
+
+@pytest.mark.parametrize("old,new", [
+    ('flag "-n --limit"', 'flag --limit'),
+    ('flag "-n --limit"', 'flag "-Z --limit"'),
+    ('flag "--verbose -v"', 'flag --verbose'),
+    ('flag "-n --limit"', 'flag "-n --limit --invented"'),
+    ('flag --label help="Recording label" {\n            arg <LABEL>\n        }',
+     'flag --label help="Recording label"'),
+    ('    arg <FILE> help="Audio file"\n', ''),
+    ('arg <SPLIT_ID> help="Split id"', 'arg "[SPLIT_ID]" required=#false help="Split id"'),
+    ('arg <PARTS> var=#true', 'arg <PARTS>'),
+    ('arg "[TARGET]" required=#false', 'arg <TARGET>'),
+    ('flag --submit var=#true', 'flag --submit'),
+    ('flag --run required=#true', 'flag --run'),
+    ('choices "stream" "inbox" "both"', 'choices "stream" "inbox" "invented"'),
+    ('flag --targets required=#true global=#true', 'flag --targets global=#true'),
+    ('flag --projection-cache global=#true', 'flag --invented global=#true'),
+    ('flag --state-dir required=#true global=#true', 'flag --state-dir required=#true'),
+    ('cmd status help="Inspect offline Alert Mode policy" {}',
+     'cmd status help="Inspect offline Alert Mode policy" { flag --invented; }'),
+    ('cmd preview help="Explicit field-resolution preview; no live cutover"',
+     'cmd invented-preview help="Explicit field-resolution preview; no live cutover"'),
+])
+def test_native_parity_mutation_negative_controls(tmp_path, old, new):
+    """Run the actual parity assertion on valid-KDL reviewer counterexamples."""
+    original = HubUsageSpecTest.NATIVE_SPEC.read_text()
+    mutated = original.replace(old, new, 1)
+    assert original != mutated, old
+    spec = tmp_path / "mutation.kdl"
+    spec.write_text(mutated)
+    usage_json(spec)  # real parser must succeed; syntax failure is not our proof
+    lint = subprocess.run([*_usage_argv(), "lint", "-W", str(spec)],
+                          capture_output=True, text=True, timeout=30,
+                          env={**os.environ, "MISE_AUTO_INSTALL": "0"})
+    assert lint.returncode == 0, lint.stdout + lint.stderr
+    case = HubUsageSpecTest("test_native_spec_matches_parser_and_facade")
+    case.NATIVE_SPEC = spec
+    with pytest.raises(AssertionError, match="reconcile native KDL"):
+        case.test_native_spec_matches_parser_and_facade()
+
+
+def test_parser_only_invocation_controls_and_split_default_dispatch():
+    parser = capture_wax_parser()
+    for alias in ("-n", "--limit"):
+        assert parser.parse_args(["tx", alias, "3"]).limit == 3
+    assert parser.parse_args(["split", "submit", "fixture-id", "1", "2"]).parts == ["1", "2"]
+    assert parser.parse_args(["split", "run"]).target is None
+    assert parser.parse_args(["split", "run", "fixture-target", "--submit", "1", "--submit", "2"]).submit == ["1", "2"]
+    for argv in (["tx", "-Z", "3"], ["rec", "start", "--label"],
+                 ["archive"], ["split", "submit", "fixture-id"], ["vault", "unsweep"]):
+        with contextlib.redirect_stderr(io.StringIO()), pytest.raises(SystemExit) as exc:
+            parser.parse_args(argv)
+        assert exc.value.code == 2
+    # Capture the real pre-parse default rewrite; never reach a split handler.
+    for argv in (["split"], ["split", "fixture-target"], ["--json", "split", "fixture-target"]):
+        captured = capture_wax_parser(argv)
+        normalized = captured.captured_argv
+        assert normalized[normalized.index("split") + 1] == "run"
+        assert captured.parse_args(normalized).sub == "run"
+
+
+def test_all_facade_spellings_and_downstream_normalization():
+    parser, normalize = alert_parser_authority()
+    tree = usage_spec_tree(HubUsageSpecTest.NATIVE_SPEC)
+    required = ["--targets", "fixture-glob", "--state-dir", "/fixture/state"]
+    for prefix in facade_command_paths():
+        for action in (["status"], ["enable", "fixture-id"], ["disable", "fixture-id"],
+                       ["tone", "fixture-id", "fixture-tone"],
+                       ["alias", "add", "fixture-id", "fixture-name"],
+                       ["alias", "remove", "fixture-id", "fixture-name"],
+                       ["preview", "label", "fixture-handle"]):
+            command_path = prefix + tuple(action[:2] if action[0] == "alias" else action[:1])
+            assert command_path in tree
+            assert tree[command_path]["flags"][("--targets",)][1] is True
+            assert tree[command_path]["flags"][("--state-dir",)][1] is True
+            # Parse only the extracted registration with the actual source's
+            # normalization; no target registry or foreign module is imported.
+            for argv in (required + action, action + required + ["--json"]):
+                parsed = parser.parse_args(normalize(argv))
+                assert parsed.command == action[0]
+                assert parsed.targets == "fixture-glob" and parsed.state_dir == "/fixture/state"
+    for argv in (["status"], required + ["enable"], required + ["alias", "add", "fixture-id"],
+                 required + ["preview", "invented", "fixture-handle"]):
+        with contextlib.redirect_stderr(io.StringIO()), pytest.raises(SystemExit) as exc:
+            parser.parse_args(normalize(argv))
+        assert exc.value.code == 2
+
 
 class HubShapeTest(unittest.TestCase):
     def test_one_hub_and_no_nested_skill_md(self):
@@ -241,7 +227,12 @@ class HubShapeTest(unittest.TestCase):
         meta = yaml.safe_load(match.group(1))
         self.assertEqual(meta["name"], "heyma")
         self.assertLessEqual(len(meta["description"]), 1024)
-        self.assertLessEqual(len(text.splitlines()), 250, "the router stays small; move detail to a reference")
+        # The pre-existing router budget excludes the generated index; its full
+        # file still obeys the delivered Skillex 500-line lint budget.
+        router = re.sub(r"<!-- skillex:commands:start -->.*?<!-- skillex:commands:end -->",
+                        "", text, flags=re.S)
+        self.assertLessEqual(len(router.splitlines()), 250, "move router detail to a reference")
+        self.assertLessEqual(len(text.splitlines()), 500, "generated hub exceeds Skillex budget")
         for sub in HUB.glob("subskills/*/SUBSKILL.md"):
             sub_meta = yaml.safe_load(re.match(r"^---\n(.*?)\n---\n", sub.read_text(), re.S).group(1))
             self.assertTrue(sub_meta.get("name") and sub_meta.get("description"), sub)

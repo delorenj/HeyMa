@@ -230,10 +230,8 @@ cmd documents help="Ordinary Markdown document enrichment" {
         flag --binding help="Restrict to one binding id" {
             arg <BINDING>
         }
-        flag --state help="Restrict to one state" {
-            arg <STATE> {
-                choices "pending" "processing" "processed" "failed" "seeded" "trashed" "gone"
-            }
+        flag --state help="Restrict to one state (e.g. pending, processing, processed, failed, seeded, trashed, gone)" {
+            arg <STATE>
         }
     }
     cmd scan help="Seed new bindings, then process new arrivals and retryable failures" {
@@ -524,12 +522,88 @@ cmd calls help="Phone calls (Telnyx): the call log and its audio" {
         }
     }
     cmd alert help="Offline facade: forwards to bin/telephony alert (no live gating)" {
-        flag --json help="Machine-readable output"
-        arg "[ARGS]" required=#false var=#true help="Forwarded to bin/telephony alert"
+        flag --json global=#true help="Machine-readable output"
+        flag --targets required=#true global=#true help="Explicit target-watch TOML glob; no live discovery" {
+            arg <GLOB>
+        }
+        flag --state-dir required=#true global=#true help="Absolute private isolated target-watch state directory" {
+            arg <PATH>
+        }
+        flag --projection-cache global=#true help="Absolute private directory of fresh UUID.json projections" {
+            arg <PATH>
+        }
+        flag --identity-config global=#true help="Absolute private allowlist of approved field-only op references" {
+            arg <PATH>
+        }
+        cmd status help="Inspect offline Alert Mode policy" {}
+        cmd enable help="Enable offline policy for an identity" {
+            arg <IDENTITY_REF>
+        }
+        cmd disable help="Disable offline policy for an identity" {
+            arg <IDENTITY_REF>
+        }
+        cmd tone help="Set an opaque ringtone ID (policy only; no playback)" {
+            arg <IDENTITY_REF>
+            arg <TONE>
+        }
+        cmd alias help="Bind or remove a private operator alias" {
+            cmd add {
+                arg <IDENTITY_REF>
+                arg <NAME>
+            }
+            cmd remove {
+                arg <IDENTITY_REF>
+                arg <NAME>
+            }
+        }
+        cmd preview help="Explicit field-resolution preview; no live cutover" {
+            arg <KIND> {
+                choices "email" "e164" "label" "platform_user"
+            }
+            arg <HANDLE>
+        }
     }
     cmd alert-mode help="Offline target-watch Alert Mode (no live gating); facade forwards to bin/telephony alert" {
-        flag --json help="Machine-readable output"
-        arg "[ARGS]" required=#false var=#true help="Forwarded to bin/telephony alert"
+        flag --json global=#true help="Machine-readable output"
+        flag --targets required=#true global=#true help="Explicit target-watch TOML glob; no live discovery" {
+            arg <GLOB>
+        }
+        flag --state-dir required=#true global=#true help="Absolute private isolated target-watch state directory" {
+            arg <PATH>
+        }
+        flag --projection-cache global=#true help="Absolute private directory of fresh UUID.json projections" {
+            arg <PATH>
+        }
+        flag --identity-config global=#true help="Absolute private allowlist of approved field-only op references" {
+            arg <PATH>
+        }
+        cmd status help="Inspect offline Alert Mode policy" {}
+        cmd enable help="Enable offline policy for an identity" {
+            arg <IDENTITY_REF>
+        }
+        cmd disable help="Disable offline policy for an identity" {
+            arg <IDENTITY_REF>
+        }
+        cmd tone help="Set an opaque ringtone ID (policy only; no playback)" {
+            arg <IDENTITY_REF>
+            arg <TONE>
+        }
+        cmd alias help="Bind or remove a private operator alias" {
+            cmd add {
+                arg <IDENTITY_REF>
+                arg <NAME>
+            }
+            cmd remove {
+                arg <IDENTITY_REF>
+                arg <NAME>
+            }
+        }
+        cmd preview help="Explicit field-resolution preview; no live cutover" {
+            arg <KIND> {
+                choices "email" "e164" "label" "platform_user"
+            }
+            arg <HANDLE>
+        }
     }
     cmd show help="One call: legs, recordings, events" {
         flag --json help="Machine-readable output"
@@ -678,11 +752,87 @@ cmd doctor help="Resolved config + probe every dependency (exit 2 fail, 1 warn, 
 cmd telephony help="Offline facade: `wax telephony alert|alert-mode ...` forwards to bin/telephony alert (no live gating)" {
     flag --json help="Machine-readable output"
     cmd alert help="Facade: forwarded to bin/telephony alert" {
-        flag --json help="Machine-readable output"
-        arg "[ARGS]" required=#false var=#true help="Forwarded to bin/telephony alert"
+        flag --json global=#true help="Machine-readable output"
+        flag --targets required=#true global=#true help="Explicit target-watch TOML glob; no live discovery" {
+            arg <GLOB>
+        }
+        flag --state-dir required=#true global=#true help="Absolute private isolated target-watch state directory" {
+            arg <PATH>
+        }
+        flag --projection-cache global=#true help="Absolute private directory of fresh UUID.json projections" {
+            arg <PATH>
+        }
+        flag --identity-config global=#true help="Absolute private allowlist of approved field-only op references" {
+            arg <PATH>
+        }
+        cmd status help="Inspect offline Alert Mode policy" {}
+        cmd enable help="Enable offline policy for an identity" {
+            arg <IDENTITY_REF>
+        }
+        cmd disable help="Disable offline policy for an identity" {
+            arg <IDENTITY_REF>
+        }
+        cmd tone help="Set an opaque ringtone ID (policy only; no playback)" {
+            arg <IDENTITY_REF>
+            arg <TONE>
+        }
+        cmd alias help="Bind or remove a private operator alias" {
+            cmd add {
+                arg <IDENTITY_REF>
+                arg <NAME>
+            }
+            cmd remove {
+                arg <IDENTITY_REF>
+                arg <NAME>
+            }
+        }
+        cmd preview help="Explicit field-resolution preview; no live cutover" {
+            arg <KIND> {
+                choices "email" "e164" "label" "platform_user"
+            }
+            arg <HANDLE>
+        }
     }
     cmd alert-mode help="Facade: forwarded to bin/telephony alert" {
-        flag --json help="Machine-readable output"
-        arg "[ARGS]" required=#false var=#true help="Forwarded to bin/telephony alert"
+        flag --json global=#true help="Machine-readable output"
+        flag --targets required=#true global=#true help="Explicit target-watch TOML glob; no live discovery" {
+            arg <GLOB>
+        }
+        flag --state-dir required=#true global=#true help="Absolute private isolated target-watch state directory" {
+            arg <PATH>
+        }
+        flag --projection-cache global=#true help="Absolute private directory of fresh UUID.json projections" {
+            arg <PATH>
+        }
+        flag --identity-config global=#true help="Absolute private allowlist of approved field-only op references" {
+            arg <PATH>
+        }
+        cmd status help="Inspect offline Alert Mode policy" {}
+        cmd enable help="Enable offline policy for an identity" {
+            arg <IDENTITY_REF>
+        }
+        cmd disable help="Disable offline policy for an identity" {
+            arg <IDENTITY_REF>
+        }
+        cmd tone help="Set an opaque ringtone ID (policy only; no playback)" {
+            arg <IDENTITY_REF>
+            arg <TONE>
+        }
+        cmd alias help="Bind or remove a private operator alias" {
+            cmd add {
+                arg <IDENTITY_REF>
+                arg <NAME>
+            }
+            cmd remove {
+                arg <IDENTITY_REF>
+                arg <NAME>
+            }
+        }
+        cmd preview help="Explicit field-resolution preview; no live cutover" {
+            arg <KIND> {
+                choices "email" "e164" "label" "platform_user"
+            }
+            arg <HANDLE>
+        }
     }
 }

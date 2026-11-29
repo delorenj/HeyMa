@@ -1,0 +1,3 @@
+- source_spec: `_bmad-output/implementation-artifacts/spec-heyma-44-generated-commands.md`
+  summary: Target-watch's existing Alert Mode imports fail before parsing; its owner must repair dependency exports separately.
+  evidence: Independent exact-candidate reviewers recorded ImportError for IDENTITY_REF from target_watch.targets in profile scratch heyma44-spec-probes/results.json. HEYMA-44 repair reads registration/normalization AST only (alert_cli.py SHA-256 e595203bab416ecf1b5bf251bac2cdc9c19167c4a5682506f67a81245963fa7f), never imports foreign runtime or changes its source. No successful end-to-end facade execution is claimed.

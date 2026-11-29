@@ -47,8 +47,9 @@ context:
 - `components/wax/wax.usage.kdl` — native spec to reconcile; owner of `skills/heyma/usage.kdl` bytes
 - `skills/heyma/SKILL.md` — markers + generated block insertion only; all other bytes preserved
 - `skills/heyma/references/cli.md` — add a `usage.kdl` mention (satisfies hub orphan test for the new non-md file); prose otherwise retained
+- `components/wax/tests/hub_usage_authority.py` — registration-only grammar adapters: full argparse action shapes, provisioned usage probing, actual facade dispatch and read-only downstream registration/normalization AST (no foreign imports)
 - `components/wax/tests/skill_hub_test.py` — extend with native parser/facade ↔ KDL parity and native-output ↔ hub-spec byte identity
-- `components/wax/tests/hub_commands_generator_test.py` — NEW: isolated-fixture SKRILL-61 generator contract tests (drift exit 6, refusal exit 3, skip, byte preservation), node CLI via `$SKILLEX_CLI_JS` (default `/home/delorenj/code/skillex/dist/cli.js`)
+- `components/wax/tests/hub_commands_generator_test.py` — NEW: isolated-fixture SKRILL-61 generator contract tests (drift exit 6, refusal exit 3, skip, byte preservation), node CLI via `$SKILLEX_CLI_JS` (default `Path.home()/code/skillex/dist/cli.js`)
 - `/home/delorenj/code/skillex/docs/implementation/link-sources.md:214-220` — SKRILL-61 contract (read-only)
 
 ## Tasks & Acceptance
@@ -80,6 +81,44 @@ context:
 ## Spec Change Log
 
 ## Review Triage Log
+
+Repair round for rejected candidate `bd201f798cdb81d49806c9849a2ede921cf547fa`.
+All three independent reports were read in full from the active profile scratch
+root (`heyma44-{spec,quality,blind}-review.md`), including referenced probe
+scripts/results. Each finding below is recorded separately before grouping.
+All confirmed adoption defects are direct `patch` corrections to the already
+explicit full-Wax/byte-safety intent; no frozen intent was changed. Fresh
+independent exact-candidate reviews are still required; status stays `in-review`.
+
+| Finding | Verdict / route | Evidence and repair |
+|---|---|---|
+| Spec gap 1: delegated parser unobserved | high / patch | Old regex-only guard missed downstream flags/actions. Read actual wrapper/source, extract registration and normalization AST without imports, compare all four facade trees. |
+| Spec gap 2: alias/argument semantics discarded | high / patch | Old canonical-only equality admitted value-less label, missing file, removed short alias. Compare all option groups, arity, required/repeatable flags, ordered positional cardinality/choices; 17 valid-KDL counterexamples must fail the actual assertion. |
+| Spec gap 3: byte assertions tautological | high / patch | Old tests read post-call bytes twice. Snapshot full bytes before dry-run/refusal; fixture-only partial-write faults now fail the production assertions. |
+| Spec gap 4: refusal branches absent | medium / patch | Add spec/SKILL.md/ancestor symlinks and nonregular-spec directory with protected backing-byte checks. EACCES itself remains untested: no permission changes authorized. |
+| Spec other 1: incomplete facade KDL | high / patch | Replace opaque ARGS with real required targets/state-dir, projection-cache, identity-config, json, status/enable/disable/tone/alias add/remove/preview for every facade spelling; regenerated from native output. |
+| Spec other 2: documents state choices narrower | medium / patch | Native registration accepts an unconstrained string; remove KDL validation choices, retain examples in help. |
+| Quality Q1: facade scope incomplete | high / patch | Same confirmed root cause as spec gap 1/other 1; full delegated grammar now compared. |
+| Quality Q2: aliases discarded | high / patch | Full short/long action spelling groups compared; unsupported -Z and missing -n/-v negative controls added. |
+| Quality Q3: source drift erased by fixture | high / patch | Separate real-hub lint plus changed:false dry-run never regenerates/empties the source; stale source-copy countercheck now fails. |
+| Quality Q4: dry-run/refusal no-write vacuous | high / patch | Full pre-call source/backing byte snapshots plus real-CLI-then-corruption negative controls. |
+| Quality hygiene: huge runtime prompts/whitespace | low / patch | Preserve exact three owned prompt files in scratch, delete them from candidate; retain compact report pointers here. Base diff-check passes. |
+| Blind 1: alias renames undetected | high / patch | Full spelling groups and missing/invented short+long controls. |
+| Blind 2: positional arity/choices omitted | high / patch | Ordered cardinality/choices compared; split optional target and required variadic parts verified against real captured parser; choice mutation rejected. |
+| Blind 3: facade grammar unguarded | high / patch | Actual downstream registration/normalization projected across source-derived dispatch aliases, no fallback grammar. |
+| Blind 4: dry-run byte tautology | high / patch | Pre-call complete bytes asserted unchanged; injected partial write caught. |
+| Blind 5: refusal bytes not observed | high / patch | Pre-call hub/spec/backing snapshots compared after actual exit 3; injected refusal write caught. |
+| Blind 6: mise present is not usage available | medium / patch | Probe provisioned usage --version on PATH then mise with auto-install disabled; skip only absent tools, malformed real output still fails. |
+| Blind 7: unreadable spec fixture absent | medium / patch | Directory/nonregular spec refuses exit 3 without chmod; not a claim of EACCES branch coverage. |
+| Blind 8: only hub-directory symlink tested | medium / patch | Add spec-file, SKILL.md and ancestor-directory fixtures, assert unchanged backing/source bytes. |
+| Blind 9: committed hub no executable drift gate | high / patch | Real source read-only lint/dry-run and untouched stale-copy negative control. |
+| Blind 10: generated rows omit operands | medium / patch | Supported renderer is a command/flag index, not invocation grammar; scoped preamble explicitly hands off required operands to cli.md/usage.kdl and notes facade flag inheritance, covered by test. |
+| External target-watch import failure | medium / defer (pre-existing) | Reviewer help probes failed importing IDENTITY_REF before parsing; this repair does not re-execute foreign CLI/imports. Static authority hash retained; owner follow-up, not a HEYMA-44 runtime fix. |
+
+Grouping after individual verdicts: delegated authority/KDL; full grammar parity;
+source freshness; byte safety; refusal fixtures; tools; renderer handoff; prompt
+hygiene. The external dependency is the sole pre-existing defer. No approval or
+landing verdict is asserted. Checks and limitations are in the evidence README.
 
 ## Verification
 
