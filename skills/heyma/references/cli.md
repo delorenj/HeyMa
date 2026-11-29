@@ -37,7 +37,9 @@ The hotkey must call `~/.local/bin/wax-toggle` (symlink to `components/wax/bin/w
 
 ## Watch folders
 
-`wax --json watch-folders` lists configured source directories. `wax --json watch-folders --set /absolute/source [OTHER...]` replaces the list; bare `--set` clears it. Directories must exist, be readable/writable and not overlap the Wax runtime (especially receive-only `dropoff/`). waxd's existing intake pass copies media into `inbox/`, verifies bytes and leaves sources untouched. No new watcher or timer. Changes become active in the next running waxd intake pass after deployment/restart; this command does not restart waxd. Invalid paths leave settings unchanged.
+`wax --json watch-folders` lists configured source directories. `wax --json watch-folders --set /absolute/source [OTHER...]` replaces the list; bare `--set` clears it. Directories must exist, be readable/writable and not overlap the Wax runtime (especially receive-only `dropoff/`). Paths and saved directory identities are checked again on every intake pass; a replaced directory needs operator review and another `--set`.
+
+**Producer completion is explicit.** A visible `.wav` is not proof the writer closed. After the producer closes its file, run `wax watch-folders --accept /absolute/source/clip.wav` (a producer can call it after its encoder exits). This atomically publishes `clip.wav.wax-ready.json` with the file identity and full SHA256. waxd's existing intake pass copies only accepted, matching bytes into `inbox/`; no second watcher, stat-stability heuristic or timer. Sources and acceptance records are never moved/deleted. Modified or replaced media is refused and logged; close the producer and re-run `--accept` to recover. Interrupted copies remain hidden `.watch-*.part`; retry verifies/recovers an already-renamed inbox copy without duplicate registration. Per-directory failures are logged by `wax.watch_folders` and do not block the existing inbox. Folder saves and acceptance do not restart waxd. Invalid paths leave settings unchanged.
 
 ## State and inspection
 

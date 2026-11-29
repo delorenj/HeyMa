@@ -325,7 +325,7 @@ class SettingsPage:
         body.append(pipeline)
 
         watch = Adw.PreferencesGroup(title="Watch folders",
-                                     description="waxd copies audio into inbox; sources stay in place. One absolute folder per line.")
+                                     description="Sources stay in place. After closing each recording, run wax watch-folders --accept /absolute/clip.wav. One folder per line.")
         self.watch_entry = Gtk.TextView(monospace=True, wrap_mode=Gtk.WrapMode.NONE,
                                         height_request=90)
         watch.add(self.watch_entry)
@@ -370,7 +370,7 @@ class SettingsPage:
         folders = [line.strip() for line in text.splitlines() if line.strip()]
         def done(result):
             ok, data, error = result
-            self.watch_error.set_text("Saved; waxd will copy new audio on its next intake pass." if ok else
+            self.watch_error.set_text("Saved; close media then run wax watch-folders --accept /absolute/clip.wav." if ok else
                                       f"Folders unchanged: {error}")
             if ok:
                 self.watch_entry.get_buffer().set_text("\n".join(data))
@@ -380,7 +380,7 @@ class SettingsPage:
         binding = self.hotkey_entry.get_text().strip()
         def done(result):
             ok, data, error = result
-            self.hotkey_error.set_text("Shortcut saved" if ok else f"Shortcut unchanged: {error}")
+            self.hotkey_error.set_text("Shortcut saved" if ok else f"Shortcut save failed: {error}")
             if ok:
                 self.hotkey_entry.set_text(data.get("binding", binding))
         _background(lambda: shell_cli("hotkey", "--set", binding, "--json"), done)
@@ -565,6 +565,9 @@ class VinylPage:
         group = Adw.PreferencesGroup(title="Vinyl", description="Live dictation client; saving never restarts it")
         self.state = Adw.ActionRow(title="Checking client…")
         group.add(self.state)
+        assert Gtk is not None
+        self.runtime_error = Gtk.Label(xalign=0, wrap=True)
+        group.add(self.runtime_error)
         self.pairing = Adw.ActionRow(title="Pairing")
         group.add(self.pairing)
         self.endpoint = Gtk.Entry(placeholder_text="server.example:7733")
@@ -588,7 +591,38 @@ class VinylPage:
         self.trace_ref = ""
         self._loaded_endpoint = ""
         self._loading = False
+        self._refresh_source = None
+        self.widget.connect("map", lambda *_: self.start())
+        self.widget.connect("unmap", lambda *_: self.stop())
         self.refresh()
+
+    def start(self):
+        assert GLib is not None
+        if self._refresh_source is None:
+            self._refresh_source = GLib.timeout_add(1000, self._tick)
+        self.refresh()
+
+    def stop(self):
+        assert GLib is not None
+        if self._refresh_source is not None:
+            GLib.source_remove(self._refresh_source)
+            self._refresh_source = None
+
+    def _tick(self):
+        self.refresh()
+        return True
+
+    def _apply_status(self, status):
+        ok, snap, error = status
+        snap = snap if isinstance(snap, dict) else {}
+        runtime_error = str(snap.get("last_error") or "")
+        listening = ok and snap.get("state") in ("listening", "stopping")
+        self.state.set_title("Listening (degraded)" if listening and runtime_error else
+                             "Listening" if listening else "Client degraded" if ok and runtime_error else
+                             "Ready" if ok else "Client unavailable")
+        self.state.set_subtitle(_markup(str(snap.get("server") or "Client answered") if ok else error))
+        self.runtime_error.set_text(runtime_error if ok else error)
+        self.trace_ref = str(snap.get("trace_ref") or "") if ok else ""
 
     def refresh(self):
         if getattr(self, "_loading", False):
@@ -612,17 +646,14 @@ class VinylPage:
         def done(result):
             self._loading = False
             if len(result) == 3 and result[0] is False:
-                self.error.set_text(result[2]); return
+                self._apply_status(result)
+                return
             status, endpoint, paired, login, login_error = result
-            ok, snap, error = status
-            snap = snap if isinstance(snap, dict) else {}
-            self.state.set_title("Listening" if ok and snap.get("state") in ("listening", "stopping") else
-                                 "Ready" if ok else "Client unavailable")
-            self.state.set_subtitle(error or (snap.get("server") or snap.get("last_error") or "Client answered"))
-            self.error.set_text(f"Startup status unavailable: {login_error}" if login_error else "")
-            self.trace_ref = snap.get("trace_ref", "") if ok else ""
+            self._apply_status(status)
+            if login_error:
+                self.runtime_error.set_text(self.runtime_error.get_text() + f"\nStartup status unavailable: {login_error}")
             self.pairing.set_subtitle("Pairing file present (connection not verified)" if paired else "Pairing file missing")
-            if not self.endpoint.get_text() or self.endpoint.get_text() == getattr(self, "_loaded_endpoint", ""):
+            if self.endpoint.get_text() == self._loaded_endpoint:
                 self.endpoint.set_text(str(endpoint))
             self._loaded_endpoint = str(endpoint)
             self._syncing = True
@@ -659,10 +690,15 @@ class VinylPage:
         _background(work, done)
 
     def _copy_trace(self, _button):
-        if not self.trace_ref:
-            self.error.set_text("No live trace reference available"); return
-        Gdk.Display.get_default().get_clipboard().set(self.trace_ref)
-        self.error.set_text("Trace reference copied")
+        # A click asks the client again; never copy a cached, possibly stale ID.
+        def done(result):
+            self._apply_status(result)
+            if not self.trace_ref:
+                self.error.set_text("No live trace reference available"); return
+            assert Gdk is not None
+            Gdk.Display.get_default().get_clipboard().set(self.trace_ref)
+            self.error.set_text("Trace reference copied")
+        _background(lambda: vinyl_cli("status"), done)
 
     def _open_log(self, _button):
         log = Path.home() / ".local/state/vinyl/client.log"
@@ -1111,6 +1147,7 @@ class HeyMaWindow:
             self.split.set_show_sidebar(False)
 
     def _closing(self, *_):
+        self.vinyl.stop()
         self.telephony.stop()
         self.logs.stop()
         return False
@@ -1169,6 +1206,25 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
 
     app.connect("command-line", command_line)
+
+    def legacy_startup(application):
+        assert Gio is not None
+        # The pinned GTK3 launcher uses this ID. Own its activation name in
+        # HeyMa so even a direct old bin/vinyl-settings invocation forwards
+        # rather than creating a sibling window while HeyMa is running.
+        legacy = Gio.Application(application_id="sh.delo.heyma.settings",
+                                 flags=Gio.ApplicationFlags.FLAGS_NONE)
+        def activate(_legacy):
+            window = state.get("window")
+            if window is None:
+                window = state["window"] = HeyMaWindow(application, "vinyl")
+            else:
+                window.show_page("vinyl")
+            window.window.present()
+        legacy.connect("activate", activate)
+        legacy.register(None)
+        state["legacy_activation"] = legacy
+    legacy_startup(app)
     return app.run([sys.argv[0], *(sys.argv[1:] if argv is None else argv)])
 
 

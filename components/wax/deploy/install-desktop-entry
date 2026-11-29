@@ -18,6 +18,8 @@ icons are generated output of a tracked asset, so they live outside the repo.
 """
 
 import argparse
+import os
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -75,6 +77,36 @@ def render_desktop_entry(repo: Path) -> str:
     ])
 
 
+def install_legacy_launchers(repo: Path, home: Path, dry_run: bool = False) -> list[Path]:
+    """Migrate the user-owned install-settings.sh outputs, never Vinyl files.
+
+    Keep the original launcher bytes beside them once, for explicit recovery.
+    Desktop IDs override packaged entries in XDG_DATA_HOME by specification.
+    """
+    share = Path(os.environ.get("XDG_DATA_HOME", str(home / ".local/share")))
+    launcher = home / ".local/bin/vinyl-settings"
+    body = "#!/bin/sh\n# HeyMa-owned Vinyl settings compatibility launcher\nexec " + shlex.quote(str(repo / "bin/heyma")) + ' --page vinyl "$@"\n'
+    entry = render_desktop_entry(repo).replace("Name=HeyMa\n", "Name=HeyMa Settings\n").replace(
+        f"Exec={desktop_quote(repo / 'bin/heyma')}\n",
+        f"Exec={desktop_quote(repo / 'bin/heyma')} --page vinyl\n")
+    outputs = {launcher: body,
+               share / "applications/heyma-settings.desktop": entry,
+               share / "applications/sh.delo.heyma.settings.desktop": entry}
+    for target, content in outputs.items():
+        if dry_run:
+            print(f"# would migrate {target}\n{content}", end="")
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists() and not target.with_name(target.name + ".pre-heyma32").exists():
+            target.with_name(target.name + ".pre-heyma32").write_bytes(target.read_bytes())
+        temporary = target.with_name(target.name + ".heyma32-part")
+        temporary.write_text(content)
+        if target == launcher:
+            temporary.chmod(0o755)
+        temporary.replace(target)
+    return list(outputs)
+
+
 def render_icons(logo: Path, target_root: Path) -> list[Path]:
     import gi
     gi.require_version("GdkPixbuf", "2.0")
@@ -106,8 +138,11 @@ def main():
         raise SystemExit(f"install-desktop-entry: {exc}")
     if args.dry_run:
         print(entry, end="")
+        install_legacy_launchers(repo, Path.home(), dry_run=True)
         return
-    share = Path.home() / ".local" / "share"
+    for migrated in install_legacy_launchers(repo, Path.home()):
+        print(migrated)
+    share = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share")))
     icons = share / "icons" / "hicolor"
     for path in render_icons(component / "assets" / "brand" / "heyma-logo.png", icons):
         print(path)

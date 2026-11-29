@@ -1,0 +1,528 @@
+{
+  "adaptations": [
+    "Relocate fixture paths only, preserving original scripts; keep socket HOME short for Linux AF_UNIX limit.",
+    "Adapted intake cases explicitly accept closed media before copying; unaccepted open-producer cases remain unaccepted.",
+    "Adapted hotkey cases catch expected refusals to execute later probes, and use a non-conflicting key for write-failure injection.",
+    "Adapted mocked rollback fixture supplies original names and decodes gsettings string values.",
+    "Do not archive fixture audio: adapted worker probe stops at inbox selection."
+  ],
+  "execution": "System Python; sandbox HOME/XDG; private Xvfb/DBus for GUI; GNOME keyfile backend",
+  "exit_codes_from_process_output": {
+    "quality-gui_probe-exact": 0,
+    "quality-hotkey_probes-adapted": 0,
+    "quality-hotkey_probes-exact": 1,
+    "quality-path_probes-adapted": 0,
+    "quality-path_probes-exact": 1,
+    "quality-route_probe-exact": 0,
+    "quality-watch_probes-adapted": 0,
+    "quality-watch_probes-exact": 1,
+    "spec-boundaries-adapted": 0,
+    "spec-boundaries-exact": 1,
+    "spec-gui_probe-exact": 0,
+    "spec-hotkey_real-adapted": 0,
+    "spec-hotkey_real-exact": 1,
+    "spec-legacy_probe-exact": 0,
+    "spec-nominal_watch-adapted": 0,
+    "spec-nominal_watch-exact": 1
+  },
+  "reports": {
+    "quality-gui_probe-exact": [
+      {
+        "case": "vinyl_real_cli_save_while_fixture_listening",
+        "config_preserved": true,
+        "feedback": "Saved for next client restart; current dictation unchanged.",
+        "heartbeat_count": 19,
+        "listening_title": "Listening (degraded)",
+        "rpc_requests": [
+          "status"
+        ],
+        "status_subtitle": "old.example:7733"
+      },
+      {
+        "case": "vinyl_error_snapshot",
+        "inline_error": "Saved for next client restart; current dictation unchanged.",
+        "subtitle": "old.example:7733",
+        "title": "Client degraded"
+      },
+      {
+        "case": "vinyl_corrupt_preservation",
+        "ok": false,
+        "unchanged": true
+      },
+      {
+        "calls": "[\"--user\", \"is-enabled\", \"vinyld-client.service\"]\n[\"--user\", \"is-enabled\", \"vinyld-client.service\"]\n",
+        "case": "systemctl_fixture_calls"
+      }
+    ],
+    "quality-hotkey_probes-adapted": [
+      {
+        "case": "normal",
+        "duplicate_command": "",
+        "saved": "<Control><Alt>backslash",
+        "slots": [
+          "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/",
+          "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/"
+        ],
+        "unrelated": "<Alt>F8"
+      },
+      {
+        "case": "invalid_key",
+        "gtk_parse": "(False, accelerator_key=0, accelerator_mods=<flags 0 of type Gdk.ModifierType>)",
+        "saved": "REFUSED: Invalid GTK accelerator; use e.g. <Control><Alt>backslash (not a literal backslash)"
+      },
+      {
+        "case": "semantic_collision",
+        "gtk_first": "(False, accelerator_key=0, accelerator_mods=<flags 0 of type Gdk.ModifierType>)",
+        "gtk_second": "(True, accelerator_key=65477, accelerator_mods=<flags GDK_CONTROL_MASK of type Gdk.ModifierType>)",
+        "saved": "REFUSED: Shortcut already belongs to another action; choose a different binding",
+        "unrelated": "<Primary>F8"
+      },
+      {
+        "case": "builtin_collision",
+        "saved": "REFUSED: Shortcut already belongs to GNOME action org.gnome.desktop.wm.keybindings close; choose a different binding",
+        "window_close": "['<Alt>F4']"
+      },
+      {
+        "case": "failure_no_rollback",
+        "duplicate_binding_after": "<Control><Shift>F9",
+        "duplicate_command_after": "/home/delorenj/HeyMa/.worktrees/feature-heyma-32-one-settings-window/components/wax/bin/wax-toggle",
+        "exception": "Shortcut unchanged (rollback verified): Injected failure publishing shortcut list",
+        "primary_after": "<Control>backslash",
+        "slots": [
+          "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/",
+          "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/",
+          "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom2/"
+        ],
+        "unrelated_after": "<Alt>F8"
+      }
+    ],
+    "quality-hotkey_probes-exact": [
+      {
+        "case": "normal",
+        "duplicate_command": "",
+        "saved": "<Control><Alt>backslash",
+        "slots": [
+          "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/",
+          "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/"
+        ],
+        "unrelated": "<Alt>F8"
+      }
+    ],
+    "quality-path_probes-adapted": [
+      {
+        "case": "runtime_symlink_after_save",
+        "configured": [
+          "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/quality-path_probes-adapted/path-second/intermediate/archive"
+        ],
+        "imported": [],
+        "resolved": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/quality-path_probes-adapted/path-second/paths-wax/archive",
+        "source_preserved": true
+      },
+      {
+        "case": "source_file_symlink",
+        "imported": []
+      },
+      {
+        "case": "mutation_between_hash_copy",
+        "imported": [],
+        "staging": [
+          "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/quality-path_probes-adapted/path-second/paths-wax/inbox/.watch-a07f98e169f242008a43347eb6f572f8.part"
+        ],
+        "visible_media": []
+      },
+      {
+        "case": "partial_then_restart",
+        "imported": [
+          "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/quality-path_probes-adapted/path-second/paths-wax/inbox/abort.wav"
+        ],
+        "parity": true,
+        "parts": 2,
+        "source_preserved": true
+      }
+    ],
+    "quality-path_probes-exact": [
+      {
+        "case": "runtime_symlink_after_save",
+        "configured": [
+          "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/quality-path_probes-exact/path-second/intermediate/archive"
+        ],
+        "imported": [],
+        "resolved": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/quality-path_probes-exact/path-second/paths-wax/archive",
+        "source_preserved": true
+      },
+      {
+        "case": "source_file_symlink",
+        "imported": []
+      },
+      {
+        "case": "mutation_between_hash_copy",
+        "imported": [],
+        "staging": [],
+        "visible_media": []
+      }
+    ],
+    "quality-route_probe-exact": [
+      {
+        "case": "single_window_routes",
+        "constructed_windows": 1,
+        "final_page": "settings",
+        "invocations": [
+          {
+            "page": "vinyl",
+            "rc": 0,
+            "stderr": "libEGL warning: DRI3 error: Could not get DRI3 device\nlibEGL warning: Ensure your X server supports DRI3 to get accelerated rendering"
+          },
+          {
+            "page": "phonograph",
+            "rc": 0,
+            "stderr": "libEGL warning: DRI3 error: Could not get DRI3 device\nlibEGL warning: Ensure your X server supports DRI3 to get accelerated rendering"
+          },
+          {
+            "page": "telephony",
+            "rc": 0,
+            "stderr": "libEGL warning: DRI3 error: Could not get DRI3 device\nlibEGL warning: Ensure your X server supports DRI3 to get accelerated rendering"
+          },
+          {
+            "page": "logs",
+            "rc": 0,
+            "stderr": "libEGL warning: DRI3 error: Could not get DRI3 device\nlibEGL warning: Ensure your X server supports DRI3 to get accelerated rendering"
+          },
+          {
+            "page": "settings",
+            "rc": 0,
+            "stderr": "libEGL warning: DRI3 error: Could not get DRI3 device\nlibEGL warning: Ensure your X server supports DRI3 to get accelerated rendering"
+          }
+        ],
+        "primary_windows": 1
+      }
+    ],
+    "quality-watch_probes-adapted": [
+      {
+        "case": "collision",
+        "imported": [
+          "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/quality-watch_probes-adapted/probe-wax/inbox/collision--97b68990afdeaf84-1.wav"
+        ],
+        "rows": [
+          {
+            "item_id": "97b68990afdeaf84",
+            "origin": "watch-folder",
+            "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/quality-watch_probes-adapted/probe-wax/inbox/collision--97b68990afdeaf84-1.wav"
+          }
+        ],
+        "source_unchanged": true,
+        "wanted_id": "97b68990afdeaf84",
+        "wanted_registered": true
+      },
+      {
+        "case": "collision_retry",
+        "imported": []
+      },
+      {
+        "both_registered": false,
+        "case": "writer_not_closed",
+        "first_copy_bytes": null,
+        "first_id": "b18278cf945d5d76",
+        "first_import": [],
+        "second_id": "354cae7ed62f31b4",
+        "second_import": [],
+        "source_bytes": 32044
+      },
+      {
+        "case": "unreadable_source",
+        "result": null
+      },
+      {
+        "case": "crash_after_rename",
+        "copies": 1,
+        "recovered": [
+          "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/quality-watch_probes-adapted/probe-wax/inbox/crash.wav"
+        ],
+        "registered": true
+      }
+    ],
+    "quality-watch_probes-exact": [
+      {
+        "case": "collision",
+        "imported": [],
+        "rows": [],
+        "source_unchanged": true,
+        "wanted_id": "97b68990afdeaf84",
+        "wanted_registered": false
+      },
+      {
+        "case": "collision_retry",
+        "imported": []
+      }
+    ],
+    "spec-boundaries-adapted": [
+      {
+        "collision": {
+          "inbox_contains_source_bytes": true,
+          "returned": [
+            "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/spec-boundaries-adapted/output/collision/wax/inbox/clip--28104be6d4368468-1.wav"
+          ],
+          "source_id": "28104be6d4368468",
+          "source_imported": true,
+          "source_preserved": true
+        },
+        "hotkey_partial_failure": {
+          "duplicate_binding_after_error": "<Shift>F8",
+          "error": "Shortcut unchanged (rollback verified): fixture duplicate entry is locked",
+          "old_binding_after_error": "<Control>backslash",
+          "other_binding": "<Alt>F7",
+          "slots_after_error": [
+            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/old/",
+            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/duplicate/",
+            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/other/"
+          ]
+        },
+        "open_producer": {
+          "final_source_bytes": 32044,
+          "first_bytes": null,
+          "first_import_while_open": [],
+          "items": [],
+          "second_import": [],
+          "source_exists": true
+        },
+        "unreadable": {
+          "exception": null,
+          "existing_inbox_selection_reached": true
+        }
+      }
+    ],
+    "spec-boundaries-exact": [],
+    "spec-gui_probe-exact": [
+      {
+        "after_live_change_without_navigation": {
+          "displayed_state": "Listening",
+          "fixture_actual_state": "listening",
+          "trace": "trace:after"
+        },
+        "gui_windows": 1,
+        "initial": {
+          "endpoint": "old.example:7733",
+          "pairing": "Pairing file present (connection not verified)",
+          "state": "Ready"
+        },
+        "invalid_save": {
+          "unchanged": true,
+          "visible_error": "Use a DNS hostname:port, for example server.example:7733"
+        },
+        "login_enable": "Login preference saved; client unchanged",
+        "logs_started": true,
+        "opened_uris": [
+          "file:///home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h32r-6m_3acnl/.local/state/vinyl/client.log",
+          "http://127.0.0.1:1/fixture"
+        ],
+        "phonograph": {
+          "subtitle": "unreachable \u00b7 http://127.0.0.1:1/fixture",
+          "title": "Unreachable",
+          "url": "http://127.0.0.1:1/fixture"
+        },
+        "remote_forwarding": [
+          {
+            "rc": 0,
+            "requested": "settings",
+            "selected": "settings",
+            "window_count": 1
+          },
+          {
+            "rc": 0,
+            "requested": "vinyl",
+            "selected": "vinyl",
+            "window_count": 1
+          },
+          {
+            "rc": 0,
+            "requested": "phonograph",
+            "selected": "phonograph",
+            "window_count": 1
+          },
+          {
+            "rc": 0,
+            "requested": "settings",
+            "selected": "settings",
+            "window_count": 1
+          }
+        ],
+        "settings_navigation": "settings",
+        "systemctl_calls": [
+          "[\"--user\", \"is-enabled\", \"vinyld-client.service\"]",
+          "[\"--user\", \"is-enabled\", \"vinyld-client.service\"]",
+          "[\"--user\", \"is-enabled\", \"vinyld-client.service\"]",
+          "[\"--user\", \"is-enabled\", \"vinyld-client.service\"]",
+          "[\"--user\", \"is-enabled\", \"vinyld-client.service\"]",
+          "[\"--user\", \"enable\", \"vinyld-client.service\"]",
+          "[\"--user\", \"is-enabled\", \"vinyld-client.service\"]"
+        ],
+        "telephony": "Telephony snapshot unavailable or stale \u2014 no live call status",
+        "valid_save": {
+          "active_dictation": "listening",
+          "config": {
+            "custom_option": "kept",
+            "microphone": "fixture-default",
+            "server": "new.example:7733"
+          },
+          "message": "Saved for next client restart; current dictation unchanged."
+        },
+        "vinyl_rpc_commands": [
+          "status",
+          "status",
+          "status",
+          "status",
+          "status",
+          "status",
+          "status"
+        ],
+        "watch_invalid": {
+          "message": "Folders unchanged: wax watch-folders: [Errno 2] No such file or directory: 'does-not-exist'",
+          "readback": [
+            true,
+            [
+              "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h32r-6m_3acnl/watch-source"
+            ],
+            ""
+          ]
+        },
+        "watch_save": {
+          "message": "Saved; close media then run wax watch-folders --accept /absolute/clip.wav.",
+          "readback": [
+            true,
+            [
+              "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h32r-6m_3acnl/watch-source"
+            ],
+            ""
+          ]
+        }
+      }
+    ],
+    "spec-hotkey_real-adapted": [
+      {
+        "<Control><Control>a": {
+          "cli_rc": 2,
+          "cli_stdout": "",
+          "gtk_parse": "(True, accelerator_key=97, accelerator_mods=<flags GDK_CONTROL_MASK of type Gdk.ModifierType>)",
+          "returned": "REFUSED: Invalid GTK accelerator; use e.g. <Control><Alt>backslash (not a literal backslash)"
+        },
+        "<Control>DefinitelyNotAKey": {
+          "cli_rc": 2,
+          "cli_stdout": "",
+          "gtk_parse": "(False, accelerator_key=0, accelerator_mods=<flags 0 of type Gdk.ModifierType>)",
+          "returned": "REFUSED: Invalid GTK accelerator; use e.g. <Control><Alt>backslash (not a literal backslash)"
+        },
+        "<Control>\\": {
+          "cli_rc": 2,
+          "cli_stdout": "",
+          "gtk_parse": "(False, accelerator_key=0, accelerator_mods=<flags 0 of type Gdk.ModifierType>)",
+          "returned": "REFUSED: Invalid GTK accelerator; use e.g. <Control><Alt>backslash (not a literal backslash)"
+        },
+        "equivalent_collision": {
+          "gtk_parse_saved": "(True, accelerator_key=120, accelerator_mods=<flags GDK_CONTROL_MASK | GDK_ALT_MASK of type Gdk.ModifierType>)",
+          "gtk_parse_unrelated": "(True, accelerator_key=120, accelerator_mods=<flags GDK_CONTROL_MASK | GDK_ALT_MASK of type Gdk.ModifierType>)",
+          "saved": "REFUSED: Shortcut already belongs to another action; choose a different binding",
+          "unrelated": "<Alt><Control>x"
+        },
+        "new_process_readback": "{\"binding\": \"<Control><Alt>backslash\"}",
+        "valid_replacement": {
+          "command": "/home/delorenj/HeyMa/.worktrees/feature-heyma-32-one-settings-window/components/wax/bin/wax-toggle",
+          "duplicate_binding": "",
+          "paths": [
+            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/fixture-old/",
+            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/fixture-other/"
+          ],
+          "returned": "<Control><Alt>backslash",
+          "unrelated_binding": "<Alt>F7",
+          "unrelated_command": "unrelated-action"
+        }
+      }
+    ],
+    "spec-hotkey_real-exact": [],
+    "spec-legacy_probe-exact": [
+      {
+        "legacy_bus_name_present": true,
+        "legacy_running": false,
+        "primary_bus_name_present": true,
+        "primary_running": true,
+        "window_lines": [
+          "0x200004 \"HeyMa\": (\"heyma\" \"heyma\")  1100x760+0+0  +0+0"
+        ]
+      }
+    ],
+    "spec-nominal_watch-adapted": [
+      {
+        "commands": [
+          {
+            "argv": [
+              "watch-folders",
+              "--set",
+              "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/spec-nominal_watch-adapted/nominal-home/source"
+            ],
+            "rc": 0,
+            "stderr": "",
+            "stdout": "[\n  \"/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/spec-nominal_watch-adapted/nominal-home/source\"\n]"
+          },
+          {
+            "argv": [
+              "watch-folders"
+            ],
+            "rc": 0,
+            "stderr": "",
+            "stdout": "[\n  \"/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/spec-nominal_watch-adapted/nominal-home/source\"\n]"
+          },
+          {
+            "argv": [
+              "watch-folders",
+              "--accept",
+              "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/spec-nominal_watch-adapted/nominal-home/source/fixture.wav"
+            ],
+            "rc": 0,
+            "stderr": "",
+            "stdout": "\"/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/spec-nominal_watch-adapted/nominal-home/source/fixture.wav.wax-ready.json\""
+          },
+          {
+            "argv": [
+              "watch-folders",
+              "--set",
+              "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/spec-nominal_watch-adapted/nominal-home/blocked"
+            ],
+            "rc": 2,
+            "stderr": "wax watch-folders: Watch folder must be readable and writable: /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/spec-nominal_watch-adapted/nominal-home/blocked",
+            "stdout": ""
+          },
+          {
+            "argv": [
+              "watch-folders",
+              "--set",
+              "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/spec-nominal_watch-adapted/nominal-home/wax/dropoff"
+            ],
+            "rc": 2,
+            "stderr": "wax watch-folders: Watch folder overlaps Wax runtime or receive-only dropoff: /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/spec-nominal_watch-adapted/nominal-home/wax/dropoff",
+            "stdout": ""
+          },
+          {
+            "argv": [
+              "watch-folders"
+            ],
+            "rc": 0,
+            "stderr": "",
+            "stdout": "[\n  \"/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/spec-nominal_watch-adapted/nominal-home/source\"\n]"
+          }
+        ],
+        "dropoff_unchanged": true,
+        "existing_worker_selection_saw": [
+          {
+            "item_id": "28104be6d4368468",
+            "origin": "watch-folder",
+            "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo/spec-nominal_watch-adapted/nominal-home/wax/inbox/fixture.wav",
+            "state": "pending"
+          }
+        ],
+        "invalid_configuration_unchanged": true,
+        "source_inbox_parity": true,
+        "source_preserved": true
+      }
+    ],
+    "spec-nominal_watch-exact": []
+  },
+  "source": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-review-rerun-oyzkpcyo"
+}

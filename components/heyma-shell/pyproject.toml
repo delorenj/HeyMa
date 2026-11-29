@@ -7,8 +7,8 @@ name = "heyma-shell"
 version = "0.1.0"
 description = "HeyMa shell: the component registry and the one Linux tray for Wax, Vinyl, Telephony and Phonograph"
 requires-python = ">=3.11"
-# Stdlib only. The tray additionally needs the system gi (GTK3 + AyatanaAppIndicator3),
-# which is why it runs under /usr/bin/python3 and never a venv.
+# Registry is stdlib only. The tray needs system GTK3/AppIndicator; hotkey
+# validation needs system GTK4. Run the desktop CLI under /usr/bin/python3.
 dependencies = []
 
 [tool.setuptools]

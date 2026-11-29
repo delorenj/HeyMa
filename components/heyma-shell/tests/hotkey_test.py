@@ -1,43 +1,146 @@
-"""Recorder binding replacement retains unrelated GNOME actions."""
+"""Semantic GNOME accelerator validation, ownership and rollback regressions."""
+import ast
+from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-
 from heyma_shell import hotkey
 
 
-def test_hotkey_replacement_and_refusal(tmp_path):
+@pytest.fixture
+def world(tmp_path, monkeypatch):
     toggle = tmp_path / "wax-toggle"
     toggle.write_text("#!/bin/sh\n")
-    old = hotkey.BASE + "custom3/"
-    unrelated = hotkey.BASE + "custom4/"
-    duplicate = hotkey.BASE + "custom5/"
-    slots = [old, unrelated, duplicate]
-    values = {(old, "command"): str(toggle), (old, "binding"): "<Control>backslash",
-              (unrelated, "command"): "other-command", (unrelated, "binding"): "<Alt>F7",
-              (duplicate, "command"): str(toggle), (duplicate, "binding"): "<Shift>F8"}
-
-    def run(*argv):
-        if argv[:2] == ("set", hotkey.SCHEMA):
-            slots[:] = list(__import__("ast").literal_eval(argv[3]))
-        elif argv[0] == "set":
-            path = argv[1].split(":", 1)[1]
-            values[path, argv[2]] = argv[3]
+    old, other, duplicate = [hotkey.BASE + p + "/" for p in ("old", "other", "duplicate")]
+    slots = [old, other, duplicate]
+    values = {old: {"name": "Old Wax", "command": str(toggle), "binding": "<Control>backslash"},
+              other: {"name": "Other", "command": "/bin/true", "binding": "<Primary>F8"},
+              duplicate: {"name": "Duplicate", "command": str(toggle), "binding": "<Shift>F8"}}
+    writes = []
+    def run(*args):
+        if args[0] == "list-schemas":
+            return "org.gnome.desktop.wm.keybindings"
+        if args[0] == "list-recursively":
+            return "org.gnome.desktop.wm.keybindings close ['<Alt>F4']"
+        if args[0] == "set":
+            writes.append(args)
+            if args[1] == hotkey.SCHEMA:
+                slots[:] = ast.literal_eval(args[3])
+            else:
+                values.setdefault(args[1].split(":", 1)[1], {})[args[2]] = ast.literal_eval(args[3])
         return ""
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "GNOME")
+    monkeypatch.setattr(hotkey, "_paths", lambda: list(slots))
+    monkeypatch.setattr(hotkey, "_value", lambda p, k: values.get(p, {}).get(k, ""))
+    monkeypatch.setattr(hotkey, "_run", run)
+    return toggle, slots, values, writes, run
 
-    with (patch.dict("os.environ", {"XDG_CURRENT_DESKTOP": "GNOME"}),
-          patch.object(hotkey, "_paths", side_effect=lambda: list(slots)),
-          patch.object(hotkey, "_value", side_effect=lambda path, key: values[path, key]),
-          patch.object(hotkey, "_run", side_effect=run)):
-        with pytest.raises(ValueError, match="another action"):
-            hotkey.save("<Alt>F7", toggle)
-        with pytest.raises(ValueError, match="accelerator"):
-            hotkey.save("not-an-accelerator", toggle)
-        assert hotkey.save("<Control><Alt>backslash", toggle) == "<Control><Alt>backslash"
-        assert values[old, "command"] == str(toggle)
-        assert slots == [old, unrelated]
-        assert values[unrelated, "binding"] == "<Alt>F7"
-    with patch.dict("os.environ", {"XDG_CURRENT_DESKTOP": "Hyprland"}):
-        with pytest.raises(RuntimeError, match="GNOME"):
-            hotkey.current(toggle)
+
+@pytest.mark.parametrize("binding", ["not-an-accelerator", "<Control>ThisKeyDoesNotExist", "<Control>\\", "<Control><Control>a"])
+def test_invalid_gtk_accelerator_never_writes(world, binding):
+    toggle, _, _, writes, _ = world
+    with pytest.raises(ValueError, match="accelerator"):
+        hotkey.save(binding, toggle)
+    assert not writes
+
+
+@pytest.mark.parametrize("binding", ["<Control>F8", "<Alt>F4"])
+def test_semantic_custom_and_builtin_collisions(world, binding):
+    toggle, _, _, writes, _ = world
+    with pytest.raises(ValueError, match="already belongs"):
+        hotkey.save(binding, toggle)
+    assert not writes
+
+
+def test_reordered_modifier_collision(world):
+    toggle, slots, values, writes, _ = world
+    values[slots[1]]["binding"] = "<Alt><Control>x"
+    with pytest.raises(ValueError, match="another action"):
+        hotkey.save("<Control><Alt>x", toggle)
+    assert not writes
+
+
+def test_replacement_and_dedup_preserves_unrelated(world):
+    toggle, slots, values, _, _ = world
+    old, other, duplicate = slots
+    unrelated = deepcopy(values[other])
+    result = hotkey.save("<Alt><Control>backslash", toggle)
+    assert hotkey._accelerator(result)[:2] == hotkey._accelerator("<Control><Alt>backslash")[:2]
+    assert slots == [old, other]
+    assert values[other] == unrelated
+    assert values[old]["command"] == str(toggle)
+    assert values[duplicate]["command"] == values[duplicate]["binding"] == ""
+    assert hotkey.current(toggle) == result
+
+
+@pytest.mark.parametrize("fail_at", range(1, 6))
+def test_each_multistep_failure_rolls_back_and_verifies(world, fail_at):
+    toggle, slots, values, writes, run = world
+    before = deepcopy(values), list(slots)
+    count = 0
+    def fail(*args):
+        nonlocal count
+        if args[0] == "set":
+            count += 1
+            if count == fail_at:
+                raise RuntimeError("injected write refusal")
+        return run(*args)
+    with patch.object(hotkey, "_run", fail), pytest.raises(RuntimeError, match="rollback verified"):
+        hotkey.save("<Control><Alt>F10", toggle)
+    assert (values, slots) == before
+
+
+def test_rollback_failure_reports_partial_state_not_unchanged(world):
+    toggle, slots, values, _, run = world
+    count = 0
+    def fail(*args):
+        nonlocal count
+        if args[0] == "set":
+            count += 1
+            if count >= 3:
+                raise RuntimeError("permanent backend refusal")
+        return run(*args)
+    with patch.object(hotkey, "_run", fail), pytest.raises(RuntimeError, match="PARTIAL SHORTCUT STATE"):
+        hotkey.save("<Control><Alt>F10", toggle)
+
+
+def test_false_success_readback_triggers_recovery(world):
+    toggle, slots, values, _, run = world
+    before = deepcopy(values), list(slots)
+    def ignored(*args):
+        if args[:2] == ("set", hotkey.SCHEMA):
+            return ""
+        return run(*args)
+    with patch.object(hotkey, "_run", ignored), pytest.raises(RuntimeError, match="rollback verified"):
+        hotkey.save("<Control><Alt>F10", toggle)
+    assert (values, slots) == before
+
+
+def test_new_slot_and_unsupported_desktop(world, monkeypatch):
+    toggle, slots, values, _, _ = world
+    slots.clear()
+    assert hotkey.save("<Control><Alt>F10", toggle)
+    assert len(slots) == 1 and values[slots[0]]["command"] == str(toggle)
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "Hyprland")
+    with pytest.raises(RuntimeError, match="GNOME"):
+        hotkey.current(toggle)
+
+
+def test_wrong_basename_is_not_wax_owned(tmp_path):
+    assert not hotkey._owned("/foreign/wax-toggle", tmp_path / "wax-toggle")
+
+
+def test_existing_duplicate_modifier_still_conflicts(world):
+    toggle, slots, values, writes, _ = world
+    values[slots[1]]["binding"] = "<Primary><Control>F8"
+    with pytest.raises(ValueError, match="another action"):
+        hotkey.save("<Control>F8", toggle)
+    assert not writes
+
+
+def test_timeout_is_actionable():
+    import subprocess
+    with patch.object(hotkey.subprocess, "run", side_effect=subprocess.TimeoutExpired("gsettings", 8)), \
+            pytest.raises(RuntimeError, match="timed out.*GNOME Settings"):
+        hotkey._run("get", hotkey.SCHEMA, "custom-keybindings")

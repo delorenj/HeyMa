@@ -3242,8 +3242,11 @@ def main() -> int:
 
     watch = sub.add_parser("watch-folders", parents=[common],
                            help="show or replace source folders copied into the Wax inbox by waxd")
-    watch.add_argument("--set", nargs="*", metavar="DIRECTORY",
-                       help="replace the configured folders (empty clears); existing writable directories only")
+    watch_edit = watch.add_mutually_exclusive_group()
+    watch_edit.add_argument("--set", nargs="*", metavar="DIRECTORY",
+                           help="replace configured folders (empty clears); existing writable directories only")
+    watch_edit.add_argument("--accept", metavar="MEDIA",
+                           help="after producer closes media, atomically publish its digest-bound completion record")
 
     # `wax pipeline` keeps its historical meaning (enable/disable/status of the
     # worker's audio pipeline) and gains the versioned-graph surface: list,
@@ -3553,7 +3556,8 @@ def main() -> int:
 
     if args.cmd == "watch-folders":
         try:
-            result = watch_folders.folders() if args.set is None else watch_folders.save(args.set)
+            result = (watch_folders.accept(args.accept) if args.accept is not None else
+                      watch_folders.folders() if args.set is None else watch_folders.save(args.set))
         except (ValueError, OSError) as exc:
             print(f"wax watch-folders: {exc}", file=sys.stderr)
             return 2

@@ -109,7 +109,7 @@ never stops that product's service.
 
 ## Status
 
-S1, S2 and S3 are built (S1/S2 2026-11-18; S3 HEYMA-32): `components/heyma-shell/`, `heyma status [--json]`, `heyma tray`, `heyma-tray.service`, `WAX_TRAY=off`, and the one Linux settings window with Wax, Vinyl, Phonograph, Telephony and Logs pages. S5 is built (2026-11-18): `components/heyma-mac/` (HeyMa.app 0.5.0, section model, Vinyl 2.7B, Developer ID signed and notarized; the self-signed-certificate idea in item 5 above was superseded by Jarad's Developer ID). The Wax section of the Mac app is the seam S6 fills. Operator route: `skills/heyma/references/shell.md`.
+S1 and S2 are built (2026-11-18). S3 / HEYMA-32 is a **review candidate, not landed**: the Linux GTK4 window has Wax, Vinyl, Phonograph, Telephony and Logs; the existing desktop installer migrates user-owned Vinyl settings launchers without editing Vinyl. Watch-folder intake requires producer completion via `wax watch-folders --accept` after close (never stat stability); hotkey edits use GTK validity, semantic GNOME collision checks and verified rollback. Evidence and known upstream blockers: `docs/evidence/heyma-32-candidate.md`. S5 is built (2026-11-18): `components/heyma-mac/` (HeyMa.app 0.5.0, section model, Vinyl 2.7B, Developer ID signed and notarized; the self-signed-certificate idea in item 5 above was superseded by Jarad's Developer ID). The Wax section of the Mac app is the seam S6 fills. Operator route: `skills/heyma/references/shell.md`.
 
 ## Joining HeyMa: the contract for a new product
 

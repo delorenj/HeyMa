@@ -1,7 +1,8 @@
-"""GNOME Wax recording shortcut: update only Wax-owned custom bindings."""
+"""GNOME Wax shortcut editing with semantic conflicts and verified rollback."""
 from __future__ import annotations
 
 import ast
+import importlib
 import os
 import re
 import shlex
@@ -11,11 +12,14 @@ from pathlib import Path
 SCHEMA = "org.gnome.settings-daemon.plugins.media-keys"
 ENTRY = SCHEMA + ".custom-keybinding"
 BASE = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/"
-BINDING = re.compile(r"^(?:<(?:Control|Alt|Shift|Super)>)+(?:[A-Za-z0-9_]+|\\)$")
+KEYS = ("name", "command", "binding")
 
 
 def _run(*argv: str) -> str:
-    result = subprocess.run(["gsettings", *argv], capture_output=True, text=True, timeout=8)
+    try:
+        result = subprocess.run(["gsettings", *argv], capture_output=True, text=True, timeout=8)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("GNOME shortcut settings timed out; retry or inspect GNOME Settings > Keyboard") from exc
     if result.returncode:
         raise RuntimeError((result.stderr or result.stdout).strip() or "gsettings failed")
     return result.stdout.strip()
@@ -37,16 +41,61 @@ def _owned(command: str, toggle: Path) -> bool:
         return False
     if not args:
         return False
-    if len(args) == 1 and Path(args[0]).expanduser().resolve() == toggle.resolve():
+    # Only the actual tracked toggle (including a symlink to it), or the
+    # explicitly supported historical Wax command. Not an arbitrary basename.
+    if len(args) == 1 and Path(args[0]).is_absolute() and Path(args[0]).resolve() == toggle.resolve():
         return True
-    if len(args) == 1 and Path(args[0]).name == "wax-toggle":
-        return True
-    return (len(args) >= 3 and Path(args[0]).name == "wax" and args[1:] == ["rec", "toggle"])
+    return len(args) == 3 and args[0] in ("wax", str(toggle.parent / "wax")) and args[1:] == ["rec", "toggle"]
 
 
 def _desktop() -> None:
-    if os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":")[0] not in ("GNOME", "UBUNTU"):
+    if not {"GNOME", "UBUNTU"}.intersection(os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":")):
         raise RuntimeError("Recorder shortcut requires GNOME custom shortcuts; use your desktop's keyboard settings")
+
+
+def _accelerator(binding: str, *, strict: bool = True) -> tuple[int, int, str]:
+    try:
+        gi = importlib.import_module("gi")
+        gi.require_version("Gtk", "4.0")
+        Gtk = importlib.import_module("gi.repository.Gtk")
+    except (ImportError, ValueError) as exc:
+        raise RuntimeError("Shortcut validation needs system GTK4 Python bindings; use /usr/bin/python3") from exc
+    modifiers = re.findall(r"<([^>]+)>", binding)
+    # Gtk accepts duplicate modifiers; reject typos rather than normalize them
+    # into an unintended accelerator. Primary and Control denote the same bit.
+    normalized = [m.lower().replace("primary", "control").replace("ctrl", "control") for m in modifiers]
+    ok, key, mods = Gtk.accelerator_parse(binding)
+    if not ok or not mods or not Gtk.accelerator_valid(key, mods) \
+            or (strict and len(set(normalized)) != len(normalized)):
+        raise ValueError("Invalid GTK accelerator; use e.g. <Control><Alt>backslash (not a literal backslash)")
+    return key, int(mods), Gtk.accelerator_name(key, mods)
+
+
+def _same(binding: str, target: tuple[int, int, str]) -> bool:
+    try:
+        return _accelerator(binding, strict=False)[:2] == target[:2]
+    except ValueError:
+        return False
+
+
+def _builtin_conflict(target: tuple[int, int, str]) -> str | None:
+    schemas = _run("list-schemas").splitlines()
+    for schema in schemas:
+        if not (schema.startswith("org.gnome.") and
+                ("keybindings" in schema or schema in (SCHEMA, "org.gnome.mutter"))):
+            continue
+        for line in _run("list-recursively", schema).splitlines():
+            fields = line.split(None, 2)
+            if len(fields) != 3:
+                continue
+            try:
+                value = ast.literal_eval(fields[2].removeprefix("@as "))
+            except (SyntaxError, ValueError):
+                continue
+            bindings = [value] if isinstance(value, str) else value if isinstance(value, list) else []
+            if any(isinstance(b, str) and _same(b, target) for b in bindings):
+                return f"{fields[0]} {fields[1]}"
+    return None
 
 
 def current(toggle: Path) -> str:
@@ -59,29 +108,67 @@ def current(toggle: Path) -> str:
 
 def save(binding: str, toggle: Path) -> str:
     _desktop()
-    if not BINDING.fullmatch(binding) or binding.count("<") > 3:
-        raise ValueError("Use a GNOME accelerator, e.g. <Control><Alt>backslash")
+    target = _accelerator(binding)
+    binding = target[2]
     if not toggle.is_file():
         raise RuntimeError(f"Wax toggle missing: {toggle}; install the tracked wax-toggle first")
     paths = _paths()
-    owned = [path for path in paths if _owned(_value(path, "command"), toggle)]
+    original = {p: {k: _value(p, k) for k in KEYS} for p in paths}
+    owned = [p for p in paths if _owned(original[p]["command"], toggle)]
     for path in paths:
-        if path not in owned and _value(path, "binding") == binding:
+        if path not in owned and _same(original[path]["binding"], target):
             raise ValueError("Shortcut already belongs to another action; choose a different binding")
+    builtin = _builtin_conflict(target)
+    if builtin:
+        raise ValueError(f"Shortcut already belongs to GNOME action {builtin}; choose a different binding")
     destination = owned[0] if owned else next(
         (BASE + f"heyma-wax-{n}/" for n in range(1, 1000)
          if BASE + f"heyma-wax-{n}/" not in paths), None)
     if destination is None:
         raise RuntimeError("No free GNOME custom shortcut slot")
-    # Existing binding remains in place until the new command is configured.
-    _run("set", f"{ENTRY}:{destination}", "name", "Wax record toggle")
-    _run("set", f"{ENTRY}:{destination}", "command", shlex.quote(str(toggle)))
-    _run("set", f"{ENTRY}:{destination}", "binding", binding)
-    if destination not in paths:
-        _run("set", SCHEMA, "custom-keybindings", repr(paths + [destination]))
+    if destination not in original:
+        original[destination] = {k: _value(destination, k) for k in KEYS}
+    original = {p: original[p] for p in dict.fromkeys([*owned, destination])}
+    expected = {p: dict(v) for p, v in original.items()}
+    expected[destination] = {"name": "Wax record toggle", "command": shlex.quote(str(toggle)), "binding": binding}
     for extra in owned[1:]:
-        _run("set", f"{ENTRY}:{extra}", "binding", "")
-        _run("set", f"{ENTRY}:{extra}", "command", "")
-    if owned[1:]:
-        _run("set", SCHEMA, "custom-keybindings", repr([p for p in paths if p not in owned[1:]]))
-    return current(toggle)
+        expected[extra]["binding"] = ""
+        expected[extra]["command"] = ""
+    final_paths = [p for p in paths if p not in owned[1:]]
+    if destination not in final_paths:
+        final_paths.append(destination)
+
+    def matches(values, membership):
+        return _paths() == membership and all(_value(p, k) == v for p, row in values.items() for k, v in row.items())
+
+    try:
+        for p, row in expected.items():
+            for key, value in row.items():
+                if value != original[p][key]:
+                    _run("set", f"{ENTRY}:{p}", key, repr(value))
+        _run("set", SCHEMA, "custom-keybindings", repr(final_paths))
+        if not matches(expected, final_paths):
+            raise RuntimeError("gsettings readback did not match requested shortcut")
+    except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        # Attempt every restore even if one fails. Readback, not exit status,
+        # determines whether it is honest to tell the operator 'unchanged'.
+        for p, row in original.items():
+            for key, value in row.items():
+                try:
+                    if _value(p, key) != value:
+                        _run("set", f"{ENTRY}:{p}", key, repr(value))
+                except (RuntimeError, OSError, subprocess.SubprocessError):
+                    pass
+        try:
+            _run("set", SCHEMA, "custom-keybindings", repr(paths))
+        except (RuntimeError, OSError, subprocess.SubprocessError):
+            pass
+        try:
+            restored = matches(original, paths)
+        except (RuntimeError, OSError, subprocess.SubprocessError):
+            restored = False
+        if restored:
+            raise RuntimeError(f"Shortcut unchanged (rollback verified): {exc}") from exc
+        raise RuntimeError(f"PARTIAL SHORTCUT STATE: rollback could not be verified: {exc}. "
+                           "Open GNOME Settings > Keyboard > Custom Shortcuts and inspect Wax entries before retrying") from exc
+    return binding
