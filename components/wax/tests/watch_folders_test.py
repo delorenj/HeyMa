@@ -1,12 +1,18 @@
 """HEYMA-32 completion, collision, path safety and recovery regressions."""
 import json
+import fcntl
+import os
+import select
 import shutil
+import subprocess
+import sys
+import time
 import wave
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from wax import ledger, paths, watch_folders, worker
+from wax import ledger, paths, state, watch_folders, worker
 
 
 @pytest.fixture
@@ -342,6 +348,155 @@ def test_lease_unsupported_fails_closed_and_inbox_still_selected(watch, caplog):
     assert select.called
     assert "needs Linux read-lease support" in caplog.text
     assert not list(paths.INBOX.iterdir())
+
+
+def _writer_at_lease_boundary(source):
+    lease = next(fd for entry in Path("/proc/self/fd").iterdir()
+                 if entry.name.isdigit() for fd in [int(entry.name)]
+                 if os.path.exists(entry) and os.readlink(entry) == str(source)
+                 and fcntl.fcntl(fd, fcntl.F_GETLEASE) == fcntl.F_RDLCK)
+    proc = subprocess.Popen([sys.executable, "-c",
+                             "import sys; print('REQUEST',flush=True); f=open(sys.argv[1],'ab'); "
+                             "f.write(b'-partial'); f.flush(); print('OPEN',flush=True); "
+                             "sys.stdin.readline(); f.write(b'-final'); f.close()", str(source)],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    assert select.select([proc.stdout], [], [], 5)[0] and proc.stdout.readline().strip() == "REQUEST"
+    deadline = time.monotonic() + 5
+    while fcntl.fcntl(lease, fcntl.F_GETLEASE) == fcntl.F_RDLCK:
+        assert time.monotonic() < deadline
+        select.select([], [], [], .005)
+    return proc
+
+
+def _finish_writer(proc):
+    try:
+        if proc.poll() is None:
+            proc.stdin.write("close\n")
+            proc.stdin.flush()
+        stdout, stderr = proc.communicate(timeout=5)
+        assert proc.returncode == 0, stderr
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+
+
+@pytest.mark.parametrize("boundary", ["rename", "upsert"])
+def test_lease_break_at_publication_boundary_never_selects_or_commits(watch, boundary):
+    source = audio(watch / f"race-{boundary}.wav")
+    writer = []
+    selected = []
+    def race_move(src, dst, *args, **kwargs):
+        writer.append(_writer_at_lease_boundary(source))
+        return move(src, dst, *args, **kwargs)
+    def race_upsert(path, **kwargs):
+        writer.append(_writer_at_lease_boundary(source))
+        return upsert(path, **kwargs)
+    move, upsert = watch_folders.rename.move_noclobber, ledger.upsert_item
+    try:
+        with patch.object(watch_folders.rename, "move_noclobber", side_effect=race_move) if boundary == "rename" else \
+             patch.object(ledger, "upsert_item", side_effect=race_upsert), \
+             patch.object(worker.dropoff, "copy_received", return_value=[]), \
+             patch.object(worker, "process", side_effect=lambda *args: selected.append(args)):
+            assert worker.run_once() is None
+        assert select.select([writer[0].stdout], [], [], 5)[0]
+        assert writer[0].stdout.readline().strip() == "OPEN"
+        assert selected == []
+        assert not list(paths.INBOX.glob("*.wav"))
+        assert ledger.connect().execute("SELECT count(*) FROM items").fetchone()[0] == 0
+        _finish_writer(writer[0])
+        result = watch_folders.copy_received()
+        assert len(result) == 1 and result[0].read_bytes() == source.read_bytes()
+        assert ledger.connect().execute("SELECT count(*) FROM items").fetchone()[0] == 1
+        assert list(paths.INBOX.glob(".watch-rejected-*.part"))
+    finally:
+        for proc in writer:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+
+@pytest.mark.parametrize("corruption", ["missing-digest", "invalid-json"])
+def test_corrupt_completion_receipt_rebuilt_and_inbox_continues(watch, corruption):
+    source = audio(watch / "receipt-repair.wav")
+    class Crash(BaseException):
+        pass
+    with pytest.raises(Crash), patch.object(shutil, "copyfileobj", side_effect=Crash()):
+        watch_folders.copy_received()
+    conn = ledger.connect()
+    row = conn.execute("SELECT k,v FROM meta WHERE k LIKE 'watch-closed:%'").fetchone()
+    assert row
+    receipt = json.loads(row["v"])
+    receipt.pop("sha256")
+    conn.execute("UPDATE meta SET v=? WHERE k=?", (
+        json.dumps(receipt) if corruption == "missing-digest" else "{invalid-json", row["k"]))
+    ledger.close()
+    existing = audio(paths.INBOX / "existing.wav", 2)
+    selected = []
+    with patch.object(worker.dropoff, "copy_received", return_value=[]), \
+         patch.object(worker, "process", side_effect=lambda *args: selected.append(args)), \
+         patch.object(worker, "_write_claim", return_value=None), \
+         patch.object(worker, "_clear_claim", return_value=None):
+        worker.run_once()
+    assert selected and selected[0][1] == existing
+    assert (paths.INBOX / source.name).read_bytes() == source.read_bytes()
+    repaired = json.loads(ledger.connect().execute("SELECT v FROM meta WHERE k=?", (row["k"],)).fetchone()["v"])
+    assert repaired["sha256"] == ledger.sha256_file(source)
+    ledger.close()
+    with patch.object(ledger, "sha256_file", side_effect=AssertionError("repaired receipt rehashed")):
+        assert watch_folders.copy_received() == []
+
+def test_crash_after_rename_fences_visible_candidate_before_next_selection(watch):
+    source = audio(watch / "post-rename.wav")
+    class Crash(BaseException):
+        pass
+    real_move = watch_folders.rename.move_noclobber
+    def interrupted(src, dst, *args, **kwargs):
+        real_move(src, dst, *args, **kwargs)
+        raise Crash()
+    with pytest.raises(Crash), patch.object(watch_folders.rename, "move_noclobber", side_effect=interrupted):
+        watch_folders.copy_received()
+    assert not (paths.INBOX / source.name).exists()
+    assert list(paths.INBOX.glob(".watch-rejected-*.part"))
+    ledger.close()
+    selected = []
+    with patch.object(worker.dropoff, "copy_received", return_value=[]), \
+         patch.object(worker, "next_item", side_effect=lambda: selected.extend(state.inbox_items()) or None):
+        worker.run_once()
+    assert selected == [paths.INBOX / source.name]
+    assert ledger.connect().execute("SELECT count(*) FROM items").fetchone()[0] == 1
+    assert (paths.INBOX / source.name).read_bytes() == source.read_bytes()
+
+def test_interrupted_publication_intent_fences_exact_inode_on_restart(watch):
+    source = audio(watch / "restart-rename.wav")
+    class Crash(BaseException):
+        pass
+    real_move = watch_folders.rename.move_noclobber
+    def interrupted(src, dst, *args, **kwargs):
+        real_move(src, dst, *args, **kwargs)
+        raise Crash()
+    recover = watch_folders._recover_pending
+    calls = []
+    def interrupt_recovery(conn):
+        calls.append(1)
+        if len(calls) > 1:
+            raise Crash()
+        return recover(conn)
+    with pytest.raises(Crash), \
+         patch.object(watch_folders.rename, "move_noclobber", side_effect=interrupted), \
+         patch.object(watch_folders, "_recover_pending", side_effect=interrupt_recovery):
+        watch_folders.copy_received()
+    assert (paths.INBOX / source.name).exists()  # simulate process death after real rename
+    assert ledger.connect().execute("SELECT count(*) FROM items").fetchone()[0] == 0
+    ledger.close()
+    selected = []
+    with patch.object(worker.dropoff, "copy_received", return_value=[]), \
+         patch.object(worker, "next_item", side_effect=lambda: selected.extend(state.inbox_items()) or None):
+        worker.run_once()
+    assert selected == [paths.INBOX / source.name]
+    assert (paths.INBOX / source.name).read_bytes() == source.read_bytes()
+    assert list(paths.INBOX.glob(".watch-rejected-*.part"))
+    assert ledger.connect().execute("SELECT count(*) FROM items").fetchone()[0] == 1
 
 
 def test_source_symlink_refused_and_malformed_record_contained(watch, caplog):

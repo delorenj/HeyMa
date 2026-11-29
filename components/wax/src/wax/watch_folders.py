@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import shutil
+import sqlite3
 import stat
 import uuid
 from pathlib import Path
@@ -137,6 +138,69 @@ def _fingerprint(fd: int) -> list[int]:
     return [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
 
 
+def _hold_rejected(destination: Path) -> Path:
+    """Keep a rejected snapshot, but never let inbox selection see it."""
+    held = paths.INBOX / f".watch-rejected-{uuid.uuid4().hex}.part"
+    rename.renameat2_noreplace(destination, held)
+    return held
+
+
+class UnsafePublication(RuntimeError):
+    """The queue must not be selected until an uncertain publication is fenced."""
+
+
+def _recover_pending(conn: sqlite3.Connection) -> None:
+    """Fence a crash between the durable move intent and ledger commit."""
+    for row in conn.execute("SELECT k,v FROM meta WHERE k LIKE 'watch-publishing:%'"):
+        try:
+            value = json.loads(row["v"])
+            names, identity = value["names"], value["identity"]
+            if not isinstance(names, list) or not names or not all(
+                    isinstance(name, str) and not name.startswith(".") and Path(name).name == name
+                    and Path(name).suffix.lower() in state.MEDIA_SUFFIXES for name in names) \
+                    or not isinstance(identity, list) or len(identity) != 2 \
+                    or not all(type(n) is int for n in identity):
+                raise ValueError("invalid pending destination")
+            # A collision or crash before rename leaves someone else's media
+            # at these names. Only hold our staging inode, never an unrelated file.
+            for name in names:
+                destination = paths.INBOX / name
+                if not destination.is_symlink() and destination.is_file():
+                    st = destination.stat()
+                    if [st.st_dev, st.st_ino] == identity:
+                        held = _hold_rejected(destination)
+                        LOG.warning("preserved interrupted watch publication at %s", held)
+            conn.execute("DELETE FROM meta WHERE k=?", (row["k"],))
+        except (ValueError, TypeError, KeyError, OSError) as exc:
+            raise UnsafePublication(f"cannot safely recover pending watch publication {row['k']}") from exc
+
+
+def _register(destination: Path, remember, completion_check,
+              *, pending_key: str | None = None) -> None:
+    """Commit item, event and receipt together; conceal rejected owned media first."""
+    conn = ledger.connect()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        completion_check()
+        ledger.upsert_item(destination, origin="watch-folder")
+        remember()
+        completion_check()  # including writers that arrived inside upsert_item
+        if pending_key is not None:
+            conn.execute("DELETE FROM meta WHERE k=?", (pending_key,))
+        conn.execute("COMMIT")
+    except BaseException:
+        try:
+            # Filesystem is the queue. Hide the newly published, owned inode
+            # before releasing the DB transaction and returning to selection.
+            if pending_key is not None and destination.exists():
+                _hold_rejected(destination)
+        except BaseException as exc:
+            conn.execute("ROLLBACK")
+            raise UnsafePublication(f"cannot fence rejected watch publication {destination}") from exc
+        conn.execute("ROLLBACK")
+        raise
+
+
 def _import(fd: int, record_name: str, *, record: dict | None = None,
             completion_check=lambda: None) -> Path | None:
     if record is None:
@@ -196,9 +260,7 @@ def _import(fd: int, record_name: str, *, record: dict | None = None,
         candidates = [plain, alternate, *sorted(paths.INBOX.glob(alternate.stem + "-*" + source.suffix))]
         for candidate in candidates:
             if not candidate.is_symlink() and candidate.is_file() and ledger.sha256_file(candidate) == digest:
-                completion_check()
-                ledger.upsert_item(candidate, origin="watch-folder")
-                remember()
+                _register(candidate, remember, completion_check)
                 return candidate
         staging = paths.INBOX / f".watch-{uuid.uuid4().hex}.part"
         with os.fdopen(os.dup(media), "rb") as src, staging.open("xb") as dst:
@@ -208,12 +270,37 @@ def _import(fd: int, record_name: str, *, record: dict | None = None,
         if ledger.sha256_file(staging) != digest:
             raise ValueError(f"Accepted source changed during copy; partial preserved: {staging}")
         completion_check()
-        destination = rename.move_noclobber(staging, alternate if os.path.lexists(plain) else plain)
-        if ledger.sha256_file(destination) != digest:
-            raise ValueError(f"Inbox content changed before registration: {destination}")
-        completion_check()
-        ledger.upsert_item(destination, origin="watch-folder")
-        remember()
+        pending_key = f"watch-publishing:{uuid.uuid4().hex}"
+        with staging.open("rb") as staged:
+            staging_identity = _identity(staged.fileno())
+        target = alternate if os.path.lexists(plain) else plain
+        candidates_to_try = [target] + [target.with_name(f"{target.stem}-{n}{target.suffix}")
+                                         for n in range(1, 51)]
+        # The intent precedes every possible visible move, including a crash in
+        # the rename syscall. Never use a mutable per-collision intent window.
+        conn.execute("INSERT INTO meta(k,v) VALUES(?,?)", (pending_key, json.dumps({
+            "names": [p.name for p in candidates_to_try], "identity": staging_identity})))
+        try:
+            destination = rename.move_noclobber(staging, target)
+        except BaseException:
+            # The intent may refer to a move completed before interruption.
+            # Reconcile the exact inode before letting the existing selector run.
+            _recover_pending(conn)
+            raise
+        try:
+            if ledger.sha256_file(destination) != digest:
+                raise ValueError(f"Inbox content changed before registration: {destination}")
+            _register(destination, remember, completion_check, pending_key=pending_key)
+        except BaseException:
+            pending = conn.execute("SELECT 1 FROM meta WHERE k=?", (pending_key,)).fetchone()
+            if pending and destination.exists():
+                try:
+                    st = destination.stat()
+                    if [st.st_dev, st.st_ino] == staging_identity:
+                        _hold_rejected(destination)
+                except OSError as exc:
+                    raise UnsafePublication(f"cannot fence rejected watch publication {destination}") from exc
+            raise
         return destination
     finally:
         os.close(media)
@@ -243,13 +330,25 @@ def _closed_media(fd: int, name: str) -> Path | None:
         key = f"watch-closed:{directory[0]}:{directory[1]}:{name}"
         conn = ledger.connect()
         saved = conn.execute("SELECT v FROM meta WHERE k=?", (key,)).fetchone()
-        record = json.loads(saved["v"]) if saved else None
-        if record and record.get("completed") == fingerprint:
-            digest = record["sha256"]
+        try:
+            record = json.loads(saved["v"]) if saved else None
+        except (ValueError, TypeError):
+            record = None
+        digest = record.get("sha256") if isinstance(record, dict) else None
+        valid = (isinstance(record, dict) and record.get("schema") == 1
+                 and record.get("name") == name
+                 and record.get("identity") == _identity(media)
+                 and record.get("completed") == fingerprint
+                 and isinstance(digest, str)
+                 and len(digest) == 64
+                 and all(c in "0123456789abcdef" for c in digest))
+        if valid and digest is not None:
             known = conn.execute("SELECT sha256 FROM items WHERE item_id=?", (digest[:16],)).fetchone()
             if known and known["sha256"] == digest:
                 return None
         else:
+            # A crash can leave a partial/corrupt meta receipt. Rebuild under
+            # the kernel lease rather than starving the ordinary inbox forever.
             digest = ledger.sha256_file(Path(f"/proc/self/fd/{media}"))
             record = {"schema": 1, "name": name, "sha256": digest,
                       "identity": _identity(media), "completed": fingerprint}
@@ -275,26 +374,35 @@ def _closed_media(fd: int, name: str) -> Path | None:
 
 def copy_received() -> list[Path]:
     imported = []
-    for folder in folders():
-        fd = None
-        try:
-            fd = _configured_directory(folder)
-            names = sorted(os.listdir(fd))
-            for name in names:
-                if name.startswith("."):
-                    continue
-                explicit = name.endswith(READY)
-                if not explicit and (Path(name).suffix.lower() not in state.MEDIA_SUFFIXES or name + READY in names):
-                    continue
-                try:
-                    destination = _import(fd, name) if explicit else _closed_media(fd, name)
-                    if destination is not None:
-                        imported.append(destination)
-                except (OSError, RuntimeError, ValueError, TypeError, AttributeError):
-                    LOG.exception("watch acceptance failed: %s/%s (source retained)", folder, name)
-        except (OSError, RuntimeError, ValueError, TypeError):
-            LOG.exception("watch folder unavailable: %s; existing inbox continues", folder)
-        finally:
-            if fd is not None:
-                os.close(fd)
+    def scan():
+        for folder in folders():
+            fd = None
+            try:
+                fd = _configured_directory(folder)
+                names = sorted(os.listdir(fd))
+                for name in names:
+                    if name.startswith("."):
+                        continue
+                    explicit = name.endswith(READY)
+                    if not explicit and (Path(name).suffix.lower() not in state.MEDIA_SUFFIXES or name + READY in names):
+                        continue
+                    try:
+                        destination = _import(fd, name) if explicit else _closed_media(fd, name)
+                        if destination is not None:
+                            imported.append(destination)
+                    except (OSError, RuntimeError, ValueError, TypeError, AttributeError):
+                        LOG.exception("watch acceptance failed: %s/%s (source retained)", folder, name)
+            except (OSError, RuntimeError, ValueError, TypeError):
+                LOG.exception("watch folder unavailable: %s; existing inbox continues", folder)
+            finally:
+                if fd is not None:
+                    os.close(fd)
+
+    # Hold the worker selection lock across reconciliation and publication.
+    # This is the same lock worker.run_once uses to choose an inbox item.
+    from . import worker
+    with worker._SELECTION_LOCK:
+        _recover_pending(ledger.connect())
+        scan()
+        _recover_pending(ledger.connect())
     return imported
