@@ -6,7 +6,7 @@
 
 - Branch: `feature/heyma-32-one-settings-window`
 - Worktree: `/home/delorenj/HeyMa/.worktrees/feature-heyma-32-one-settings-window`
-- Recovery parent: `3611f19bf631881a2971d5a16c05c57bc2697a3c`; the implementation commit containing this document is identified by `git log -1 --format=%H -- components/wax/src/wax/watch_folders.py` (a commit cannot embed its own SHA).
+- Recovery implementation: **`90adfd09316c3f5570a77bc695e4eff59ce8372c`**, parent `3611f19bf631881a2971d5a16c05c57bc2697a3c`. All execution results below cover these exact application/test bytes. The subsequent documentation-only checkpoint records this immutable SHA; review the final pushed branch tip as the combined candidate.
 - Freshly fetched `origin/main`: `8fdd6586fe0167e9206cbf586d545cb5ab887064`; unrelated inherited markers remain below.
 - Live ticket read: HEYMA-32 / `3fb8ad8b-5e8f-441b-854e-952950b8f7e0`, board **`7485039f-85b0-47db-ad99-d11497f043d7`**, workspace `33god`: In Progress, `agent:working`, `lifecycle:triaged`, `feature:heyma-shell`; no hold/review label. Latest owner explicitly authorizes ordinary commits/push/merge after checks/reviews. No ticket writes performed.
 - Recovered all eight initial dirty files; original binary diff preserved at `/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma32-recovery-u506huw_/initial-dirty.patch`.
