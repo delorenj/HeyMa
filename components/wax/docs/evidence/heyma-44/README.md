@@ -6,12 +6,51 @@ pushed.** BMAD remains `in-review`. No reviewer approval is claimed.
 - Worktree: `/home/delorenj/HeyMa/.worktrees/heyma-44-generated-commands`
 - Branch: `heyma-44-generated-commands`
 - Base: `e49e9dfa4f4fa9aaba1386e72ba3d43bc6067d8d`
-- Rejected/repaired predecessor: `bd201f798cdb81d49806c9849a2ede921cf547fa`
+- Rejected/repaired predecessors: `bd201f798cdb81d49806c9849a2ede921cf547fa`,
+  `79457546af79828ebb6d0627f909beb8adb81a18`
 - The final candidate's full ID and clean-tree readback are recorded after
-  committing in active-profile scratch `heyma44-repair/candidate-readback.json`.
+  committing in active-profile scratch `heyma44-repair/candidate-readback-r2.json`.
   A commit cannot embed its own content-derived ID. Use the exact ID in that
-  readback/parent handoff for re-review, not the rejected predecessor.
+  readback/parent handoff for re-review, not a predecessor.
 - Scratch root: `/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/`
+
+## Latest R1/R2 repair — executed results
+
+Quality re-review `heyma44-quality-review-final.md` resolved the earlier findings
+but identified two more gaps on `79457546af79828ebb6d0627f909beb8adb81a18`.
+Both were repaired without runtime/source-owner changes outside this candidate.
+Predecessor specification approval is not approval of these new changes.
+
+- **R1:** native `tx` groups `--today`/`--yesterday`/`--week`, **not `--list`**.
+  Supported usage `conflicts` encode all three pairs; parity derives unordered
+  complete-action pairs from actual argparse groups and usage JSON. Native and
+  usage reject all six pair orderings; list alone/with each selector accepts.
+  Removing any pair or inventing a list exclusion fails the actual parity test.
+- **R2:** effective flag arity uses executable `flag.value_optional`, not nested
+  `arg.required` display metadata. Valid optional-value mutations on both
+  `rec start --label` and `rec toggle --label` lint successfully and usage
+  accepts missing values, while native registration exits 2; parity rejects
+  both mutations. No recording handler or foreign runtime is executed.
+- Native output copied to regular hub KDL; **137 paths still match**, now also
+  exclusions and executable optional-value policy. New required exclusive-group
+  or positional-group forms fail closed pending explicit support.
+- Real source CLI dry-run, actual generation, and identical second generation:
+  **exit 0, changed:false, skipped:false** each; full hub/spec and outside bytes
+  unchanged. Real hub lint: **exit 0, zero findings**, 260 lines/31 files/283 links.
+  These grammar properties are not rendered in the command index, so they do
+  **not** cause hub-render drift alone; the native/spec parity guard owns them.
+- Narrow gate: **65 passed in 79.08s, exit 0, zero skips** (49 prior plus 16
+  focused cases), using the same two modules/system Python/isolation below,
+  `--basetemp="$TMPDIR/heyma44-repair/pytest-r2-pre-evidence" -q`.
+  Raw output: [r2-pytest.txt](r2-pytest.txt). Base and predecessor diff-checks:
+  exit 0. Usage lint: exit 0, same 0 errors/0 warnings/48 informational findings.
+- Compact current receipt: [r2-validation.json](r2-validation.json); actual
+  generator envelopes, parser errors and all focused mutations are retained in
+  scratch `heyma44-repair/r2-receipts/results.json`, with runnable
+  `heyma44-repair/receipts-r2.py`. Earlier receipts below remain historical.
+
+Fresh exact-candidate specification and quality reviews remain required before
+landing. No Plane actions, push, landing, permission changes or broader gates.
 
 ## Scope and authority
 
@@ -38,8 +77,9 @@ that authority. Missing downstream source explicitly skips, never fabricates a
 pass; this run had **zero skips**. New registration call/import shapes fail
 closed. External source is not pinned by HeyMa: recheck it during every review.
 
-Parity compares complete short/long option groups, value cardinality,
-requiredness, repetition, ordered positional cardinality and declared choices.
+Parity compares complete short/long option groups, executable value cardinality
+(including flag-level optional values), requiredness, repetition, ordered
+positional cardinality, declared choices and mutually exclusive flag pairs.
 Display metavars/names are not equality constraints. Split optional TARGET,
 required variadic PARTS, repeated submit and native default-to-run dispatch are
 independently exercised on parser registration only. Runtime behavior and
@@ -51,9 +91,11 @@ reference/`usage.kdl`, and explains inherited facade flags. Original router and
 reference prose is retained. Router-only budget excludes generated rows; the
 whole hub remains within Skillex's 500-line budget.
 
-## Actual checks
+## Previous repair checks (historical predecessor receipts)
 
-From this worktree, except pytest from `components/wax`:
+The following commands/results describe `79457546af79828ebb6d0627f909beb8adb81a18`,
+not the latest R1/R2 gate above. From this worktree, except pytest from
+`components/wax`:
 
 ```text
 MISE_AUTO_INSTALL=0 mise exec -- usage lint -W components/wax/wax.usage.kdl
@@ -134,7 +176,7 @@ independent probe scripts/results remain in profile scratch.
 
 | Readback | SHA-256 |
 |---|---|
-| Native KDL = native stdout = hub KDL | `3f4721cfee864b99e10edc1d92731c2601b810feae6e04d915cef3f0590256c3` |
+| Native KDL = native stdout = hub KDL (current R1/R2) | `61f01846456e9785eaae8bf7397fae5023ca59e4d5fb7fac98ca80bac1c451e1` |
 | Base router = current router minus only scoped insertion | `25dfa7d08a97604958252e6af8d109390e151d631b3faee11d71571a799d01e5` |
 | Outside-marker bytes before/first/final generation | `8482746831a6a1672e7e79ec9fe2113e3a7c871b941519798d44860154c1c54d` |
 | Downstream alert_cli.py (read-only) | `e595203bab416ecf1b5bf251bac2cdc9c19167c4a5682506f67a81245963fa7f` |
@@ -145,9 +187,10 @@ byte-for-byte. Three intake planning files compare identical to intake-owned
 originals. Exactly one ordered marker pair; no discovery links authored.
 
 **Guard distinction:** parser changes alone fail parser/native parity, **not**
-`W_HUB_COMMANDS_DRIFT`. Lint compares only hub/spec rendering: KDL changes
-without regeneration cause drift. Two identical authored KDL files alone never
-prove parser authority.
+`W_HUB_COMMANDS_DRIFT`. Lint compares only hub/spec rendering: changes to rendered
+commands/flags without regeneration cause drift; constraints such as conflicts
+and value_optional are not rendered and must be caught by parity. Two identical
+authored KDL files alone never prove parser authority.
 
 ## Review repairs, ownership and limits
 

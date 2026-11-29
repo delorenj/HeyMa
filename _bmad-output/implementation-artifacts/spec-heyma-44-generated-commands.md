@@ -120,6 +120,25 @@ source freshness; byte safety; refusal fixtures; tools; renderer handoff; prompt
 hygiene. The external dependency is the sole pre-existing defer. No approval or
 landing verdict is asserted. Checks and limitations are in the evidence README.
 
+### R1/R2 follow-up on candidate `79457546af79828ebb6d0627f909beb8adb81a18`
+
+Read the independent quality re-review `heyma44-quality-review-final.md` and its
+exclusive/optional-value probes/results in active-profile scratch. Previous
+findings were resolved; specification approval of that predecessor does not
+approve these new changes. Parent will arrange fresh exact-candidate reviews.
+
+| Finding | Verdict / route | Evidence and repair |
+|---|---|---|
+| R1: native mutually exclusive tx selectors flattened away | high / patch | Native registration groups only today/yesterday/week; list is separate and remains combinable. Supported KDL conflicts encode all three pairs. Parity derives unordered action pairs from native groups and real usage JSON; all six ordered combinations reject, four list controls accept, three missing and one invented relationship fail actual parity. Required/positional group forms fail closed rather than silently flattening. |
+| R2: executable flag value_optional omitted | high / patch | Real usage explain confirms flag-level policy, not nested display requiredness, controls missing values. Compare effective value cardinality. Valid optional-value mutations on rec start AND toggle pass usage lint but now fail actual parity; captured native rejects the missing label with exit 2 while mutated usage accepts it. No capture handler runs. |
+
+No public CLI behavior changed, no new fallback or generator authored. Native
+KDL was copied from safe native stdout to hub KDL; real delivered generator
+runs remain byte-identical because its command/flag index does not render these
+constraints. Native/spec parity, not hub drift lint, enforces this semantic
+metadata. Latest narrow checks and compact receipts are linked in the evidence
+README; full probe output stays in scratch. BMAD remains `in-review`.
+
 ## Verification
 
 **Commands:**

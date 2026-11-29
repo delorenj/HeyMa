@@ -13,6 +13,8 @@ import contextlib
 import io
 import importlib.machinery
 import importlib.util
+from itertools import permutations
+import json
 import os
 import re
 import subprocess
@@ -147,6 +149,10 @@ class HubUsageSpecTest(unittest.TestCase):
      'cmd status help="Inspect offline Alert Mode policy" { flag --invented; }'),
     ('cmd preview help="Explicit field-resolution preview; no live cutover"',
      'cmd invented-preview help="Explicit field-resolution preview; no live cutover"'),
+    ('conflicts "--yesterday" "--week"', 'conflicts "--yesterday"'),
+    ('conflicts "--yesterday" "--week"', 'conflicts "--week"'),
+    ('        conflicts "--week"\n', ''),
+    ('conflicts "--yesterday" "--week"', 'conflicts "--yesterday" "--week" "--list"'),
 ])
 def test_native_parity_mutation_negative_controls(tmp_path, old, new):
     """Run the actual parity assertion on valid-KDL reviewer counterexamples."""
@@ -155,6 +161,10 @@ def test_native_parity_mutation_negative_controls(tmp_path, old, new):
     assert original != mutated, old
     spec = tmp_path / "mutation.kdl"
     spec.write_text(mutated)
+    _assert_parity_rejects_valid_spec(spec)
+
+
+def _assert_parity_rejects_valid_spec(spec):
     usage_json(spec)  # real parser must succeed; syntax failure is not our proof
     lint = subprocess.run([*_usage_argv(), "lint", "-W", str(spec)],
                           capture_output=True, text=True, timeout=30,
@@ -164,6 +174,55 @@ def test_native_parity_mutation_negative_controls(tmp_path, old, new):
     case.NATIVE_SPEC = spec
     with pytest.raises(AssertionError, match="reconcile native KDL"):
         case.test_native_spec_matches_parser_and_facade()
+
+
+def _usage_explain(spec, argv):
+    result = subprocess.run([*_usage_argv(), "explain", "-f", str(spec), "--format", "json",
+                             "--", "wax", *argv], capture_output=True, text=True, check=True,
+                            timeout=30, env={**os.environ, "MISE_AUTO_INSTALL": "0"})
+    # usage explain can exit 0 on invalid input: inspect errors AND refused.
+    return json.loads(result.stdout)
+
+
+@pytest.mark.parametrize("selectors", list(permutations(("--today", "--yesterday", "--week"), 2)))
+def test_tx_exclusions_reject_each_pair_in_either_order(selectors):
+    argv = ["tx", *selectors]
+    with contextlib.redirect_stderr(io.StringIO()), pytest.raises(SystemExit) as exc:
+        capture_wax_parser().parse_args(argv)
+    assert exc.value.code == 2
+    explained = _usage_explain(HubUsageSpecTest.NATIVE_SPEC, argv)
+    assert explained["refused"] is None
+    assert any("conflicts with" in error for error in explained["errors"]), explained
+
+
+@pytest.mark.parametrize("selector", [None, "--today", "--yesterday", "--week"])
+def test_tx_list_remains_combinable_with_each_selector(selector):
+    argv = ["tx", "--list", *([selector] if selector else [])]
+    assert capture_wax_parser().parse_args(argv).list is True
+    explained = _usage_explain(HubUsageSpecTest.NATIVE_SPEC, argv)
+    assert not explained["errors"] and explained["refused"] is None, explained
+
+
+@pytest.mark.parametrize("command", ["start", "toggle"])
+def test_optional_label_value_mutation_is_valid_but_fails_parity(tmp_path, command):
+    # Reviewer counterexample: flag.value_optional overrides nested arg.required.
+    original = HubUsageSpecTest.NATIVE_SPEC.read_text()
+    head, section = original.split(f"    cmd {command} help=", 1)
+    old = 'flag --label help="Recording label"'
+    assert old in section
+    spec = tmp_path / "optional-label.kdl"
+    spec.write_text(head + f"    cmd {command} help=" + section.replace(
+        old, 'flag --label value_optional=#true help="Recording label"', 1))
+    argv = ["rec", command, "--label"]
+    with contextlib.redirect_stderr(io.StringIO()), pytest.raises(SystemExit) as exc:
+        capture_wax_parser().parse_args(argv)
+    assert exc.value.code == 2
+    current = _usage_explain(HubUsageSpecTest.NATIVE_SPEC, argv)
+    assert current["refused"] and "requires an argument" in current["refused"], current
+    changed = _usage_explain(spec, argv)
+    assert not changed["errors"] and changed["refused"] is None, changed
+    assert usage_spec_tree(spec)[("rec", command)]["flags"][("--label",)][0][0] == (0, 1)
+    _assert_parity_rejects_valid_spec(spec)
 
 
 def test_parser_only_invocation_controls_and_split_default_dispatch():

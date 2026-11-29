@@ -274,8 +274,12 @@ cmd tx help="Latest transcript or project/date listing (read-only)" {
     flag --project help="Project name or ID instead of positional words" {
         arg <PROJECT>
     }
-    flag --today help="List today's transcripts through now"
-    flag --yesterday help="List yesterday's transcripts"
+    flag --today help="List today's transcripts through now" {
+        conflicts "--yesterday" "--week"
+    }
+    flag --yesterday help="List yesterday's transcripts" {
+        conflicts "--week"
+    }
     flag --week help="List this week's transcripts from Monday"
     flag --list help="List transcript metadata instead of latest content"
     flag "-n --limit" help="List at most N rows (implies --list; default 1000)" {

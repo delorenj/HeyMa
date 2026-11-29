@@ -12,6 +12,7 @@ import subprocess
 import sys
 import unittest
 from functools import lru_cache
+from itertools import combinations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -67,7 +68,7 @@ def _argument_shape(action):
 
 
 def _parser_tree(parser, inherited=None):
-    """Compare spelling groups, arity, required/repeated flags, ordered operands.
+    """Compare spelling groups, arity, required/repeated flags, operands and exclusions.
 
     Only the alert facade inherits root flags: its __main__ moves global flags
     before the action. Required leading operation choices become literal command
@@ -90,14 +91,21 @@ def _parser_tree(parser, inherited=None):
                     isinstance(action, (argparse._AppendAction, argparse._AppendConstAction)))
             else:
                 operands.append(action)
+        conflicts = set()
+        for group in p._mutually_exclusive_groups:
+            assert not group.required, "required exclusive groups need at-least-one comparison"
+            members = [tuple(sorted(a.option_strings)) for a in group._group_actions]
+            assert all(members), "exclusive positional groups need an explicit comparison"
+            conflicts.update(tuple(sorted(pair)) for pair in combinations(members, 2))
+        shape = {"flags": flags, "conflicts": frozenset(conflicts)}
         if operands and operands[0].dest == "operation" and operands[0].choices:
             first, *rest = operands
             assert _cardinality(first.nargs) == (1, 1)
-            result[prefix] = {"flags": flags, "args": ()}
+            result[prefix] = {**shape, "args": ()}
             for choice in first.choices:
-                result[prefix + (choice,)] = {"flags": flags, "args": tuple(map(_argument_shape, rest))}
+                result[prefix + (choice,)] = {**shape, "args": tuple(map(_argument_shape, rest))}
         else:
-            result[prefix] = {"flags": flags, "args": tuple(map(_argument_shape, operands))}
+            result[prefix] = {**shape, "args": tuple(map(_argument_shape, operands))}
         for name, child in children:
             walk(child, prefix + (name,))
 
@@ -136,19 +144,43 @@ def _kdl_argument_shape(arg):
             _choices(arg.get("choices", {}).get("choices")))
 
 
+def _kdl_flag_shape(flag):
+    optional = flag.get("value_optional", False)
+    assert isinstance(optional, bool), "non-boolean value policy needs an explicit comparison"
+    if "arg" not in flag:
+        assert not optional, "optional value policy without a value argument"
+        return ((0, 0), None)
+    (_, maximum), choices = _kdl_argument_shape(flag["arg"])
+    # Usage's executable policy is on the FLAG, not arg.required (display only
+    # for flag operands). Confirmed through real `usage explain` controls.
+    return ((0 if optional else 1, maximum), choices)
+
+
 def usage_spec_tree(spec_path):
     tree = {}
 
     def walk(cmd, prefix, inherited):
-        flags, globals_ = dict(inherited), dict(inherited)
+        available = dict(inherited)
         for flag in cmd["flags"]:
             options = tuple(sorted(["--" + o for o in flag["long"]] + ["-" + o for o in flag["short"]]))
-            assert options not in flags, f"duplicate/inherited option action: {prefix} {options}"
-            shape = _kdl_argument_shape(flag["arg"]) if "arg" in flag else ((0, 0), None)
-            flags[options] = (shape, flag.get("required", False), flag.get("var", False))
-            if flag.get("global", False):
-                globals_[options] = flags[options]
-        tree[prefix] = {"flags": flags, "args": tuple(map(_kdl_argument_shape, cmd["args"]))}
+            assert options not in available, f"duplicate/inherited option action: {prefix} {options}"
+            available[options] = flag
+        flags = {options: (_kdl_flag_shape(flag), flag.get("required", False), flag.get("var", False))
+                 for options, flag in available.items()}
+        spellings = {spelling: options for options, flag in available.items()
+                     for spelling in (*options, flag["name"])}
+        conflicts = set()
+        for options, flag in available.items():
+            for target in flag.get("conflicts", []):
+                assert target in spellings, f"unresolved conflict {prefix} {target}"
+                other = spellings[target]
+                assert other != options, f"self-conflict {prefix} {options}"
+                # Usage enforces conflicts in either argv order even if declared
+                # on only one flag. Compare unordered action pairs, not direction.
+                conflicts.add(tuple(sorted((options, other))))
+        tree[prefix] = {"flags": flags, "conflicts": frozenset(conflicts),
+                        "args": tuple(map(_kdl_argument_shape, cmd["args"]))}
+        globals_ = {options: flag for options, flag in available.items() if flag.get("global", False)}
         for name, child in cmd["subcommands"].items():
             walk(child, prefix + (name,), globals_)
 
@@ -249,6 +281,7 @@ def wax_parser_surface():
             assert normalized[:2] == [action.option_strings[0], "fixture-value"]
     delegated = _parser_tree(parser, inherited=inherited)
     for prefix in facade_command_paths():
-        surface.setdefault(prefix[:1], {"flags": {("--json",): (((0, 0), None), False, False)}, "args": ()})
+        surface.setdefault(prefix[:1], {"flags": {("--json",): (((0, 0), None), False, False)},
+                                        "args": (), "conflicts": frozenset()})
         surface.update({prefix + path: shape for path, shape in delegated.items()})
     return surface
