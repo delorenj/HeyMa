@@ -40,7 +40,9 @@
 		"nodes:passes": "node tools/generate-pass-nodes.mjs"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"docs/wax-owner-call.md",
+		"tools/wax-owner-call.cjs"
 	],
 	"n8n": {
 		"n8nNodesApiVersion": 1,
