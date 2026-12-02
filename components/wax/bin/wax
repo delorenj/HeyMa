@@ -1917,6 +1917,9 @@ def ep_list_rows() -> list[dict[str, Any]]:
             # Expanded, not the raw template: the column exists so a human can
             # go look at the file, and `{component_root}` is not a path.
             "command": _expand_command(ep),
+            # The executable's content hash: part of the definition, so a prompt
+            # edit reads here as a new hash before any item runs under it.
+            "command_sha256": ep.get("command_sha256"),
             "path": ep.get("_path"), "error": ep.get("error"),
             "quarantined": bad.get(slug),
             # The HeyMa window's switch (var/settings.json), independent of the
@@ -3757,12 +3760,13 @@ def main() -> int:
                 _emit(rows, True)
             else:
                 print(f"  {'SLUG':<24} {'EN':<4}{'AUTO':<6}{'VER':<5}{'T/O':<7}"
-                      f"{'OK':<5}{'FAIL':<6}{'STALE':<7}COMMAND")
+                      f"{'OK':<5}{'FAIL':<6}{'STALE':<7}{'SHA256':<14}COMMAND")
                 for r in rows:
                     print(f"  {r['slug']:<24} {'yes' if r['enabled'] else 'no':<4}"
                           f"{'yes' if r['auto'] else 'no':<6}{r['version']:<5}"
                           f"{str(r['timeout_s']) + 's':<7}{r['completed']:<5}{r['failed']:<6}"
-                          f"{r['stale']:<7}{r['command'] or '-'}")
+                          f"{r['stale']:<7}{(r.get('command_sha256') or '-')[:12]:<14}"
+                          f"{r['command'] or '-'}")
                     if r.get("description"):
                         print(f"  {'':<24} {str(r['description']).strip().splitlines()[0][:96]}")
                     extras = []
@@ -3785,7 +3789,8 @@ def main() -> int:
                 # STALE is not a failure: it is history recorded against a pass
                 # definition that has since been versioned past.
                 print("\n  OK/FAIL count rows at the CURRENTLY registered version; "
-                      "STALE were recorded against an older one.")
+                      "STALE were recorded against an older one.\n  SHA256 is the executable's "
+                      "content hash; an edit mints a new definition for newly planned items.")
             return 0
         if args.sub == "run":
             try:

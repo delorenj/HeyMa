@@ -52,6 +52,7 @@ Candystore must key on correlationid:
     -> [task.requested, task.started, task.completed]
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -130,8 +131,38 @@ class PassError(RuntimeError):
     pass
 
 
+def _file_sha256(path: str) -> Optional[str]:
+    """sha256 of an absolute file path, or None (relative, missing, unreadable)."""
+    candidate = Path(path)
+    if not candidate.is_absolute() or not candidate.is_file():
+        return None
+    try:
+        return hashlib.sha256(candidate.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def command_sha256(ep: dict[str, Any]) -> Optional[str]:
+    """sha256 of the executable a pass's `command` names, or None.
+
+    The first argv element after `{component_root}` / `{home}` substitution,
+    exactly as run() expands it. A bare program resolved on PATH names no file
+    of its own, so it has no hash rather than an error.
+    """
+    command = ep.get("command")
+    if not isinstance(command, list) or not command:
+        return None
+    return _file_sha256(str(command[0]).replace("{component_root}", str(component.ROOT))
+                        .replace("{home}", str(Path.home())))
+
+
 def registry() -> dict[str, dict[str, Any]]:
-    """Load every EP definition from passes.d/*.yaml."""
+    """Load every EP definition from passes.d/*.yaml.
+
+    A pass's prompt and logic live in its executable, not in the YAML, so the
+    executable's content hash joins the definition as `command_sha256`: editing
+    a prompt mints a new definition_id exactly like editing the YAML does.
+    """
     out: dict[str, dict[str, Any]] = {}
     if not REGISTRY_DIR.is_dir():
         return out
@@ -150,6 +181,12 @@ def registry() -> dict[str, dict[str, Any]]:
         doc.setdefault("requires", [])
         doc.setdefault("timeout_s", DEFAULT_TIMEOUT_S)
         doc["_path"] = str(f)
+        # Computed, never authored: a YAML cannot vouch for bytes it does not hold.
+        sha = command_sha256(doc)
+        if sha:
+            doc["command_sha256"] = sha
+        else:
+            doc.pop("command_sha256", None)
         out[slug] = doc
     return out
 
@@ -365,6 +402,14 @@ def ensure_plan(item_id):
     return definitions
 
 
+def _only_gains_command_hash(old: dict[str, Any], new: dict[str, Any]) -> bool:
+    """True when `new` is `old` plus the executable hash a pre-hash definition never carried."""
+    if "command_sha256" in old or "command_sha256" not in new:
+        return False
+    return operations.definition_id(old) == operations.definition_id(
+        {k: v for k, v in new.items() if k != "command_sha256"})
+
+
 def replan(item_id: str, *, apply: bool = False) -> dict[str, Any]:
     """Move ONE unfinished item onto the current plan authority. Nothing runs here.
 
@@ -378,7 +423,9 @@ def replan(item_id: str, *, apply: bool = False) -> dict[str, Any]:
     authority is ambiguous, when the new plan would add or drop a pass, or
     when a pass that already completed or skipped would change definition
     (its result belongs to the plan it ran under). So only unfinished passes
-    move; attempt counters and every recorded result are kept. Dry run unless
+    move; attempt counters and every recorded result are kept. A settled pass
+    whose only difference is the `command_sha256` its pre-hash plan never
+    carried is not a change: it keeps its old definition. Dry run unless
     `apply`.
     """
     from . import pipelines
@@ -398,6 +445,14 @@ def replan(item_id: str, *, apply: bool = False) -> dict[str, Any]:
                         "replan moves definitions, never the set of passes")
     recorded = {r["ep_slug"]: dict(r) for r in conn.execute(
         "SELECT ep_slug, state FROM passes WHERE item_id=?", (item_id,))}
+    # A plan minted before executable hashing has no `command_sha256`. A settled
+    # pass whose only difference is that hash keeps the definition it ran under
+    # (finalize matches its result on it) instead of blocking every legacy replan.
+    new = dict(new)
+    for slug, ep in old.items():
+        settled_state = (recorded.get(slug) or {}).get("state") in ("completed", "skipped")
+        if settled_state and _only_gains_command_hash(ep, new[slug]):
+            new[slug] = ep
     changed = sorted(slug for slug in old
                      if operations.definition_id(old[slug]) != operations.definition_id(new[slug]))
     settled = [slug for slug in changed if (recorded.get(slug) or {}).get("state") in ("completed", "skipped")]
@@ -1240,6 +1295,15 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
     if not argv:
         raise PassError(f"pass {slug!r} has no command")
     version = int(ep.get("version") or 1)
+    # A frozen plan names the executable by path, so the bytes can move on after
+    # it was minted. The ledger keeps the plan's definition_id (finalize matches
+    # on it); task.started carries the hash that actually ran, and a mismatch is
+    # said out loud rather than recorded as the frozen code.
+    executed_sha256 = _file_sha256(argv[0])
+    if ep.get("command_sha256") and executed_sha256 and executed_sha256 != ep["command_sha256"]:
+        log.warning("%s: %s changed since this definition was frozen (%s, now %s); "
+                    "task.started records the executed hash", slug, argv[0],
+                    str(ep["command_sha256"])[:12], executed_sha256[:12])
     timeout_s = float(ep.get("timeout_s") or DEFAULT_TIMEOUT_S)
     pass_env = dict(os.environ)
     for key, value in (ep.get("env") or {}).items():
@@ -1253,7 +1317,8 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
     _record(item_id, slug, "running", version=version, attempt=attempt, command_id=cid, definition=ep)
     events.emit("task", "started",
                 {"ep_slug": slug, "item_id": item_id, "attempt": attempt,
-                 "pass_version": version, "command_id": cid, "argv": argv},
+                 "pass_version": version, "command_id": cid, "argv": argv,
+                 "command_sha256": executed_sha256},
                 correlationid=cid, causationid=cid, ordering_key=item_id)
 
     started = time.time()
