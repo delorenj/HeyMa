@@ -22,6 +22,27 @@ Contract shared by all nodes (`nodes/HeyMa/waxCli.ts`): `execFile` with the **ab
 
 Authoring semantics: WaxEp/WaxPass nodes expose two stock `main` outputs — index 0 `continue` (ordering) and index 1 `requires` (gating). `wax pipeline import` maps output 0 → `after` edges and output 1 → `requires` edges. A graph with no connections compiles to no edges. Node basenames must stay PascalCase (`WaxPassTitleSlug.node.ts`): n8n's native loader derives the class name from the manifest basename, and a kebab basename kills the whole package load. `tests/nativeLoader.test.cjs` proves every manifest entry loads.
 
+## Container-callable candidate (INFR-184)
+
+The opt-in bounded owner-call contract at
+`components/n8n-nodes-heyma/docs/wax-owner-call.md`
+keeps the absolute CLI on its owner host and adapts container clients through a
+one-shot forced-command SSH request. `WAX_N8N_OWNER_CONFIG` is startup config, not
+a workflow parameter. Unset retains native behavior; set fails closed and never
+falls back. Owner config alone chooses CLI/root, explicit capabilities and timeout.
+Remote v1 is limited to recording start/stop, catalog and call event/sync/show;
+file/pipeline/document/pass execution is refused. Graph authoring stays pure.
+The contract documents hard request/output/process bounds and an executable
+no-egress fake-provider rehearsal in the pinned n8n image. SSH wire/key policy and
+live audio/systemd integration remain unproved, not implied by fixture success.
+No install, restart, cutover, key setup, workflow publication or second waxd is
+part of that source change. Orwell/clockin remains the neighboring source owner.
+
+**Deployed link safety:** during isolated source work never rebuild the main
+checkout's `dist/`: the live n8n link above loads those bytes. Build/test in a `wt`
+worktree and fingerprint deployed manifest/dist before and after. Landing source
+and deploying the rebuilt package are distinct decisions.
+
 ## Released workflows: `components/n8n-workflows`
 
 Each release script dry-runs by default (prints `unchanged` / `would change`) and `--apply` PUTs the workflow, activates if needed, and verifies. Run them from their own directory (they `import release`); a plain `python3 -I` breaks the import.

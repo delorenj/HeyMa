@@ -88,6 +88,9 @@ function validateConfiguration(options: WaxCommandOptions): void {
 
 export function buildWaxArgs(options: WaxCommandOptions): string[] {
 	validateConfiguration(options);
+	if (options.operation !== 'start' && options.operation !== 'stop') {
+		throw new WaxCliError('Unsupported recording operation');
+	}
 	const args = ['--json', 'rec', options.operation];
 
 	if (options.operation === 'start') {
@@ -288,6 +291,14 @@ export async function runWaxSubcommand(options: {
 	});
 	const args = buildWaxSubcommandArgs(options.command);
 	const input = waxSubcommandInput(options.command);
+	if (process.env.WAX_N8N_OWNER_CONFIG !== undefined) {
+		try {
+			const { callWaxOwner } = await import('./waxOwner');
+			return await callWaxOwner({ version: 1, command: options.command, timeoutMs: options.timeoutMs }, process.env.WAX_N8N_OWNER_CONFIG);
+		} catch {
+			throw new WaxCliError('Wax owner-call refused or failed (operation, input, configuration, timeout or output limit)');
+		}
+	}
 	try {
 		const pending = execFileAsync(options.executable, args, {
 			encoding: 'utf8',
@@ -320,6 +331,17 @@ export async function runWaxSubcommand(options: {
 
 export async function runWaxCommand(options: WaxCommandOptions): Promise<WaxCommandResult> {
 	const args = buildWaxArgs(options);
+	if (process.env.WAX_N8N_OWNER_CONFIG !== undefined) {
+		try {
+			const { callWaxOwner } = await import('./waxOwner');
+			const command = options.operation === 'start'
+				? { kind: 'recordingStart' as const, ...(options.label ? { label: options.label } : {}), ...(options.bitrate ? { bitrate: options.bitrate } : {}) }
+				: { kind: 'recordingStop' as const, ...(options.captureId ? { captureId: options.captureId } : {}) };
+			return await callWaxOwner({ version: 1, command, timeoutMs: options.timeoutMs }, process.env.WAX_N8N_OWNER_CONFIG);
+		} catch {
+			throw new WaxCliError('Wax owner-call refused or failed (operation, input, configuration, timeout or output limit)');
+		}
+	}
 	try {
 		const { stderr, stdout } = await execFileAsync(options.executable, args, {
 			encoding: 'utf8',

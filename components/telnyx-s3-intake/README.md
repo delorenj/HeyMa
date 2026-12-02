@@ -24,7 +24,7 @@ Wax's own backup paths are outside the allowlist.
 
 Requires Python 3.9+, Linux, SQLite support, `boto3` (in-process S3 client,
 installed for `/usr/bin/python3`), ffprobe with MP3 support, and the installed
-unattended 1Password wrapper. The `aws` config field is deprecated: it is still
+unattended DeLoSecrets wrapper. The `aws` config field is deprecated: it is still
 accepted so existing configs load, but no AWS CLI is executed.
 
 Each run lists the prefix once, then HEADs only objects whose listing identity
@@ -38,7 +38,7 @@ The JSON configuration contains `op://` references only. Credentials are read
 into memory and handed to the in-process client explicitly (never exported).
 Ambient AWS credentials, profiles, endpoint overrides and proxy variables are
 scrubbed from the process before the client is built; ffprobe's environment
-still excludes AWS, proxy, rclone, and 1Password variables.
+still excludes AWS, proxy, rclone, and DeLoSecrets variables.
 The client uses empty AWS credential/config files, region `us-east-1`, metadata
 lookup off, path-style addressing, and one attempt. Operations use 10-second
 connect and 30-second read timeouts; the whole-run deadline also applies. Logs

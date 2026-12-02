@@ -5,7 +5,7 @@ The workflow is the Telnyx webhook's only consumer. It owns nothing: every event
 to `wax calls event` through the n8n-nodes-heyma "Wax Calls" node, and Wax keeps the call log.
 Only the event that settles a call (Wax answers `ended: true`, once per call: an outbound hangup,
 an answered inbound hangup, or a voicemail landing; never a missed or declined call) is announced: bloodbank.telephony.call.ended plus one ntfy line on topic `telephony`.
-Both name the caller from the 1Password contact directory (`call.contact_name`, operator's choice
+Both name the caller from the DeLoSecrets contact directory (`call.contact_name`, operator's choice
 2026-11-17), then CNAM: the ntfy line shows it (else the number), and the bloodbank event carries it
 as `data.remote_name`, which the schema defines as CNAM or the contact book (x-sender reads it).
 

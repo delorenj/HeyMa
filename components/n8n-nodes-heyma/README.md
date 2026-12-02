@@ -86,7 +86,7 @@ wax pipeline import components/n8n-nodes-heyma/examples/wax-transcription-workfl
 - An active `waxd.service` and an absolute Wax shim path (normally `/home/delorenj/HeyMa/bin/wax`).
 - Access to the host's PulseAudio/PipeWire and systemd user session (Recording only; the Wax nodes need just the CLI).
 
-This package intentionally isn't eligible for n8n Cloud: starting a host recorder requires local process execution. A containerized n8n deployment also needs host audio and user-systemd integration; merely bind-mounting the HeyMa directory is not enough.
+This package intentionally isn't eligible for n8n Cloud. Native mode requires local process execution and the owner's audio/user-systemd integration. Container clients can opt into the [bounded owner-call adapter](docs/wax-owner-call.md) without mounting HeyMa, HOME, audio, display or a Docker socket. That contract is source/rehearsal-only until separately reviewed and deployed; it does not enable any host capability by itself.
 
 ## Build and test
 

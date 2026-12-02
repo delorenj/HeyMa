@@ -69,7 +69,7 @@ seam stubs existed (it lists systemd-run as absent).
 | `frontmatters` editor | STUB `harness/stub-frontmatters` (logs, edits nothing) |
 | microphone | not opened; `stub-ffmpeg` feeds a fixture (gap 2 only); `stub-pactl` answers the preflight |
 | `systemd-run`, `notify-send`, `canberra-gtk-play` | logging stubs |
-| NATS | port 1 (closed); Postgres: no DSN, capture-only; ntfy, 1Password (`op`), display, pulse: absent |
+| NATS | port 1 (closed); Postgres: no DSN, capture-only; ntfy, DeLoSecrets (`op`), display, pulse: absent |
 
 ## Production
 

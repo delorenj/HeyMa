@@ -90,7 +90,7 @@ Rules run in this order. The first one that matches wins.
 
 **Frontmatter written:** `classification`, `classification-detail`, `classification-confidence` (the top probability, three decimals) and `classification-source` (`jev-1.13.0`, `rule:telnyx` or `rule:floor`). Add `classification-detail`, `classification-confidence` and `classification-source` to the YAML `clobber` list so a reclassification can refresh them. The extra keys need no migration. They land in `vault_extra`. The Holocene API reads them from the `transcript_latest` view's `frontmatter` jsonb.
 
-**Key:** a new virtual key, alias `heyma-wax-classification`, minted for this pass and stored in 1Password. Reference it by item UUID in `classification.yaml` as `WAX_JEV_API_KEY_OP`. Do not reuse the project-extraction key. The probe reused it only because no other existed. Cost is about $0.0001 per call (from the report), so a $0.50/day cap is ample.
+**Key:** a new virtual key, alias `heyma-wax-classification`, minted for this pass and stored in DeLoSecrets. Reference it by item UUID in `classification.yaml` as `WAX_JEV_API_KEY_OP`. Do not reuse the project-extraction key. The probe reused it only because no other existed. Cost is about $0.0001 per call (from the report), so a $0.50/day cap is ample.
 
 ### A.3 Pass version bump
 
