@@ -1030,19 +1030,27 @@ _SUPERSEDED_DOC_KEYS = (
 _PRUNED_ITEMS = "SELECT item_id FROM transcripts WHERE pruned_at IS NOT NULL"
 
 
+def failed_pass_rows() -> list[sqlite3.Row]:
+    """(item_id, ep_slug) of every failure `wax status` counts: the latest
+    attempt of a current, enabled pass, minus vanished/superseded documents and
+    pruned notes. The sweeps select from this same set, so a status line never
+    names a failure that `wax ep sweep` cannot see."""
+    gate, params = _current_pass_gate()
+    return connect().execute(
+        "SELECT DISTINCT item_id, ep_slug FROM passes "
+        f"WHERE state='failed' AND {gate} AND item_id NOT IN ({_VANISHED_DOC_KEYS}) "
+        f"AND item_id NOT IN ({_SUPERSEDED_DOC_KEYS}) AND item_id NOT IN ({_PRUNED_ITEMS})",
+        params,
+    ).fetchall()
+
+
 def passes_failed() -> dict[str, Any]:
     """Distinct items whose latest attempt of a current, enabled pass failed.
 
     Document keys whose file is trashed or gone are excluded: nothing can fix
     them, and a phantom failure here keeps `wax status` red forever.
     """
-    gate, params = _current_pass_gate()
-    rows = connect().execute(
-        "SELECT DISTINCT item_id, ep_slug FROM passes "
-        f"WHERE state='failed' AND {gate} AND item_id NOT IN ({_VANISHED_DOC_KEYS}) "
-        f"AND item_id NOT IN ({_SUPERSEDED_DOC_KEYS}) AND item_id NOT IN ({_PRUNED_ITEMS})",
-        params,
-    ).fetchall()
+    rows = failed_pass_rows()
     return {
         "failed": len({row["item_id"] for row in rows}),
         "slugs": sorted({row["ep_slug"] for row in rows}),

@@ -1833,17 +1833,16 @@ def ep_sweep(*, max_attempts: int, slug: Optional[str], dry_run: bool,
     sweeps on a timer (SWEEP_INTERVAL_S); this CLI is the on-demand version and
     the dry-run preview. The work itself lives in worker.sweep_failed_passes.
     """
-    targets = ledger.failed_passes_for_sweep(max_attempts)
+    # Audio items and documents alike: a failed document pass (bound or not)
+    # is re-driven through its pipeline, so the status line's fix works for both.
+    targets, doc_targets = worker.sweep_targets(max_attempts, slug=slug, limit=limit)
     unknown_slug = bool(slug) and slug not in passes.registry()
-    if slug:
-        targets = [t for t in targets if t[1] == slug]
-    if limit > 0:
-        targets = targets[:limit]
-    if dry_run or not targets:
+    if dry_run or not (targets or doc_targets):
         out: dict[str, Any] = {
             "max_attempts": max_attempts, "slug": slug, "dry_run": dry_run,
-            "candidates": len(targets),
-            "targets": [{"item_id": i, "ep_slug": s, "attempt": a} for i, s, a in targets],
+            "candidates": len(targets) + len(doc_targets),
+            "targets": [{"item_id": i, "ep_slug": s, "attempt": a} for i, s, a in targets]
+                       + [worker._doc_target(d) for d in doc_targets],
         }
         if unknown_slug:
             # A typo must not read as "nothing is stranded". That sentence is the
@@ -3866,15 +3865,19 @@ def main() -> int:
                       f"{', slug=' + out['slug'] if out['slug'] else ''})")
                 for t in out["targets"]:
                     print(f"    {t['ep_slug']:<22} {t['item_id']}  attempt {t['attempt']}")
-                for r in out.get("results", []):
-                    mark = "ok  " if r.get("state") == "completed" else "FAIL"
+                for r in out.get("results", []) + out.get("document_results", []):
+                    mark = {"completed": "ok  ", "skipped": "skip"}.get(r.get("state"), "FAIL")
+                    why = r.get("error") or r.get("detail") or ""
                     print(f"    {mark} {r['ep_slug']:<22} {r['item_id']}  "
-                          f"{r.get('reason_code') or ''} {(r.get('error') or '').splitlines()[0][:70] if r.get('error') else ''}")
+                          f"{r.get('pipeline') or ''} {r.get('reason_code') or ''} "
+                          f"{why.splitlines()[0][:70] if why else ''}")
                 if out.get("warning"):
                     print(f"    !! {out['warning']}")
                 elif not out["candidates"]:
                     print("    nothing stranded — every failed pass is either "
                           "disabled or past --max-attempts")
+                    print("    (a bound document retries on its binding's scan; an "
+                          "exhausted one is re-armed with `wax documents retry`)")
             # A sweep that re-ran something and it failed again is not success;
             # neither is one aimed at a pass that does not exist.
             return 2 if (out.get("failed") or out.get("warning")) else 0

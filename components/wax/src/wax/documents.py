@@ -613,6 +613,76 @@ def retryable(binding_id: str, *, max_attempts: int = MAX_ATTEMPTS,
     return [dict(r) for r in rows]
 
 
+def failed_for_sweep(max_attempts: int = MAX_ATTEMPTS, min_age_s: float = 0.0,
+                     ) -> list[dict[str, Any]]:
+    """Failed UNBOUND documents the pass sweep re-drives, one row per pipeline.
+
+    The audio sweep selects through `transcripts`, which a document key never
+    has, and the binding scan only walks bindings, so an unbound run (the
+    nightly sweep-untitled, `wax documents run`) that failed on a provider blip
+    stayed failed forever while `wax status` told the operator to run `wax ep
+    sweep`, which saw nothing (2026-12-03, doc-6246ed39d3d57762).
+
+    Bound rows are NOT selected: their binding's scan already retries them
+    every tick inside the same budget (honouring the binding's enabled flag
+    and the content-changed release), and a second driver would spend two
+    attempts per tick. The pipeline comes from the doc's own failed/halted
+    receipts, not `origin` (the first registration), so a note run under two
+    pipelines retries the one that failed. Each row is judged on its own: an
+    unreadable path or a pipeline that no longer compiles drops that row, it
+    never aborts the sweep (audio included).
+    """
+    from . import pipelines  # local: pipelines imports this module
+    slugs: dict[str, list[str]] = {}
+    for row in ledger.failed_pass_rows():
+        key = str(row["item_id"])
+        if key.startswith("doc-") and "@" not in key:
+            slugs.setdefault(key, []).append(row["ep_slug"])
+    if not slugs:
+        return []
+    conn = ledger.connect()
+    cutoff = _iso_at(time.time() - max(0.0, float(min_age_s or 0.0)))
+    runnable: dict[str, bool] = {}
+
+    def _runnable(name: str) -> bool:
+        if name not in runnable:
+            try:
+                definition = pipelines._pipeline(name)["definition"]
+                runnable[name] = definition.get("trigger") in ("documents", "manual")
+            except Exception as exc:  # noqa: BLE001 - a broken pipeline is one row, not the sweep
+                log.warning("document sweep: pipeline %s not runnable: %s", name, exc)
+                runnable[name] = False
+        return runnable[name]
+
+    out: list[dict[str, Any]] = []
+    for key in sorted(slugs):
+        try:
+            _binding, doc_id = split_key(key)
+            doc = conn.execute("SELECT * FROM documents WHERE doc_id=? AND binding_id=''",
+                               (doc_id,)).fetchone()
+            if doc is None or doc["state"] != "failed" \
+                    or int(doc["attempts"] or 0) >= max_attempts \
+                    or (doc["updated_at"] or "") > cutoff or not doc["path"]:
+                continue
+            path = Path(doc["path"])
+            if not path.is_file():
+                continue
+            receipts = conn.execute(
+                "SELECT DISTINCT pipeline FROM document_receipts WHERE binding_id='' "
+                "AND doc_id=? AND state IN ('failed','halted') AND exhausted_at IS NULL "
+                "ORDER BY pipeline", (doc_id,)).fetchall()
+            for r in receipts:
+                if not _runnable(r["pipeline"]):
+                    continue
+                out.append({"item_id": key, "doc_id": doc_id, "binding_id": "",
+                            "pipeline": r["pipeline"], "path": str(path),
+                            "ep_slugs": sorted(slugs[key]),
+                            "attempt": int(doc["attempts"] or 0) + 1})
+        except Exception as exc:  # noqa: BLE001 - one document never stops the sweep
+            log.warning("document sweep: skipping %s: %s: %s", key, type(exc).__name__, exc)
+    return out
+
+
 def retry_exhausted(*, pipeline: Optional[str] = None,
                     doc_id: Optional[str] = None) -> dict[str, Any]:
     """Explicitly re-arm exhausted document receipts. No ledger surgery.

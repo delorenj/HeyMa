@@ -93,7 +93,7 @@ Verified completion/consumption receipts live in the existing ledger. Unchanged 
 | `wax ep replan <item> [--apply]` | Move ONE unfinished item's frozen plan onto the current pipeline. Dry run by default. Refused when the item completed, the authority is ambiguous, the pass set would change, or a completed or skipped pass would change definition |
 | `wax ep enable <slug>` | Operator switch on: removes the slug from the `var/settings.json` overlay |
 | `wax ep disable <slug>` | Operator switch off: the pass is `skipped` with `operator_disabled` |
-| `wax ep sweep [--max-attempts 3] [--slug S] [--dry-run] [--limit N]` | Retry passes whose latest attempt failed. Exit 2 if anything failed |
+| `wax ep sweep [--max-attempts 3] [--slug S] [--dry-run] [--limit N]` | Retry passes whose latest attempt failed, on audio items and unbound documents (re-run through their pipeline; bound ones retry on their binding's scan). Exit 2 if anything failed (a skip is not a failure) |
 
 ## Pipelines and catalog
 

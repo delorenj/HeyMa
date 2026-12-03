@@ -1200,18 +1200,20 @@ def sweep_failed_passes(*, max_attempts: int = passes.DEFAULT_MAX_ATTEMPTS,
         return plan if isinstance(plan, dict) else {}
 
     fired = passes.sweep_exhaustions(max_attempts)
-    targets = ledger.failed_passes_for_sweep(max_attempts, min_age_s)
-    if slug:
-        targets = [t for t in targets if t[1] == slug]
-    if limit > 0:
-        targets = targets[:limit]
+    targets, doc_targets = sweep_targets(max_attempts, slug=slug, limit=limit, min_age_s=min_age_s)
     out: dict[str, Any] = {
         "max_attempts": max_attempts, "slug": slug,
         "exhausted": fired,
-        "candidates": len(targets),
-        "targets": [{"item_id": i, "ep_slug": s, "attempt": a} for i, s, a in targets],
+        "candidates": len(targets) + len(doc_targets),
+        "targets": [{"item_id": i, "ep_slug": s, "attempt": a} for i, s, a in targets]
+                   + [_doc_target(d) for d in doc_targets],
     }
+    document_results = _sweep_documents(doc_targets)
+    if document_results:
+        out["document_results"] = document_results
     if not targets:
+        if document_results:
+            out.update(_tally(document_results))
         return out
     plans: dict[str, dict[str, dict[str, Any]]] = {}
     results = []
@@ -1257,9 +1259,79 @@ def sweep_failed_passes(*, max_attempts: int = passes.DEFAULT_MAX_ATTEMPTS,
     out["publications"] = publications
     out["completions"] = completions
     out["results"] = results
-    out["completed"] = sum(1 for r in results if r.get("state") == "completed")
-    out["failed"] = sum(1 for r in results if r.get("state") != "completed")
+    out.update(_tally(results + document_results))
     return out
+
+
+def _tally(results: list[dict[str, Any]]) -> dict[str, int]:
+    """completed / failed / skipped. A skip (receipt already completed or
+    exhausted by a concurrent run) is neither: counting it as failed made
+    `wax ep sweep` exit 2 on a document nobody could retry."""
+    states = [r.get("state") for r in results]
+    return {"completed": states.count("completed"),
+            "failed": sum(1 for s in states if s not in ("completed", "skipped")),
+            "skipped": states.count("skipped")}
+
+
+def sweep_targets(max_attempts: int, *, slug: Optional[str] = None, limit: int = 0,
+                  min_age_s: float = 0.0) -> tuple[list[tuple[str, str, int]], list[dict[str, Any]]]:
+    """(audio targets, document targets) one sweep would re-drive.
+
+    Shared by the sweep and `wax ep sweep --dry-run`, so the preview is the
+    run. Documents re-drive through their pipeline (run lock, receipt, frozen
+    graph), never through passes.run, so they are listed separately, and on
+    the documents' own budget (documents.MAX_ATTEMPTS, the bound their
+    receipts dead-letter at), not the audio --max-attempts.
+    """
+    from . import documents
+    targets = ledger.failed_passes_for_sweep(max_attempts, min_age_s)
+    docs = documents.failed_for_sweep(documents.MAX_ATTEMPTS, min_age_s)
+    if slug:
+        targets = [t for t in targets if t[1] == slug]
+        docs = [d for d in docs if slug in d["ep_slugs"]]
+    if limit > 0:
+        targets = targets[:limit]
+        docs = docs[:max(0, limit - len(targets))]
+    return targets, docs
+
+
+def _doc_target(doc: dict[str, Any]) -> dict[str, Any]:
+    return {"item_id": doc["item_id"], "ep_slug": ",".join(doc["ep_slugs"]),
+            "attempt": doc["attempt"], "document": True, "pipeline": doc["pipeline"],
+            "binding_id": doc["binding_id"], "path": doc["path"]}
+
+
+def _sweep_documents(doc_targets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Re-run each failed document's pipeline under its own identity.
+
+    `doc_id` adopts the registration, so a note rewritten since (its own pass
+    notes, Obsidian frontmatter) keeps its identity instead of minting a new
+    row; the frozen graph replays only the failed nodes and spends one attempt.
+    Only unbound rows reach here (bound ones belong to their binding's scan),
+    and those only ever come from explicit runs, so they stay explicit.
+    One document cannot stop the sweep.
+    """
+    from . import pipelines
+    results = []
+    for doc in doc_targets:
+        entry = {"item_id": doc["item_id"], "ep_slug": ",".join(doc["ep_slugs"]),
+                 "document": True, "pipeline": doc["pipeline"]}
+        try:
+            run = pipelines.run_document(doc["pipeline"], Path(doc["path"]),
+                                         binding_id="", doc_id=doc["doc_id"], explicit=True)
+        except Exception as exc:  # noqa: BLE001 - one document never stops the sweep
+            log.warning("document sweep %s failed: %s: %s", doc["item_id"], type(exc).__name__, exc)
+            results.append({**entry, "state": "failed", "error": str(exc), "reason_code": "run_error"})
+            continue
+        if run.get("skipped"):
+            state = "skipped"
+        elif run.get("failed") or run.get("halted"):
+            state = "failed"
+        else:
+            state = "completed"
+        results.append({**entry, "state": state,
+                        **({"detail": run["skipped"]} if run.get("skipped") else {})})
+    return results
 
 
 def _iso_epoch(epoch: float) -> str:

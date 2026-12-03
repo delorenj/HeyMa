@@ -1013,10 +1013,8 @@ class NightlyGateTest(_Env):
 
 # ------------------------------------------- the real pipeline, not a fake ----
 
-class RealUntitledPipelineTest(_Env):
-    """`run_document` for real (a compiled `untitled-standard` over a one-pass
-    registry): the fake above registers whatever it is told, which is exactly how
-    a retry that mints a new identity every night went unnoticed."""
+class _RealUntitledHarness(_Env):
+    """A compiled `untitled-standard` over a one-pass registry, run for real."""
 
     def _compile(self, script_body: str) -> None:
         from wax import events, passes
@@ -1056,6 +1054,12 @@ class RealUntitledPipelineTest(_Env):
         return (len(db.execute("SELECT 1 FROM documents").fetchall()),
                 [r["attempts"] for r in db.execute("SELECT attempts FROM document_receipts")],
                 ledger.passes_failed()["failed"])
+
+
+class RealUntitledPipelineTest(_RealUntitledHarness):
+    """`run_document` for real: the fake above registers whatever it is told,
+    which is exactly how a retry that mints a new identity every night went
+    unnoticed."""
 
     def test_a_note_that_keeps_failing_keeps_one_identity_and_stops_at_the_bound(self):
         self._compile("echo boom >&2\nexit 1\n")
@@ -1099,6 +1103,102 @@ class RealUntitledPipelineTest(_Env):
         self.assertEqual(self._state()[0], 1)
         self.assertEqual(self._state()[1], [1], "one receipt, run once")
 
+
+class DocumentPassSweepTest(_RealUntitledHarness):
+    """The pass sweep re-drives failed DOCUMENT passes, unbound ones included.
+
+    2026-12-03: an unbound untitled-standard summarize failed on a 429; `wax
+    status` said `wax ep sweep`, which joined through transcripts and saw
+    nothing, and the binding scan never visits unbound rows. Then Obsidian
+    rewrote the note, so the next nightly run minted a new identity and left
+    the failure behind for good."""
+
+    def _flaky(self, failures: int = 1) -> None:
+        counter = self.root / "tries"
+        counter.write_text("")
+        ok = json.dumps({"wax_ep_version": 1, "frontmatter": {"title-slug": "Plan next steps"}})
+        self._compile(f"echo x >> {counter}\n"
+                      f"if [ $(wc -l < {counter}) -le {failures} ]; then echo boom >&2; exit 1; fi\n"
+                      f"printf '%s\\n' '{ok}'\n")
+
+    def _age_all(self, seconds: float = 3600.0) -> None:
+        when = documents._iso_at(time.time() - seconds)
+        ledger.connect().execute("UPDATE documents SET updated_at=?", (when,))
+
+    def test_unbound_failure_is_a_sweep_target_and_the_sweep_clears_it_in_place(self):
+        self._flaky()
+        note = self.note(self.inbox, "Untitled.md", "Some real thoughts about the project.\n")
+        self._night(note)
+        self.assertEqual(ledger.passes_failed()["failed"], 1)
+        # Obsidian rewrites the note after the failure: identity must survive.
+        note.write_text("---\npipeline-status: new\n---\n" + note.read_text())
+        self._age_all()
+        audio, docs = worker.sweep_targets(3)
+        self.assertEqual(audio, [])
+        self.assertEqual([(d["pipeline"], d["binding_id"], d["attempt"]) for d in docs],
+                         [("untitled-standard", "", 2)])
+        out = worker.sweep_failed_passes()
+        self.assertEqual(out["candidates"], 1)
+        self.assertEqual([r["state"] for r in out["document_results"]], ["completed"])
+        self.assertEqual(ledger.passes_failed()["failed"], 0)
+        self.assertEqual(self._state()[0], 1, "adopted, not a new documents row")
+        self.assertEqual(worker.sweep_targets(3), ([], []))
+
+    def test_spacing_exhaustion_and_missing_files_are_not_targets(self):
+        self._compile("echo boom >&2\nexit 1\n")
+        note = self.note(self.inbox, "Untitled.md", "Some real thoughts about the project.\n")
+        self._night(note)
+        self.assertEqual(worker.sweep_targets(3, min_age_s=900)[1], [], "too young to retry")
+        self.assertEqual(len(worker.sweep_targets(3)[1]), 1, "on demand: now means now")
+        self.assertEqual(worker.sweep_targets(3, slug="other")[1], [])
+        for _ in range(documents.MAX_ATTEMPTS):
+            self._age_all()
+            worker.sweep_failed_passes()
+        receipt = ledger.connect().execute("SELECT attempts, exhausted_at FROM document_receipts").fetchone()
+        self.assertEqual(receipt["attempts"], documents.MAX_ATTEMPTS, "the bound holds")
+        self.assertIsNotNone(receipt["exhausted_at"])
+        self._age_all()
+        self.assertEqual(worker.sweep_targets(3)[1], [], "dead-lettered: wax documents retry")
+        self.assertEqual(ledger.passes_failed()["failed"], 1, "still visible")
+        documents.retry_exhausted()
+        self._age_all()
+        self.assertEqual(len(worker.sweep_targets(3)[1]), 1, "re-armed")
+        note.unlink()
+        self.assertEqual(worker.sweep_targets(3)[1], [], "nothing to run without the file")
+
+    def test_pipeline_comes_from_the_failed_receipt_not_the_first_registration(self):
+        self._compile("echo boom >&2\nexit 1\n")
+        note = self.note(self.inbox, "Untitled.md", "Some real thoughts about the project.\n")
+        self._night(note)
+        ledger.connect().execute("UPDATE documents SET origin='pipeline:somewhere-else'")
+        self._age_all()
+        self.assertEqual([d["pipeline"] for d in worker.sweep_targets(3)[1]],
+                         ["untitled-standard"])
+
+    def test_one_bad_row_never_aborts_the_sweep(self):
+        self._compile("echo boom >&2\nexit 1\n")
+        note = self.note(self.inbox, "Untitled.md", "Some real thoughts about the project.\n")
+        self._night(note)
+        self._age_all()
+        with patch.object(Path, "is_file", side_effect=PermissionError("denied")):
+            self.assertEqual(worker.sweep_targets(3)[1], [])
+        with patch.object(pipelines, "_pipeline", side_effect=pipelines.PipelineError("gone")):
+            self.assertEqual(worker.sweep_targets(3)[1], [])
+        self.assertEqual(len(worker.sweep_targets(3)[1]), 1)
+
+    def test_bound_rows_are_left_to_their_binding_scan(self):
+        self._compile("echo boom >&2\nexit 1\n")
+        note = self.note(self.inbox, "Untitled.md", "Some real thoughts about the project.\n")
+        self._night(note)
+        ledger.connect().execute("UPDATE documents SET binding_id='b1'")
+        ledger.connect().execute("UPDATE passes SET item_id=item_id || '@b1'")
+        self._age_all()
+        self.assertEqual(worker.sweep_targets(3)[1], [], "the scan owns bound retries")
+
+    def test_a_skip_is_not_a_failure(self):
+        self.assertEqual(worker._tally([{"state": "completed"}, {"state": "skipped"},
+                                        {"state": "failed"}]),
+                         {"completed": 1, "failed": 1, "skipped": 1})
 
 # --------------------------------------------------------------- worker ----
 
