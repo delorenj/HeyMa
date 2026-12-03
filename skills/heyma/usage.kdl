@@ -189,6 +189,16 @@ cmd ep help="Enrichment passes" {
 cmd catalog help="Safe discovery: passes and pipelines, no env/bodies/stderr" {
     flag --json help="Machine-readable output"
 }
+cmd watch-folders help="Show or replace source folders copied into the Wax inbox by waxd" {
+    flag --json help="Machine-readable output"
+    flag --set value_optional=#true help="Replace configured folders (empty clears); existing writable directories only" {
+        arg "[DIRECTORY]" required=#false var=#true
+    }
+    flag --accept help="After the producer closes media, atomically publish its digest-bound completion record" {
+        arg <MEDIA>
+        conflicts "--set"
+    }
+}
 cmd pipeline help="Audio pipeline enable/disable/status plus the versioned-graph surface" {
     flag --json help="Machine-readable output"
     cmd enable help="Start the background drain loop" {
