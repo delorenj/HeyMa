@@ -510,3 +510,57 @@ def test_source_symlink_refused_and_malformed_record_contained(watch, caplog):
     result = watch_folders.copy_received()
     assert len(result) == 1 and result[0].read_bytes() == source.read_bytes()
     assert "Invalid acceptance record" in caplog.text
+
+
+def test_reconcile_tick_during_interrupted_publication_does_not_strand_the_source(watch):
+    """waxd's 1 Hz reconcile_inbox must not mint a row for media mid-publication.
+
+    Review of a2de4d1: a tick between the rename and registration minted a
+    pending row; crash recovery then hid the file, the row pointed at nothing,
+    and the `known` check treated the source as consumed forever.
+    """
+    source = audio(watch / "crash-tick.wav")
+    class Crash(BaseException):
+        pass
+    real_move = watch_folders.rename.move_noclobber
+    def interrupted(src, dst, *args, **kwargs):
+        real_move(src, dst, *args, **kwargs)
+        raise Crash()
+    recover = watch_folders._recover_pending
+    calls = []
+    def die_before_recovery(conn):
+        calls.append(1)
+        if len(calls) > 1:
+            raise Crash()
+        return recover(conn)
+    with pytest.raises(Crash), \
+         patch.object(watch_folders.rename, "move_noclobber", side_effect=interrupted), \
+         patch.object(watch_folders, "_recover_pending", side_effect=die_before_recovery):
+        watch_folders.copy_received()
+    assert (paths.INBOX / source.name).exists()
+    ledger.close()
+    # waxd restarts: its main-thread tick runs before the worker's first pass.
+    assert ledger.reconcile_inbox()["present"] == 0
+    assert ledger.connect().execute("SELECT count(*) FROM items").fetchone()[0] == 0
+    selected = []
+    with patch.object(worker.dropoff, "copy_received", return_value=[]), \
+         patch.object(worker, "next_item", side_effect=lambda: selected.extend(state.inbox_items()) or None):
+        worker.run_once()
+    assert selected == [paths.INBOX / source.name]
+    row = ledger.connect().execute("SELECT path, origin FROM items").fetchone()
+    assert Path(row["path"]).exists() and row["origin"] == "watch-folder"
+    assert ledger.reconcile_inbox()["present"] == 1  # registered: ordinary reconcile again
+
+
+def test_malformed_publication_intent_never_stops_selection(watch, caplog):
+    existing = audio(paths.INBOX / "existing.wav", 3)
+    conn = ledger.connect()
+    conn.execute("INSERT INTO meta(k,v) VALUES('watch-publishing:bad','{not json')")
+    selected = []
+    with patch.object(worker.dropoff, "copy_received", return_value=[]), \
+         patch.object(worker, "next_item", side_effect=lambda: selected.extend(state.inbox_items()) or None):
+        worker.run_once()
+    assert existing in selected
+    keys = [r["k"] for r in conn.execute("SELECT k FROM meta WHERE k LIKE 'watch-publishing%'")]
+    assert keys == ["watch-publishing-invalid:bad"]
+    assert "unreadable watch publication intent" in caplog.text

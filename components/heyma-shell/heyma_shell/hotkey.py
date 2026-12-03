@@ -35,17 +35,21 @@ def _paths() -> list[str]:
 
 
 def _owned(command: str, toggle: Path) -> bool:
+    """A Wax recorder binding, by the same rule `wax doctor` uses.
+
+    Any `wax-toggle` alone, or any `wax rec toggle`: a binding to a retired
+    checkout or /usr/bin/wax is still the Wax recorder binding, so replacing the
+    shortcut must repoint it rather than leave a second Wax binding enabled.
+    """
     try:
         args = shlex.split(command)
     except ValueError:
         return False
     if not args:
         return False
-    # Only the actual tracked toggle (including a symlink to it), or the
-    # explicitly supported historical Wax command. Not an arbitrary basename.
-    if len(args) == 1 and Path(args[0]).is_absolute() and Path(args[0]).resolve() == toggle.resolve():
-        return True
-    return len(args) == 3 and args[0] in ("wax", str(toggle.parent / "wax")) and args[1:] == ["rec", "toggle"]
+    executable = os.path.basename(args[0])
+    return (executable == "wax-toggle" and len(args) == 1) or \
+        (executable == "wax" and args[1:] == ["rec", "toggle"])
 
 
 def _desktop() -> None:
@@ -65,10 +69,18 @@ def _accelerator(binding: str, *, strict: bool = True) -> tuple[int, int, str]:
     # into an unintended accelerator. Primary and Control denote the same bit.
     normalized = [m.lower().replace("primary", "control").replace("ctrl", "control") for m in modifiers]
     ok, key, mods = Gtk.accelerator_parse(binding)
-    if not ok or not mods or not Gtk.accelerator_valid(key, mods) \
+    # A bare key is only sane for dedicated keys (XF86AudioRecord, F9).
+    vendor = 0x1008FF00 <= key <= 0x1008FFFF  # XF86 keysyms; GTK4 drops the prefix
+    bare_ok = vendor or bool(re.fullmatch(r"F([1-9]|[12]\d|3[0-5])", Gtk.accelerator_name(key, 0) if ok else ""))
+    if not ok or not (mods or bare_ok) or not Gtk.accelerator_valid(key, mods) \
             or (strict and len(set(normalized)) != len(normalized)):
         raise ValueError("Invalid GTK accelerator; use e.g. <Control><Alt>backslash (not a literal backslash)")
-    return key, int(mods), Gtk.accelerator_name(key, mods)
+    name = Gtk.accelerator_name(key, mods)
+    if vendor:  # GNOME's media-keys parses X keysym names: XF86AudioRecord
+        bare = Gtk.accelerator_name(key, 0)
+        if not bare.startswith("XF86"):
+            name = name[:len(name) - len(bare)] + "XF86" + bare
+    return key, int(mods), name
 
 
 def _same(binding: str, target: tuple[int, int, str]) -> bool:
@@ -130,7 +142,10 @@ def save(binding: str, toggle: Path) -> str:
         original[destination] = {k: _value(destination, k) for k in KEYS}
     original = {p: original[p] for p in dict.fromkeys([*owned, destination])}
     expected = {p: dict(v) for p, v in original.items()}
-    expected[destination] = {"name": "Wax record toggle", "command": shlex.quote(str(toggle)), "binding": binding}
+    # Keep an existing Wax binding's command (the hub's ~/.local/bin/wax-toggle
+    # link); only a new slot gets the tracked toggle's path.
+    command = original[destination]["command"] if destination in owned else shlex.quote(str(toggle))
+    expected[destination] = {"name": "Wax record toggle", "command": command, "binding": binding}
     for extra in owned[1:]:
         expected[extra]["binding"] = ""
         expected[extra]["command"] = ""

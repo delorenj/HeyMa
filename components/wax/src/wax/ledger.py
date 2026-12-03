@@ -17,6 +17,7 @@ hash when that triple changes.
 """
 
 import hashlib
+import json
 import logging
 import os
 import sqlite3
@@ -595,6 +596,30 @@ _ITEM_EVENTS = {
 
 # --------------------------------------------------------- reconciliation ----
 
+def _mid_publication(path: Path) -> bool:
+    """True while watch-folder intake has published this exact inode but not registered it.
+
+    Watch intake writes a `watch-publishing:*` intent (names + staging inode)
+    before the visible rename and deletes it in the transaction that mints the
+    item. Minting it here inside that window left a row that outlived a crash
+    or lease rejection (the file is then hidden), so the source never imported
+    again. Read per file, after the file was listed: an absent intent means
+    the item row already exists.
+    """
+    try:
+        st = path.stat()
+    except OSError:
+        return False
+    for row in connect().execute("SELECT v FROM meta WHERE k LIKE 'watch-publishing:%'"):
+        try:
+            value = json.loads(row["v"])
+            if path.name in value["names"] and list(value["identity"]) == [st.st_dev, st.st_ino]:
+                return True
+        except (ValueError, TypeError, KeyError):
+            continue
+    return False
+
+
 def reconcile_inbox(origin: str = "manual") -> dict[str, Any]:
     """Mint ledger rows for anything sitting in the inbox.
 
@@ -605,6 +630,8 @@ def reconcile_inbox(origin: str = "manual") -> dict[str, Any]:
 
     minted, present = [], []
     for p in state_mod.inbox_items():
+        if _mid_publication(p):
+            continue  # watch-folder intake registers it, or hides it on rejection
         item_id = upsert_item(p, origin=origin)
         if item_id is None:
             continue

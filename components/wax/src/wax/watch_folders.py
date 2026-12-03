@@ -151,7 +151,7 @@ class UnsafePublication(RuntimeError):
 
 def _recover_pending(conn: sqlite3.Connection) -> None:
     """Fence a crash between the durable move intent and ledger commit."""
-    for row in conn.execute("SELECT k,v FROM meta WHERE k LIKE 'watch-publishing:%'"):
+    for row in conn.execute("SELECT k,v FROM meta WHERE k LIKE 'watch-publishing:%'").fetchall():
         try:
             value = json.loads(row["v"])
             names, identity = value["names"], value["identity"]
@@ -161,6 +161,16 @@ def _recover_pending(conn: sqlite3.Connection) -> None:
                     or not isinstance(identity, list) or len(identity) != 2 \
                     or not all(type(n) is int for n in identity):
                 raise ValueError("invalid pending destination")
+        except (ValueError, TypeError, KeyError):
+            # Unreadable intent: nothing to fence by. Any file it covered was
+            # hash-verified before its rename, so it is safe ordinary inbox
+            # media. Park the row for inspection; never stop all selection.
+            LOG.error("unreadable watch publication intent %s; parked as %s", row["k"],
+                      row["k"].replace("watch-publishing:", "watch-publishing-invalid:", 1))
+            conn.execute("UPDATE meta SET k=? WHERE k=?",
+                         (row["k"].replace("watch-publishing:", "watch-publishing-invalid:", 1), row["k"]))
+            continue
+        try:
             # A collision or crash before rename leaves someone else's media
             # at these names. Only hold our staging inode, never an unrelated file.
             for name in names:
@@ -171,7 +181,7 @@ def _recover_pending(conn: sqlite3.Connection) -> None:
                         held = _hold_rejected(destination)
                         LOG.warning("preserved interrupted watch publication at %s", held)
             conn.execute("DELETE FROM meta WHERE k=?", (row["k"],))
-        except (ValueError, TypeError, KeyError, OSError) as exc:
+        except OSError as exc:
             raise UnsafePublication(f"cannot safely recover pending watch publication {row['k']}") from exc
 
 

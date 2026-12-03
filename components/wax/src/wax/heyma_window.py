@@ -337,7 +337,7 @@ class SettingsPage:
         body.append(watch)
 
         hotkey = Adw.PreferencesGroup(title="Recorder shortcut",
-                                      description="GNOME custom shortcut invoking the existing wax-toggle. Example: Ctrl+backslash")
+                                      description="GNOME custom shortcut invoking the existing wax-toggle. Example: &lt;Control&gt;backslash (GTK accelerator syntax)")
         self.hotkey_entry = Gtk.Entry()
         hotkey.add(self.hotkey_entry)
         hotkey_button = Gtk.Button(label="Save shortcut", halign=Gtk.Align.END)

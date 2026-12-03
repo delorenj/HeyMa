@@ -127,8 +127,37 @@ def test_new_slot_and_unsupported_desktop(world, monkeypatch):
         hotkey.current(toggle)
 
 
-def test_wrong_basename_is_not_wax_owned(tmp_path):
-    assert not hotkey._owned("/foreign/wax-toggle", tmp_path / "wax-toggle")
+def test_ownership_matches_wax_doctor(tmp_path):
+    toggle = tmp_path / "wax-toggle"
+    for command in ("/foreign/wax-toggle", "wax-toggle", "/usr/bin/wax rec toggle",
+                    "/home/u/.local/bin/wax rec toggle", str(toggle)):
+        assert hotkey._owned(command, toggle), command
+    for command in ("/usr/bin/vinyl-toggle", "wax-toggle --x", "/usr/bin/wax status", "", "'unclosed"):
+        assert not hotkey._owned(command, toggle), command
+
+
+def test_replacing_a_legacy_wax_binding_leaves_no_duplicate(world):
+    toggle, slots, values, _, _ = world
+    values[slots[0]]["command"] = "/usr/bin/wax rec toggle"
+    values[slots[2]]["command"] = "/home/u/.local/bin/wax-toggle"
+    assert hotkey.current(toggle) == "<Control>backslash"
+    hotkey.save("<Control><Alt>F10", toggle)
+    wax = [p for p in slots if hotkey._owned(values[p]["command"], toggle) and values[p]["binding"]]
+    assert len(wax) == 1 and values[wax[0]]["binding"] == "<Control><Alt>F10"
+    assert values[wax[0]]["command"] == "/usr/bin/wax rec toggle"  # command kept
+    assert values[slots[1]]["binding"] == "<Primary>F8"  # unrelated shortcut untouched
+
+
+@pytest.mark.parametrize("binding", ["XF86AudioRecord", "F9"])
+def test_dedicated_keys_need_no_modifier(world, binding):
+    toggle, slots, values, _, _ = world
+    assert hotkey.save(binding, toggle) == binding
+
+
+def test_bare_letter_still_refused(world):
+    toggle = world[0]
+    with pytest.raises(ValueError, match="Invalid GTK accelerator"):
+        hotkey.save("a", toggle)
 
 
 def test_existing_duplicate_modifier_still_conflicts(world):
