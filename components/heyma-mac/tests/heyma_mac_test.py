@@ -113,6 +113,73 @@ class ReleaseContractTest(unittest.TestCase):
         notarize = (HERE / "mac-sign-notarize.sh").read_text()
         self.assertLess(notarize.index("security unlock-keychain"), notarize.index("build-app.sh"))
 
+    # Helper hosting: macOS must name HeyMa, not the Python interpreter.
+    def test_host_mode_runs_before_appkit_and_spawns_not_execs(self):
+        src = SOURCE
+        host = src.index("runHost(CommandLine.arguments)")
+        self.assertLess(host, src.index("let application = NSApplication.shared"))
+        body = src[src.index("private func runHost"):src.index("private final class HelperHost")]
+        # posix_spawn keeps HeyMa as the child's TCC responsible process; exec would not.
+        self.assertIn("posix_spawnp(", body)
+        self.assertNotRegex(body, r"\bexecv")
+        for sig in ("SIGTERM", "SIGINT", "SIGHUP"):
+            self.assertIn(sig, body)  # launchd's stop reaches the helper
+        self.assertIn("waitpid", body)
+        self.assertIn("128 + signalled", body)
+
+    def test_helper_hosting_covers_client_and_server(self):
+        self.assertIn('private let hostedHelperLabels = ["sh.delo.vinyl.client", "sh.delo.vinyl.server"]', SOURCE)
+        self.assertIn('"AssociatedBundleIdentifiers"', SOURCE)
+
+    def test_hosting_compares_values_not_bytes(self):
+        # brew/launchd format plists differently; a byte compare restarts helpers every minute.
+        self.assertIn("NSDictionary(dictionary: before).isEqual(to: properties)", SOURCE)
+
+    def test_hosting_never_restarts_a_live_dictation_and_restores_on_failure(self):
+        fn = SOURCE[SOURCE.index("private func hostHelpers()"):SOURCE.index("@objc private func restartClient()")]
+        self.assertIn("!listening, !busy", fn)
+        self.assertIn("hostFailed", fn)  # one failed reload is not retried every minute
+        apply = SOURCE[SOURCE.index("static func apply("):SOURCE.index("private final class AppController")]
+        self.assertIn("change.original.write", apply)
+
+    def test_two_copies_do_not_take_turns_restarting_helpers(self):
+        plan = SOURCE[SOURCE.index("static func plan(_ goal: Goal)"):SOURCE.index("private static func launchctl")]
+        self.assertIn("wrapper != me, FileManager.default.isExecutableFile(atPath: wrapper)", plan)
+
+    def test_release_stops_a_running_copy_from_readopting(self):
+        release = SOURCE[SOURCE.index("CommandLine.arguments[1] == releaseFlag"):]
+        self.assertLess(release.index("releasedAtKey"), release.index("HelperHost.apply("))
+        fn = SOURCE[SOURCE.index("private func hostHelpers()"):SOURCE.index("@objc private func restartClient()")]
+        self.assertIn("if HelperHost.releasedSinceLaunch { return }", fn)
+        self.assertIn("stillWanted:", fn)
+        self.assertIn('"/.Trash/"', SOURCE)
+        info = plistlib.loads((HERE / "Info.plist").read_bytes())
+        self.assertIs(info.get("HeyMaHostsHelpers"), True)
+
+    def test_host_holds_early_signals_for_the_child(self):
+        body = SOURCE[SOURCE.index("private func runHost"):SOURCE.index("private final class HelperHost")]
+        self.assertIn("hostPendingSignal", body)
+        self.assertLess(body.index("source.resume()"), body.index("signal(sig, SIG_IGN)"))
+
+    def test_cli_lookup_unwraps_the_host(self):
+        lookup = SOURCE[SOURCE.index("private func executable()"):SOURCE.index("func submit(")]
+        self.assertIn("unwrapHosted(", lookup)
+
+    def test_unstable_copies_never_adopt(self):
+        for path in ("/AppTranslocation/", "/Volumes/"):
+            self.assertIn(path, SOURCE)
+
+    def test_hardened_app_carries_mic_and_apple_events_entitlements(self):
+        ent = plistlib.loads((HERE / "HeyMa.entitlements").read_bytes())
+        self.assertIs(ent.get("com.apple.security.device.audio-input"), True)
+        self.assertIs(ent.get("com.apple.security.automation.apple-events"), True)
+        build = (HERE / "build-app.sh").read_text()
+        self.assertEqual(build.count('--entitlements "$SOURCE/HeyMa.entitlements"'), 2)
+        info = plistlib.loads((HERE / "Info.plist").read_bytes())
+        for key in ("NSMicrophoneUsageDescription", "NSAppleEventsUsageDescription",
+                    "NSLocalNetworkUsageDescription"):
+            self.assertTrue(info.get(key))
+
 
 if __name__ == "__main__":
     unittest.main()

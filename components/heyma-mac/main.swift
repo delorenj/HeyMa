@@ -61,7 +61,8 @@ private final class VinylCLI {
         let agent = home.appendingPathComponent("Library/LaunchAgents/\(clientLabel).plist")
         if let data = try? Data(contentsOf: agent),
            let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-           let args = plist["ProgramArguments"] as? [String], let program = args.first {
+           let hosted = plist["ProgramArguments"] as? [String], let program = unwrapHosted(hosted).argv.first {
+            let args = unwrapHosted(hosted).argv
             let script = args.dropFirst().first ?? ""
             let candidate: String?
             if [program, script].contains(where: { $0.hasPrefix("/opt/homebrew/") }) {
@@ -326,6 +327,221 @@ private final class LaunchAgentClient {
     }
 }
 
+// MARK: - Helper hosting: macOS names HeyMa, not the Python interpreter
+//
+// launchd starts Vinyl's client and server as a bare Python interpreter, so every
+// macOS surface (privacy prompts, the Microphone/Accessibility/Automation lists,
+// Login Items, background-item notices) names "python3.13", and TCC keys each grant
+// to that interpreter's PATH: a new Python silently loses them. HeyMa adopts the
+// helper LaunchAgents listed below. launchd then starts `HeyMa --host LABEL -- ARGV`,
+// which spawns ARGV as a child and stays its parent. A spawned child keeps its
+// parent as the TCC "responsible process", so every grant is attributed to HeyMa
+// (sh.delo.heyma, Developer ID team) and survives interpreter changes;
+// AssociatedBundleIdentifiers makes Login Items show HeyMa too.
+// A new helper is one more label here, nothing else.
+private let hostedHelperLabels = ["sh.delo.vinyl.client", "sh.delo.vinyl.server"]
+private let hostFlag = "--host"
+private let releaseFlag = "--release-helpers"
+private let hostHelpersKey = "hostHelpers"
+private let heymaBundleID = "sh.delo.heyma"
+
+/// ProgramArguments split into the hosting HeyMa (if any) and the helper's real argv.
+/// Recognises a wrapper written by ANY HeyMa copy, so a moved app re-adopts cleanly.
+private func unwrapHosted(_ args: [String]) -> (host: String?, argv: [String]) {
+    if args.count >= 5, args[1] == hostFlag, args[3] == "--",
+       URL(fileURLWithPath: args[0]).lastPathComponent == "HeyMa" {
+        return (args[0], Array(args[4...]))
+    }
+    return (nil, args)
+}
+
+private var hostedChild: pid_t = 0
+private var hostPendingSignal: Int32 = 0
+private var hostSignalSources: [DispatchSourceSignal] = []
+
+/// `HeyMa --host LABEL -- PROGRAM [ARGS...]`: run PROGRAM as a child, forward
+/// launchd's signals to it and exit with its status. Never starts AppKit.
+private func runHost(_ args: [String]) -> Never {
+    guard args.count >= 5, args[1] == hostFlag, args[3] == "--" else {
+        fputs("usage: HeyMa --host LABEL -- PROGRAM [ARGS...]\n", stderr)
+        exit(64)
+    }
+    let label = args[2]
+    let argv = Array(args[4...])
+    // Forward launchd's signals on a serial queue. A signal that lands before the
+    // child exists is held and forwarded the moment it does (or ends the host if the
+    // spawn fails). Sources are registered before SIG_IGN so no signal is dropped.
+    let signals = DispatchQueue(label: "sh.delo.heyma.host.signals")
+    for sig in [SIGTERM, SIGINT, SIGHUP, SIGQUIT, SIGUSR1, SIGUSR2] {
+        let source = DispatchSource.makeSignalSource(signal: sig, queue: signals)
+        source.setEventHandler {
+            if hostedChild > 0 { kill(hostedChild, sig) } else { hostPendingSignal = sig }
+        }
+        source.resume()
+        hostSignalSources.append(source)
+    }
+    signals.sync {} // the sources are armed
+    for sig in [SIGTERM, SIGINT, SIGHUP, SIGQUIT, SIGUSR1, SIGUSR2] { signal(sig, SIG_IGN) }
+    var attr: posix_spawnattr_t? = nil
+    posix_spawnattr_init(&attr)
+    var everything = sigset_t(); sigfillset(&everything)
+    var nothing = sigset_t(); sigemptyset(&nothing)
+    posix_spawnattr_setsigdefault(&attr, &everything)
+    posix_spawnattr_setsigmask(&attr, &nothing)
+    posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK))
+    let cargs: [UnsafeMutablePointer<CChar>?] = argv.map { strdup($0) } + [nil]
+    var pid: pid_t = 0
+    // Same lookup launchd uses for ProgramArguments without a Program key.
+    let rc = posix_spawnp(&pid, argv[0], nil, &attr, cargs, environ)
+    posix_spawnattr_destroy(&attr)
+    guard rc == 0 else {
+        fputs("heyma host \(label): cannot start \(argv[0]): \(String(cString: strerror(rc)))\n", stderr)
+        exit(127)
+    }
+    signals.sync {
+        hostedChild = pid
+        if hostPendingSignal != 0 { kill(pid, hostPendingSignal) }
+    }
+    fputs("heyma host \(label): pid \(pid) runs as HeyMa (\(argv[0]))\n", stderr)
+    var status: Int32 = 0
+    while waitpid(pid, &status, 0) < 0 {
+        if errno != EINTR { exit(1) }
+    }
+    let signalled = status & 0x7f
+    exit(signalled == 0 ? (status >> 8) & 0xff : 128 + signalled)
+}
+
+/// Owns the helper agents' ProgramArguments. Every other key in the plist (brew's
+/// log paths, LimitLoadToSessionType, KeepAlive...) is preserved byte-for-value.
+private final class HelperHost {
+    struct Change { let label: String; let url: URL; let original: Data; let updated: Data }
+
+    /// `HeyMa --release-helpers` stamps this before it releases. A HeyMa launched
+    /// before the stamp (the copy the cask is about to quit and delete) stops
+    /// adopting, so it cannot re-wrap the agents to a bundle that is going away.
+    static let releasedAtKey = "helpersReleasedAt"
+    static let launchedAt = Date()
+    static var releasedSinceLaunch: Bool {
+        guard let stamp = UserDefaults.standard.object(forKey: releasedAtKey) as? Date else { return false }
+        return stamp > launchedAt
+    }
+
+    static var enabled: Bool {
+        if (ProcessInfo.processInfo.environment["HEYMA_HOST_HELPERS"] ?? "").lowercased() == "off" { return false }
+        if UserDefaults.standard.object(forKey: hostHelpersKey) != nil {
+            return UserDefaults.standard.bool(forKey: hostHelpersKey)
+        }
+        return true
+    }
+
+    /// The executable launchd should start, or nil when this copy is not a stable
+    /// install (run from a build dir, a disk image or a Gatekeeper translocation).
+    static func installedExecutable() -> String? {
+        guard Bundle.main.bundleURL.pathExtension == "app",
+              let path = Bundle.main.executableURL?.resolvingSymlinksInPath().path else { return nil }
+        for unstable in ["/AppTranslocation/", "/Volumes/", "/private/tmp/", "/private/var/folders/", "/.Trash/"]
+            where path.contains(unstable) {
+            return nil
+        }
+        return FileManager.default.isExecutableFile(atPath: path) ? path : nil
+    }
+
+    private static func url(_ label: String) -> URL {
+        home.appendingPathComponent("Library/LaunchAgents/\(label).plist")
+    }
+
+    enum Goal { case host(String?), release }
+
+    /// Plists whose ProgramArguments must change. `.release` hands every agent back
+    /// to its bare program. `.host(me)` adopts an agent for `me`, but leaves one that
+    /// another existing HeyMa copy already hosts (two copies must not take turns
+    /// restarting it), and with `me == nil` (an unstable copy) only releases agents
+    /// whose host binary is gone. Reads only; cheap enough for the main thread.
+    static func plan(_ goal: Goal) -> [Change] {
+        hostedHelperLabels.compactMap { label in
+            let url = url(label)
+            guard let data = try? Data(contentsOf: url),
+                  let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
+                  let before = plist as? [String: Any],
+                  let current = before["ProgramArguments"] as? [String], !current.isEmpty else { return nil }
+            var properties = before
+            let (wrapper, argv) = unwrapHosted(current)
+            guard !argv.isEmpty else { return nil }
+            var host: String?
+            switch goal {
+            case .release: host = nil
+            case .host(let me):
+                if let wrapper = wrapper, wrapper != me, FileManager.default.isExecutableFile(atPath: wrapper) {
+                    return nil // a valid copy hosts it already
+                }
+                guard me != nil || wrapper != nil else { return nil } // unstable copy, bare agent
+                host = me
+            }
+            var associated = (properties["AssociatedBundleIdentifiers"] as? [String]) ?? []
+            if let host = host {
+                properties["ProgramArguments"] = [host, hostFlag, label, "--"] + argv
+                if !associated.contains(heymaBundleID) { associated.append(heymaBundleID) }
+            } else {
+                properties["ProgramArguments"] = argv
+                associated.removeAll { $0 == heymaBundleID }
+            }
+            if associated.isEmpty { properties.removeValue(forKey: "AssociatedBundleIdentifiers") }
+            else { properties["AssociatedBundleIdentifiers"] = associated }
+            // Compare values, never bytes: brew and launchd format plists differently,
+            // and a byte compare would rewrite (and restart) the helper every pass.
+            guard !NSDictionary(dictionary: before).isEqual(to: properties),
+                  let updated = try? PropertyListSerialization.data(fromPropertyList: properties, format: .xml, options: 0)
+            else { return nil }
+            return Change(label: label, url: url, original: data, updated: updated)
+        }
+    }
+
+    @discardableResult
+    private static func launchctl(_ args: [String]) -> Int32 {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        process.arguments = args
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return -1 }
+        process.waitUntilExit()
+        return process.terminationStatus
+    }
+
+    private static func bootstrap(_ domain: String, _ url: URL) -> Bool {
+        // A job that was just booted out can still be tearing down; retry briefly.
+        for attempt in 0..<5 {
+            if launchctl(["bootstrap", domain, url.path]) == 0 { return true }
+            Thread.sleep(forTimeInterval: 0.4 * Double(attempt + 1))
+        }
+        return false
+    }
+
+    /// Write each change and reload its job if launchd has it loaded (the new
+    /// ProgramArguments only apply on load). A reload that fails puts the previous
+    /// plist back and reloads that, so a helper is never left unloaded. Returns the
+    /// labels that could not be changed.
+    static func apply(_ changes: [Change], stillWanted: () -> Bool = { true }) -> [String] {
+        let domain = "gui/\(getuid())"
+        var failures: [String] = []
+        for change in changes {
+            guard stillWanted() else { break }
+            let loaded = launchctl(["print", "\(domain)/\(change.label)"]) == 0
+            guard (try? change.updated.write(to: change.url, options: .atomic)) != nil else {
+                failures.append(change.label); continue
+            }
+            guard loaded else { continue }
+            launchctl(["bootout", "\(domain)/\(change.label)"])
+            if !bootstrap(domain, change.url) {
+                try? change.original.write(to: change.url, options: .atomic)
+                _ = bootstrap(domain, change.url)
+                failures.append(change.label)
+            }
+        }
+        return failures
+    }
+}
+
 private final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let cli = VinylCLI()
     private var item: NSStatusItem!
@@ -358,6 +574,8 @@ private final class AppController: NSObject, NSApplicationDelegate, NSWindowDele
     private var serverReachableFlag: Bool?
     private var endpointFromStatus = false
     private var timer: Timer?
+    private var hostTimer: Timer?
+    private var hostFailed = Set<String>()
     /// A user command (start/stop/cancel, save, restart) is in flight. Only this gates presses.
     private var busy = false
     /// The 3 s status poll is in flight. Separate from `busy` so a press during a poll
@@ -390,6 +608,11 @@ private final class AppController: NSObject, NSApplicationDelegate, NSWindowDele
         }
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.refresh() }
+        _ = HelperHost.launchedAt // stamp launch time now, not at first use
+        // Adopt the helper agents now and keep them adopted: `brew services restart`
+        // and the direct installer rewrite their plists to the bare interpreter.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.hostHelpers() }
+        hostTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.hostHelpers() }
         if phonographEnabled {
             checkPhonograph()
             phonographTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.checkPhonograph() }
@@ -583,7 +806,7 @@ private final class AppController: NSObject, NSApplicationDelegate, NSWindowDele
         stack.addArrangedSubview(loginCheckbox)
         stack.setCustomSpacing(24, after: stack.arrangedSubviews.last!)
         stack.addArrangedSubview(heading("PERMISSIONS"))
-        stack.addArrangedSubview(label("Vinyl's Python client needs Microphone and its System Events injection needs Accessibility. HeyMa does not request either permission; check the relevant entries in System Settings after first dictation."))
+        stack.addArrangedSubview(label("HeyMa runs the Vinyl client and server, so macOS asks for Microphone and Accessibility (typing through System Events) in HeyMa's name and lists HeyMa, not Python. The grants survive Python upgrades. Older python3.x entries in System Settings are unused and can be removed."))
         let microphone = NSButton(title: "Microphone settings", target: self, action: #selector(openMicrophone))
         let accessibility = NSButton(title: "Accessibility settings", target: self, action: #selector(openAccessibility))
         stack.addArrangedSubview(row([microphone, accessibility]))
@@ -708,6 +931,30 @@ private final class AppController: NSObject, NSApplicationDelegate, NSWindowDele
     @objc private func openPhonograph() {
         if let url = URL(string: phonographURL) { NSWorkspace.shared.open(url) }
     }
+    /// Run the helper agents under HeyMa's identity (or hand them back when the
+    /// `hostHelpers` default is false). Reloading a helper restarts it, so this waits
+    /// for a moment with no dictation and no user command in flight.
+    private func hostHelpers() {
+        if HelperHost.releasedSinceLaunch { return } // being uninstalled; see releasedAtKey
+        let goal: HelperHost.Goal = HelperHost.enabled ? .host(HelperHost.installedExecutable()) : .release
+        let changes = HelperHost.plan(goal).filter { !hostFailed.contains($0.label) }
+        guard !changes.isEmpty, !listening, !busy, !polling else { return }
+        busy = true; updateUI()
+        var failed: [String] = []
+        cli.work({ failed = HelperHost.apply(changes, stillWanted: { !HelperHost.releasedSinceLaunch }) }) { [weak self] _ in
+            guard let self = self else { return }
+            self.busy = false
+            // A helper that will not reload is not retried every minute (each try
+            // restarts it); the next HeyMa launch tries again.
+            self.hostFailed.formUnion(failed)
+            if !failed.isEmpty {
+                self.lastError = "Could not run \(failed.joined(separator: ", ")) under HeyMa; left as before."
+            }
+            self.updateUI()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.refresh() }
+        }
+    }
+
     @objc private func restartClient() {
         // Same command a person would run; never while dictating (kickstart -k kills the session).
         guard reachable, !listening, !busy else { return }
@@ -821,6 +1068,19 @@ private final class AppController: NSObject, NSApplicationDelegate, NSWindowDele
             }
         }
     }
+}
+
+// Headless modes run before AppKit: launchd's helper host, and the cask's
+// uninstall hook that hands the helpers back to their bare programs.
+if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == hostFlag {
+    runHost(CommandLine.arguments)
+}
+if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == releaseFlag {
+    UserDefaults.standard.set(Date(), forKey: HelperHost.releasedAtKey)
+    UserDefaults.standard.synchronize()
+    let failed = HelperHost.apply(HelperHost.plan(.release))
+    if failed.isEmpty { exit(0) }
+    fputs("could not release \(failed.joined(separator: ", "))\n", stderr); exit(1)
 }
 
 let application = NSApplication.shared

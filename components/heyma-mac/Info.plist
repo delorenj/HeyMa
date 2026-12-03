@@ -7,10 +7,14 @@
   <key>CFBundleDisplayName</key><string>HeyMa</string>
   <key>CFBundleExecutable</key><string>HeyMa</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.5.1</string>
-  <key>CFBundleVersion</key><string>0.5.1</string>
+  <key>CFBundleShortVersionString</key><string>0.6.0</string>
+  <key>CFBundleVersion</key><string>0.6.0</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>Vinyl uses your microphone when you start dictation. HeyMa itself does not record audio.</string>
+  <!-- Installers check this before asking a bundle to release its hosted helpers. -->
+  <key>HeyMaHostsHelpers</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>HeyMa's Vinyl client listens to your microphone only while you dictate.</string>
+  <key>NSAppleEventsUsageDescription</key><string>HeyMa's Vinyl client types your dictation into the frontmost app through System Events.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>HeyMa's Vinyl client streams dictation audio to your Vinyl server on this network.</string>
 </dict>
 </plist>

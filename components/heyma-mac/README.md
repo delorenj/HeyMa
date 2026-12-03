@@ -1,6 +1,6 @@
 # HeyMa for Mac
 
-Native AppKit menu-bar and settings app, `sh.delo.heyma`. It is the Mac end of the HeyMa shell (`docs/heyma-shell.md`): one icon with the same section model as the Linux tray. It owns no capture and runs no Python; Vinyl's installed client owns the microphone, RPC and text injection. Operator route: `skills/heyma/references/shell.md` ("Mac app").
+Native AppKit menu-bar and settings app, `sh.delo.heyma`. It is the Mac end of the HeyMa shell (`docs/heyma-shell.md`): one icon with the same section model as the Linux tray. It owns no capture and contains no Python; Vinyl's installed client owns the microphone, RPC and text injection. HeyMa **hosts** the Vinyl client and server LaunchAgents (`HeyMa --host LABEL -- ARGV`), so macOS privacy prompts, Privacy & Security lists and Login Items name HeyMa instead of `python3.13`, and the grants survive Python upgrades. Opt out: `defaults write sh.delo.heyma hostHelpers -bool false`. Details: `skills/heyma/references/shell.md` ("Helper hosting"). Operator route: `skills/heyma/references/shell.md` ("Mac app").
 
 Version: `VERSION` (own semver, decoupled from the Vinyl client). Releases are tags `heyma-v<VERSION>` in `delorenj/vinyl-client-releases`; the cask `delorenj/tap/heyma` installs them.
 
@@ -26,7 +26,7 @@ components/heyma-mac/release.sh --no-notarize   # sign only, to check the toolch
 
 `build-app.sh` also runs standalone on a Mac (`HEYMA_SIGN_IDENTITY=-` signs ad hoc for local development).
 
-No entitlements file: the app does not capture audio, load unsigned code or use JIT.
+`HeyMa.entitlements` grants `device.audio-input` and `automation.apple-events`: the hosted Vinyl client's microphone and System Events use is attributed to HeyMa, and hardened runtime refuses both without them.
 
 ## Tests
 
