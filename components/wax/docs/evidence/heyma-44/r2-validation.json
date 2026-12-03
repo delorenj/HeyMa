@@ -1,0 +1,34 @@
+{
+  "ticket": "HEYMA-44",
+  "base": "e49e9dfa4f4fa9aaba1386e72ba3d43bc6067d8d",
+  "repaired_predecessor": "79457546af79828ebb6d0627f909beb8adb81a18",
+  "candidate_id_readback": "Active profile scratch heyma44-repair/candidate-readback-r2.json (written after commit)",
+  "scope": "R1 mutually exclusive native flags and R2 executable flag-level optional-value arity; no runtime changes",
+  "test_command": "env -u PYTHONPATH PYTHONDONTWRITEBYTECODE=1 MISE_AUTO_INSTALL=0 /usr/bin/python3 -m pytest -p no:cacheprovider --basetemp=$TMPDIR/heyma44-repair/pytest-r2-pre-evidence tests/skill_hub_test.py tests/hub_commands_generator_test.py -q",
+  "test_cwd": "components/wax",
+  "test_result": "65 passed in 79.08s (0:01:19); exit 0; zero skips",
+  "focused_checks": {
+    "native_usage_paths": 137,
+    "native_exclusive_pairs": 3,
+    "selector_pair_orders_rejected": 6,
+    "list_controls_accepted": 4,
+    "valid_conflict_mutations_rejected_by_actual_parity": 4,
+    "valid_optional_label_mutations_rejected_by_actual_parity": ["rec start", "rec toggle"],
+    "optional_label_control": "Native registration exits 2 and current usage refuses missing argument; valid value_optional mutation accepts it but fails parity"
+  },
+  "generator": {
+    "cli": "node /home/delorenj/code/skillex/dist/cli.js",
+    "owner_path": "/home/delorenj/HeyMa/.worktrees/heyma-44-generated-commands/skills/heyma",
+    "dry_run_then_actual_then_second": "All exit 0, changed:false, skipped:false; full SKILL.md/spec bytes unchanged",
+    "lint": "exit 0; zero findings; 260 lines, 31 files, 283 links",
+    "guard_distinction": "Command index does not render conflicts/value_optional; native/spec parity guards them, not W_HUB_COMMANDS_DRIFT"
+  },
+  "usage_lint": "exit 0; 0 errors, 0 warnings, 48 informational missing-help findings",
+  "spec_native_stdout_hub_sha256": "61f01846456e9785eaae8bf7397fae5023ca59e4d5fb7fac98ca80bac1c451e1",
+  "outside_marker_sha256": "8482746831a6a1672e7e79ec9fe2113e3a7c871b941519798d44860154c1c54d",
+  "restored_original_router_sha256": "25dfa7d08a97604958252e6af8d109390e151d631b3faee11d71571a799d01e5",
+  "raw_receipts": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/r2-receipts/results.json",
+  "review_report": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-quality-review-final.md",
+  "review_status": "Fresh independent exact-candidate specification and quality reviews required; no landing/push/Plane actions",
+  "limits": "Parser registration only; no audio/foreign imports/services/DB/permissions; no full Python or SKRILL-62 gate; standalone transcribe prerequisite remains unchanged"
+}

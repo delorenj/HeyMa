@@ -1,0 +1,50 @@
+info [missing-arg-help] at cmd wax calls alert enable arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax calls alert disable arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax calls alert tone arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax calls alert tone arg TONE: Argument 'TONE' has no help text
+info [missing-cmd-help] at cmd wax calls alert alias add: Command has no help text
+info [missing-arg-help] at cmd wax calls alert alias add arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax calls alert alias add arg NAME: Argument 'NAME' has no help text
+info [missing-cmd-help] at cmd wax calls alert alias remove: Command has no help text
+info [missing-arg-help] at cmd wax calls alert alias remove arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax calls alert alias remove arg NAME: Argument 'NAME' has no help text
+info [missing-arg-help] at cmd wax calls alert preview arg KIND: Argument 'KIND' has no help text
+info [missing-arg-help] at cmd wax calls alert preview arg HANDLE: Argument 'HANDLE' has no help text
+info [missing-arg-help] at cmd wax calls alert-mode enable arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax calls alert-mode disable arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax calls alert-mode tone arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax calls alert-mode tone arg TONE: Argument 'TONE' has no help text
+info [missing-cmd-help] at cmd wax calls alert-mode alias add: Command has no help text
+info [missing-arg-help] at cmd wax calls alert-mode alias add arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax calls alert-mode alias add arg NAME: Argument 'NAME' has no help text
+info [missing-cmd-help] at cmd wax calls alert-mode alias remove: Command has no help text
+info [missing-arg-help] at cmd wax calls alert-mode alias remove arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax calls alert-mode alias remove arg NAME: Argument 'NAME' has no help text
+info [missing-arg-help] at cmd wax calls alert-mode preview arg KIND: Argument 'KIND' has no help text
+info [missing-arg-help] at cmd wax calls alert-mode preview arg HANDLE: Argument 'HANDLE' has no help text
+info [missing-arg-help] at cmd wax telephony alert enable arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax telephony alert disable arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax telephony alert tone arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax telephony alert tone arg TONE: Argument 'TONE' has no help text
+info [missing-cmd-help] at cmd wax telephony alert alias add: Command has no help text
+info [missing-arg-help] at cmd wax telephony alert alias add arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax telephony alert alias add arg NAME: Argument 'NAME' has no help text
+info [missing-cmd-help] at cmd wax telephony alert alias remove: Command has no help text
+info [missing-arg-help] at cmd wax telephony alert alias remove arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax telephony alert alias remove arg NAME: Argument 'NAME' has no help text
+info [missing-arg-help] at cmd wax telephony alert preview arg KIND: Argument 'KIND' has no help text
+info [missing-arg-help] at cmd wax telephony alert preview arg HANDLE: Argument 'HANDLE' has no help text
+info [missing-arg-help] at cmd wax telephony alert-mode enable arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax telephony alert-mode disable arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax telephony alert-mode tone arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax telephony alert-mode tone arg TONE: Argument 'TONE' has no help text
+info [missing-cmd-help] at cmd wax telephony alert-mode alias add: Command has no help text
+info [missing-arg-help] at cmd wax telephony alert-mode alias add arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax telephony alert-mode alias add arg NAME: Argument 'NAME' has no help text
+info [missing-cmd-help] at cmd wax telephony alert-mode alias remove: Command has no help text
+info [missing-arg-help] at cmd wax telephony alert-mode alias remove arg IDENTITY_REF: Argument 'IDENTITY_REF' has no help text
+info [missing-arg-help] at cmd wax telephony alert-mode alias remove arg NAME: Argument 'NAME' has no help text
+info [missing-arg-help] at cmd wax telephony alert-mode preview arg KIND: Argument 'KIND' has no help text
+info [missing-arg-help] at cmd wax telephony alert-mode preview arg HANDLE: Argument 'HANDLE' has no help text
+
+Found 0 error(s), 0 warning(s), 48 info(s)

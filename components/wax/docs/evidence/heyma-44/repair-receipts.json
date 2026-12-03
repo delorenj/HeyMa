@@ -1,0 +1,675 @@
+{
+  "base": "e49e9dfa4f4fa9aaba1386e72ba3d43bc6067d8d",
+  "reviewed_rejected_candidate": "bd201f798cdb81d49806c9849a2ede921cf547fa",
+  "worktree": "/home/delorenj/HeyMa/.worktrees/heyma-44-generated-commands",
+  "branch": "heyma-44-generated-commands",
+  "original_router": {
+    "base_sha256": "25dfa7d08a97604958252e6af8d109390e151d631b3faee11d71571a799d01e5",
+    "restored_sha256": "25dfa7d08a97604958252e6af8d109390e151d631b3faee11d71571a799d01e5",
+    "identical": true
+  },
+  "outside_markers": {
+    "before": "8482746831a6a1672e7e79ec9fe2113e3a7c871b941519798d44860154c1c54d",
+    "first": "8482746831a6a1672e7e79ec9fe2113e3a7c871b941519798d44860154c1c54d",
+    "final": "8482746831a6a1672e7e79ec9fe2113e3a7c871b941519798d44860154c1c54d",
+    "identical": true
+  },
+  "marker_counts": {
+    "start": 1,
+    "end": 1
+  },
+  "native_emitted_hub_spec": {
+    "sha256": "3f4721cfee864b99e10edc1d92731c2601b810feae6e04d915cef3f0590256c3",
+    "byte_identical": true,
+    "regular_files": true
+  },
+  "parser_parity": {
+    "authority_paths": 137,
+    "spec_paths": 137,
+    "equal": true,
+    "facade_spellings": [
+      "calls alert",
+      "calls alert-mode",
+      "telephony alert",
+      "telephony alert-mode"
+    ]
+  },
+  "downstream_static_authority": {
+    "path": "/home/delorenj/code/33GOD/bloodbank/services/target-watch/target_watch/alert_cli.py",
+    "sha256": "e595203bab416ecf1b5bf251bac2cdc9c19167c4a5682506f67a81245963fa7f",
+    "foreign_imports_executed": false
+  },
+  "skillex_cli": {
+    "path": "/home/delorenj/code/skillex/dist/cli.js",
+    "sha256": "03712a4471198faf460ada24c30fa32f9bbcb98aaeec172a5b80536b5173a83a"
+  },
+  "real_cli_fixture_calls": [
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "commands",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-command-drift/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill commands",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-command-drift/heyma/SKILL.md",
+          "changed": true,
+          "skipped": false
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "lint",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-command-drift/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill lint",
+        "ok": false,
+        "exit": 6,
+        "data": {
+          "name": "heyma",
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-command-drift/heyma",
+          "source": null,
+          "checkout": null,
+          "lines": 260,
+          "files": 31,
+          "links": 283
+        },
+        "findings": [
+          {
+            "code": "W_HUB_COMMANDS_DRIFT",
+            "severity": "warning",
+            "message": "The generated command block differs from usage.kdl.",
+            "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-command-drift/heyma/SKILL.md",
+            "name": "heyma",
+            "fix": "Run skillex skill commands <name> (or --path <hub>) to regenerate it."
+          }
+        ]
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "commands",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-command-drift/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill commands",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-command-drift/heyma/SKILL.md",
+          "changed": true,
+          "skipped": false
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "lint",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-command-drift/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill lint",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "name": "heyma",
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-command-drift/heyma",
+          "source": null,
+          "checkout": null,
+          "lines": 260,
+          "files": 31,
+          "links": 283
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "commands",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-flag-drift/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill commands",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-flag-drift/heyma/SKILL.md",
+          "changed": true,
+          "skipped": false
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "lint",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-flag-drift/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill lint",
+        "ok": false,
+        "exit": 6,
+        "data": {
+          "name": "heyma",
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-flag-drift/heyma",
+          "source": null,
+          "checkout": null,
+          "lines": 260,
+          "files": 31,
+          "links": 283
+        },
+        "findings": [
+          {
+            "code": "W_HUB_COMMANDS_DRIFT",
+            "severity": "warning",
+            "message": "The generated command block differs from usage.kdl.",
+            "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-flag-drift/heyma/SKILL.md",
+            "name": "heyma",
+            "fix": "Run skillex skill commands <name> (or --path <hub>) to regenerate it."
+          }
+        ]
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "commands",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-flag-drift/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill commands",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-flag-drift/heyma/SKILL.md",
+          "changed": true,
+          "skipped": false
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "lint",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-flag-drift/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill lint",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "name": "heyma",
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-flag-drift/heyma",
+          "source": null,
+          "checkout": null,
+          "lines": 260,
+          "files": 31,
+          "links": 283
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "commands",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill commands",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma/SKILL.md",
+          "changed": true,
+          "skipped": false
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "lint",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill lint",
+        "ok": false,
+        "exit": 6,
+        "data": {
+          "name": "heyma",
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma",
+          "source": null,
+          "checkout": null,
+          "lines": 260,
+          "files": 31,
+          "links": 283
+        },
+        "findings": [
+          {
+            "code": "W_HUB_COMMANDS_DRIFT",
+            "severity": "warning",
+            "message": "The generated command block differs from usage.kdl.",
+            "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma/SKILL.md",
+            "name": "heyma",
+            "fix": "Run skillex skill commands <name> (or --path <hub>) to regenerate it."
+          }
+        ]
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "lint",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill lint",
+        "ok": false,
+        "exit": 3,
+        "data": {
+          "name": "heyma",
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma",
+          "source": null,
+          "checkout": null,
+          "lines": 262,
+          "files": 31,
+          "links": 284
+        },
+        "findings": [
+          {
+            "code": "E_HUB_REFERENCE_MISSING",
+            "severity": "error",
+            "message": "A relative link does not resolve to a file in the hub.",
+            "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma/SKILL.md",
+            "name": "heyma",
+            "detail": [
+              "line 262",
+              "target references/no-such-file.md"
+            ],
+            "fix": "Correct the link or restore the file it routes to."
+          },
+          {
+            "code": "W_HUB_COMMANDS_DRIFT",
+            "severity": "warning",
+            "message": "The generated command block differs from usage.kdl.",
+            "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma/SKILL.md",
+            "name": "heyma",
+            "fix": "Run skillex skill commands <name> (or --path <hub>) to regenerate it."
+          }
+        ]
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "commands",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill commands",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma/SKILL.md",
+          "changed": true,
+          "skipped": false
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "lint",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill lint",
+        "ok": false,
+        "exit": 3,
+        "data": {
+          "name": "heyma",
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma",
+          "source": null,
+          "checkout": null,
+          "lines": 262,
+          "files": 31,
+          "links": 284
+        },
+        "findings": [
+          {
+            "code": "E_HUB_REFERENCE_MISSING",
+            "severity": "error",
+            "message": "A relative link does not resolve to a file in the hub.",
+            "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-independent-error/heyma/SKILL.md",
+            "name": "heyma",
+            "detail": [
+              "line 262",
+              "target references/no-such-file.md"
+            ],
+            "fix": "Correct the link or restore the file it routes to."
+          }
+        ]
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "commands",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-determinism/heyma",
+        "--dry-run",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill commands",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-determinism/heyma/SKILL.md",
+          "changed": true,
+          "skipped": false
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "commands",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-determinism/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill commands",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-determinism/heyma/SKILL.md",
+          "changed": true,
+          "skipped": false
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "commands",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-determinism/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill commands",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-determinism/heyma/SKILL.md",
+          "changed": false,
+          "skipped": false
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "lint",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-determinism/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill lint",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "name": "heyma",
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-determinism/heyma",
+          "source": null,
+          "checkout": null,
+          "lines": 260,
+          "files": 31,
+          "links": 283
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "lint",
+        "--path",
+        "/home/delorenj/HeyMa/.worktrees/heyma-44-generated-commands/skills/heyma",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill lint",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "name": "heyma",
+          "path": "/home/delorenj/HeyMa/.worktrees/heyma-44-generated-commands/skills/heyma",
+          "source": null,
+          "checkout": null,
+          "lines": 260,
+          "files": 31,
+          "links": 283
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "commands",
+        "--path",
+        "/home/delorenj/HeyMa/.worktrees/heyma-44-generated-commands/skills/heyma",
+        "--dry-run",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill commands",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "path": "/home/delorenj/HeyMa/.worktrees/heyma-44-generated-commands/skills/heyma/SKILL.md",
+          "changed": false,
+          "skipped": false
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "commands",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-fault-dry-run/heyma",
+        "--dry-run",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill commands",
+        "ok": true,
+        "exit": 0,
+        "data": {
+          "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-fault-dry-run/heyma/SKILL.md",
+          "changed": true,
+          "skipped": false
+        },
+        "findings": []
+      }
+    },
+    {
+      "argv": [
+        "/home/delorenj/.local/share/mise/installs/node/26.5.0/bin/node",
+        "/home/delorenj/code/skillex/dist/cli.js",
+        "skill",
+        "commands",
+        "--path",
+        "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-fault-symlink-refusal/hub-link",
+        "--json"
+      ],
+      "envelope": {
+        "schema": 2,
+        "command": "skill commands",
+        "ok": false,
+        "exit": 3,
+        "data": null,
+        "findings": [
+          {
+            "code": "E_HUB_COMMANDS_IO",
+            "severity": "error",
+            "message": "Hub path component is not a real directory: /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-fault-symlink-refusal/hub-link",
+            "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/heyma44-repair/receipt-fault-symlink-refusal/hub-link",
+            "fix": "Check the hub and retry."
+          }
+        ]
+      }
+    }
+  ],
+  "no_regeneration_readback": {
+    "lint": {
+      "schema": 2,
+      "command": "skill lint",
+      "ok": true,
+      "exit": 0,
+      "data": {
+        "name": "heyma",
+        "path": "/home/delorenj/HeyMa/.worktrees/heyma-44-generated-commands/skills/heyma",
+        "source": null,
+        "checkout": null,
+        "lines": 260,
+        "files": 31,
+        "links": 283
+      },
+      "findings": []
+    },
+    "dry_run": {
+      "schema": 2,
+      "command": "skill commands",
+      "ok": true,
+      "exit": 0,
+      "data": {
+        "path": "/home/delorenj/HeyMa/.worktrees/heyma-44-generated-commands/skills/heyma/SKILL.md",
+        "changed": false,
+        "skipped": false
+      },
+      "findings": []
+    }
+  },
+  "fault_injection_negative_controls": {
+    "dry-run": {
+      "production_assertion_failed_as_required": true,
+      "message": "dry run must not write"
+    },
+    "symlink-refusal": {
+      "production_assertion_failed_as_required": true,
+      "message": "refusal changed source bytes"
+    }
+  }
+}

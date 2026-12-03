@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the native HeyMa.app (universal arm64+x86_64) and sign it. Runs ON a Mac
 # with Xcode or the Command Line Tools. The app contains no Python runtime: it
-# drives the installed Vinyl CLI. release.sh runs this on the Mac for you.
+# drives the installed Vinyl CLI and hosts its LaunchAgents (`HeyMa --host`). release.sh runs this on the Mac for you.
 #
 #   HEYMA_SIGN_IDENTITY  codesign identity (default: the Developer ID below).
 #                        "-" signs ad hoc (local development only; Gatekeeper
@@ -19,7 +19,7 @@ VERSION="$(tr -d '[:space:]' < "$HERE/VERSION")"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION must be x.y.z, got '$VERSION'" >&2; exit 1; }
 IDENTITY="${HEYMA_SIGN_IDENTITY:-Developer ID Application: Jarad DeLorenzo (YJ7W7Z36FP)}"
 [ "$(uname -s)" = Darwin ] || { echo "build-app.sh requires macOS and Xcode Command Line Tools" >&2; exit 1; }
-for f in main.swift Info.plist heyma-logo.png; do
+for f in main.swift Info.plist HeyMa.entitlements heyma-logo.png; do
     [ -f "$SOURCE/$f" ] || { echo "missing native app source: $f" >&2; exit 1; }
 done
 command -v xcrun >/dev/null || { echo "xcrun is required (install Xcode Command Line Tools)" >&2; exit 1; }
@@ -101,14 +101,15 @@ xcrun swiftc -swift-version 5 -target "$(uname -m)-apple-macosx13.0" -sdk "$SDK"
 "$TMP/render-icon" "$TMP/HeyMa.iconset" "$SOURCE/heyma-logo.png"
 xcrun iconutil -c icns "$TMP/HeyMa.iconset" -o "$CONTENTS/Resources/HeyMa.icns"
 # Hardened runtime plus a secure timestamp: both are required for notarization.
-# No entitlements file: the app does not capture audio, load unsigned code or
-# use JIT; it execs the Vinyl CLI and writes LaunchAgents, which hardened runtime
-# does not restrict. Add one only if a future feature needs it.
+# HeyMa.entitlements: audio-input and apple-events. HeyMa hosts the Vinyl helpers
+# (`HeyMa --host`), so macOS attributes their microphone and System Events use to
+# HeyMa, and a hardened app without these entitlements is refused both.
 if [ "$IDENTITY" = "-" ]; then
-    codesign --force --sign - "$APP"
+    codesign --force --entitlements "$SOURCE/HeyMa.entitlements" --sign - "$APP"
     echo "signed AD HOC (not distributable)"
 else
-    codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP"
+    codesign --force --options runtime --timestamp --entitlements "$SOURCE/HeyMa.entitlements" \
+        --sign "$IDENTITY" "$APP"
 fi
 codesign --verify --deep --strict --verbose=2 "$APP"
 echo "built $APP (version $VERSION, universal arm64+x86_64, macOS 13+)"

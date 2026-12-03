@@ -188,6 +188,25 @@ command: ["{component_root}/config/passes.d/bin/title-slug", "{md_path}", "{item
 | `timeout_s` | Hard limit for the command; default 900. A timeout is `timeout`. |
 | `command` | argv. Placeholders: `{component_root}`, `{home}`, `{item_id}`, `{md_path}`. |
 
+**Executable identity (`command_sha256`).** Prompts and pass logic live in the
+executable, not the YAML, so the registry hashes the file `command[0]` names
+(after `{component_root}`/`{home}` substitution) into the definition as
+`command_sha256`. It is computed on every registry read, never authored, and
+absent for a bare program on `PATH` or a missing file. Being part of the
+definition, it is part of `definition_id`: an edited prompt or executable mints a
+new definition for **newly planned** items exactly as a YAML edit does, and each
+ledger row's `definition_id` names the bytes its plan froze. `wax ep list` shows
+the short hash. Already-minted plans keep the definition they ran under (an older
+plan simply has no hash), so nothing re-runs; `wax ep replan` moves an unfinished
+item's unfinished passes (a settled pass that differs only by the missing hash
+keeps its old definition). A compiled pipeline freezes the hash per node, so an
+edit shows as `registry_drift` until `wax pipeline compile` or the n8n release
+export is re-imported; new audio plans get the new hash only then. A frozen plan
+still names the file by path, so when the bytes moved on the run logs a warning,
+and `task.started` always carries the `command_sha256` that actually ran. Code a
+thin wrapper imports (`diarization`, `voice-id` run `src/wax/` modules) is not
+covered: keep prompts in the executable.
+
 Ordering is a depth-first walk over `requires` and `after` together; passes with
 no dependency between them run alphabetically by slug. Cycles, missing/disabled
 dependencies, malformed fields and auto-requires-manual all quarantine the
