@@ -28,6 +28,13 @@ DISCOVERY = [{"id": route["id"], "automaticai": {
 }} for route in ROUTES if route.get("billing") == "subscription"]
 CANDIDATES = len(DISCOVERY)
 # Live discovery also lists metered rows with no default_effort; the owner must skip them, not fail.
+# Live discovery lists the routed roles too; the seeded default is one of them.
+DISCOVERY.append({"id": "automaticai/auto/orchestrator", "automaticai": {
+    "account": "auto", "upstream_model": "auto/orchestrator", "default_effort": "high",
+    "billing": "subscription", "effort": ["medium", "high", "xhigh", "max"],
+    "capabilities": ["responses", "streaming", "function_tools"],
+}})
+CANDIDATES += 1
 DISCOVERY.append({"id": "automaticai/fixture/metered-no-effort", "automaticai": {
     "account": "fixture", "upstream_model": "metered-no-effort", "billing": "metered",
     "effort_control": "none", "capabilities": ["responses", "streaming", "function_tools"],
@@ -49,7 +56,8 @@ class CodexLaunchOwnershipTest(unittest.TestCase):
         self.assertEqual(config["env"]["_"]["source"], ".mise/scripts/codex-env.sh")
         script = (ROOT / ".mise/scripts/codex-env.sh").read_text()
         self.assertIn("${BASH_SOURCE[0]}", script)
-        self.assertIn('codex-gateway.py" --quiet || exit 1', script)
+        self.assertIn('codex-gateway.py" --quiet && exit 0', script)
+        self.assertTrue(script.rstrip().endswith("exit 1"), "an unprojected home still stops mise")
 
     def test_exact_route_effort_siblings_and_auth_survive_idempotent_regeneration(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -83,7 +91,7 @@ class CodexLaunchOwnershipTest(unittest.TestCase):
             root = Path(directory)
             result = GATEWAY.synchronize(OWNER, root)
             self.assertEqual(result["codex_home"], str(root / ".codex"))
-            self.assertEqual(result["model"], "automaticai/personal/sol-6.1")
+            self.assertEqual(result["model"], "automaticai/auto/orchestrator")
             self.assertEqual(result["effort"], "xhigh")
 
     def test_explicit_model_menu_selection_and_effort_remain_owned_by_user(self):
@@ -124,16 +132,35 @@ class CodexLaunchOwnershipTest(unittest.TestCase):
                     with self.assertRaises(OWNER.MigrationError):
                         GATEWAY.synchronize(OWNER, root, check=True)
 
-    def test_env_source_stops_mise_on_install_failure(self):
+    def _source_env(self, config: str | None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "env.sh").write_text((ROOT / ".mise/scripts/codex-env.sh").read_text())
-            (root / "codex-gateway.py").write_text("raise SystemExit(1)\n")
-            result = subprocess.run(["bash", "-c", 'source "$1"; echo SHOULD_NOT_LAUNCH', "test", str(root / "env.sh")],
-                                    capture_output=True, text=True)
-            self.assertEqual(result.returncode, 1)
-            self.assertNotIn("SHOULD_NOT_LAUNCH", result.stdout)
+            scripts = root / ".mise/scripts"
+            scripts.mkdir(parents=True)
+            (scripts / "env.sh").write_text((ROOT / ".mise/scripts/codex-env.sh").read_text())
+            (scripts / "codex-gateway.py").write_text("raise SystemExit(1)\n")
+            if config is not None:
+                (root / ".codex").mkdir()
+                (root / ".codex/config.toml").write_text(config)
+            return subprocess.run(["bash", "-c", 'source "$1"; echo SHOULD_NOT_LAUNCH', "test",
+                                   str(scripts / "env.sh")], capture_output=True, text=True,
+                                  env={k: v for k, v in os.environ.items() if k != "HEYMA_CODEX_ENV_ACTIVE"})
 
+    def test_env_source_stops_mise_on_install_failure(self):
+        # Fresh, native or daemon-attached home: Codex would launch on OpenAI. Stop.
+        for config in (None, 'model = "x"\n', 'model_provider = "openai"\n',
+                       'model_provider = "automaticai"\ndaemon_auto_start = true\n'):
+            with self.subTest(config=config):
+                result = self._source_env(config)
+                self.assertEqual(result.returncode, 1)
+                self.assertNotIn("SHOULD_NOT_LAUNCH", result.stdout)
+
+    def test_env_source_only_warns_when_the_home_is_already_on_automaticai(self):
+        # 2026-12-03: the pinned route went unavailable and every mise load in the
+        # repo failed. A projected home cannot fall back to native, so warn only.
+        result = self._source_env('model_provider = "automaticai"\ndaemon_auto_start = false\n')
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("not verified", result.stderr)
 
 if __name__ == "__main__":
     unittest.main()
