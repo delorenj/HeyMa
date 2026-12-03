@@ -70,6 +70,7 @@ DEFAULT_MODEL = "automaticai/auto/fast"
 # while the gateway blocks it (AAI-64: subscription-only funding unverified).
 DEFAULT_MODEL_FALLBACKS = ("automaticai/personal/glm-5.3-flash,automaticai/personal/glm-5.3,"
                            "automaticai/deepseek/deepseek-flash,automaticai/deepseek/deepseek-v4-pro,"
+                           "automaticai/cf-delonet/glm-4.7-flash,automaticai/mistral-allowance/mistral-small,"
                            "automaticai/free")
 DEFAULT_KEY_OP = "op://DeLoSecrets/yeurk5dpqkaarspvsn3cjtmkki/heyma-wax-inference"
 KEY_ENV = "WAX_TICKETS_API_KEY"

@@ -72,14 +72,15 @@ DEFAULT_MODEL = "automaticai/auto/fast"
 # free are fallbacks. chat_pass_routing_test fails if an Anthropic name appears.
 DEFAULT_MODEL_FALLBACKS = ("automaticai/personal/glm-5.3-flash,automaticai/personal/glm-5.3,"
                            "automaticai/deepseek/deepseek-flash,automaticai/deepseek/deepseek-v4-pro,"
+                           "automaticai/cf-delonet/glm-4.7-flash,automaticai/mistral-allowance/mistral-small,"
                            "automaticai/free")
 DEFAULT_API_KEY_OP = "op://DeLoSecrets/yeurk5dpqkaarspvsn3cjtmkki/heyma-wax-inference"
 # Per request, and never past the chain deadline (wax.provider.Deadline).
 DEFAULT_REQUEST_TIMEOUT_S = 60.0
 # Mirrors timeout_s in title-slug.yaml / classification.yaml; the chain budget
 # when the runner did not say (WAX_PASS_TIMEOUT_S unset: a bare-shell run).
-# 6 members x 60s + catalog 10s + op read 5s = 375s <= 390s - RESERVE_S.
-DEFAULT_PASS_TIMEOUT_S = 390.0
+# 8 members x 60s + catalog 10s + op read 5s = 495s <= 510s - RESERVE_S.
+DEFAULT_PASS_TIMEOUT_S = 510.0
 
 # Preflight is a cheap catalog lookup; it must never be the reason a run is slow.
 PREFLIGHT_TIMEOUT_S = 10.0

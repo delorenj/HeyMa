@@ -7,10 +7,12 @@ runner for this is `wax.provider.run_chain`
 (`components/wax/src/wax/provider.py`). Verified against the code, the pass
 YAML, the ledger and the gateway's `/v1/models` on 2026-11-05.
 
-**As of 2026-11-05 the live chain is effectively `automaticai/auto/fast` then
-`automaticai/free`.** The four middle members are in the token's scope but
-unserved (see "Current state"). Titles still land, which is exactly why this
-looks fine from the tray.
+**As of 2026-12-03 the live chain is effectively `auto/fast`, then
+`cf-delonet/glm-4.7-flash`, `mistral-allowance/mistral-small`, then `free`.**
+Members 2-5 are in the token's scope but unserved (see "Current state"). Before
+HEYMA-50 the chain was really auto/fast then free: auto/fast answered the
+summarize schema without bullets about half the time on a junk note, free 429'd,
+and one note failed five runs in nine while titles elsewhere still landed.
 
 ## The chain
 
@@ -21,7 +23,9 @@ looks fine from the tray.
 | 3 | `automaticai/personal/glm-5.3` | subscription z.ai GLM |
 | 4 | `automaticai/deepseek/deepseek-flash` | metered DeepSeek direct |
 | 5 | `automaticai/deepseek/deepseek-v4-pro` | metered DeepSeek direct |
-| 6 | `automaticai/free` | the free-model router family; never skipped |
+| 6 | `automaticai/cf-delonet/glm-4.7-flash` | our own Cloudflare Workers AI account (DeLoNET), no-train, 10k neurons/day (HEYMA-50) |
+| 7 | `automaticai/mistral-allowance/mistral-small` | Mistral allowance, free billing, data policy `trains` like the free family (HEYMA-50) |
+| 8 | `automaticai/free` | the free-model router family; never skipped |
 
 It lives in each pass YAML's `env` as `WAX_TITLE_MODEL` plus
 `WAX_TITLE_MODEL_FALLBACKS` (and `WAX_SUMMARY_*`, `WAX_TICKETS_*`), with matching
@@ -65,8 +69,8 @@ marks the remaining members skipped, so a deploy does not spray every route.
 before it reports every member. Each request ends `REQUEST_MARGIN_S` = 1 s before
 the deadline; a member with less than `MIN_REQUEST_S` = 2 s left is skipped as
 `deadline_exceeded`. The runner's SIGALRM wall clock fires as `timeout`. That is
-why `title-slug` has `timeout_s: 390` for six 60-second members plus the catalog
-read and `op read`.
+why `title-slug` and `summarize` have `timeout_s: 510` for eight 60-second
+members plus the catalog read and `op read` (390 for six until HEYMA-50).
 
 **Naming a whole-chain failure.** The reason code of the first member that was
 *asked*; `provider_rate_limited` if every asked member was rate limited;
@@ -114,7 +118,14 @@ and the auto policy's own free rung (AAI-56), and any team-account route
 passes are "title-slug, classification, ticketable"; today they are `title-slug`,
 `summarize` and `ticketable`. Never edit the token by hand.
 
-## Current state (2026-11-05)
+## Current state (2026-11-05; members 6-7 added 2026-12-03)
+
+Not a candidate: `cf-automaticai/glm-5.3-flash` is still in the gateway catalog
+and the token's limits, but Cloudflare deprecated `@cf/zai-org/glm-5.3-flash` on
+2026-11-20 and it answers 410. `cf-automaticai/glm-4.7-flash` and
+`cf-delonet/gemma-4-26b-a4b-it` are outside the token (403). Members 6-7 were
+already in the token's limits through the free family, so adding them changed
+no access; `provision-inference` lists them so the scope stays explicit.
 
 | Check | Result |
 |---|---|

@@ -290,7 +290,9 @@ class NoAnthropicModelsTest(unittest.TestCase):
 # primary. Since then the gateway blocks Hyper outright (AAI-64), so metered
 # DeepSeek takes its rung, and free stays the last fallback.
 CHAIN = ["automaticai/auto/fast", "automaticai/personal/glm-5.3-flash", "automaticai/personal/glm-5.3",
-         "automaticai/deepseek/deepseek-flash", "automaticai/deepseek/deepseek-v4-pro", "automaticai/free"]
+         "automaticai/deepseek/deepseek-flash", "automaticai/deepseek/deepseek-v4-pro",
+         "automaticai/cf-delonet/glm-4.7-flash", "automaticai/mistral-allowance/mistral-small",
+         "automaticai/free"]
 NOTE_TEXT = "---\nlanguage: en\n---\n# Transcript\nDiscussing a modular enrichment pass for audio.\n"
 
 
@@ -430,18 +432,33 @@ class FallbackChainTest(unittest.TestCase):
 
     def test_glm_and_hyper_failing_too_falls_to_the_free_family(self):
         no_channel = '{"error":{"code":"model_not_found","message":"No available channel"}}'
-        gateway = FakeGateway({
-            CHAIN[0]: self.title._http_failure(_http_error(429), url="u", model=CHAIN[0]),
-            CHAIN[1]: self.title._http_failure(_http_error(500), url="u", model=CHAIN[1]),
-            CHAIN[2]: self.title._http_failure(_http_error(502), url="u", model=CHAIN[2]),
-            CHAIN[3]: self.title._http_failure(_http_error(503, no_channel), url="u", model=CHAIN[3]),
-            CHAIN[4]: self.title._http_failure(_http_error(500), url="u", model=CHAIN[4]),
-            CHAIN[5]: self.GOOD})
+        answers = {CHAIN[0]: self.title._http_failure(_http_error(429), url="u", model=CHAIN[0]),
+                   CHAIN[3]: self.title._http_failure(_http_error(503, no_channel), url="u", model=CHAIN[3]),
+                   CHAIN[-1]: self.GOOD}
+        for name in CHAIN[1:-1]:
+            answers.setdefault(name, self.title._http_failure(_http_error(500), url="u", model=name))
+        gateway = FakeGateway(answers)
         result = self.run_title(gateway)
         self.assertEqual(gateway.chat_models, CHAIN)
         self.assertEqual(result["evidence"]["model"], "automaticai/free")
         self.assertEqual([f["reason_code"] for f in result["evidence"]["fallbacks"]],
-                         ["provider_rate_limited"] + ["provider_http_error"] * 4)
+                         ["provider_rate_limited"] + ["provider_http_error"] * (len(CHAIN) - 2))
+
+    def test_unfunded_members_skipped_and_a_bad_primary_answer_lands_on_a_named_route(self):
+        # HEYMA-50, 2026-12-03: auto/fast answered without the schema about half
+        # the time, GLM/DeepSeek were unlisted (unfunded) and free 429'd, so one
+        # note failed five runs in nine. The named live routes catch it first.
+        live = ["automaticai/cf-delonet/glm-4.7-flash", "automaticai/mistral-allowance/mistral-small"]
+        self.assertEqual(CHAIN[-3:-1], live)
+        gateway = FakeGateway(
+            {CHAIN[0]: self.title.TitlePassError("junk", reason_code="provider_bad_response"),
+             live[0]: self.GOOD},
+            listed=[CHAIN[0], *live])
+        result = self.run_title(gateway)
+        self.assertEqual(gateway.chat_models, [CHAIN[0], live[0]])
+        self.assertEqual(result["evidence"]["model"], live[0])
+        self.assertEqual([f["reason_code"] for f in result["evidence"]["fallbacks"]],
+                         ["provider_bad_response"] + ["missing_model"] * 4)
 
     def test_each_provider_side_failure_falls_through(self):
         failures = {
@@ -514,9 +531,9 @@ class FallbackChainTest(unittest.TestCase):
     def test_the_free_family_is_never_skipped_for_being_unlisted(self):
         # /v1/models does not list automaticai/free even when the token is
         # granted it; the preflight must still let the chain reach it.
-        gateway = FakeGateway({CHAIN[5]: self.GOOD}, listed=CHAIN[:5])
+        gateway = FakeGateway({CHAIN[-1]: self.GOOD}, listed=CHAIN[:-1])
         gateway.answers.update({name: self.title.TitlePassError("down", reason_code="provider_unreachable")
-                                for name in CHAIN[:5]})
+                                for name in CHAIN[:-1]})
         result = self.run_title(gateway)
         self.assertEqual(result["evidence"]["model"], "automaticai/free")
 
@@ -539,7 +556,9 @@ class FallbackChainTest(unittest.TestCase):
             CHAIN[2]: self.title.TitlePassError("slow", reason_code="timeout"),
             CHAIN[3]: self.title.TitlePassError("down", reason_code="provider_unreachable"),
             CHAIN[4]: self.title._http_failure(_http_error(503), url="u", model=CHAIN[4]),
-            CHAIN[5]: self.title.TitlePassError("junk", reason_code="provider_bad_response")})
+            CHAIN[5]: self.title._http_failure(_http_error(410), url="u", model=CHAIN[5]),
+            CHAIN[6]: self.title._http_failure(_http_error(429), url="u", model=CHAIN[6]),
+            CHAIN[7]: self.title.TitlePassError("junk", reason_code="provider_bad_response")})
         with self.assertRaises(self.title.ProviderError) as caught:
             self.run_title(mixed)
         self.assertEqual(caught.exception.reason_code, "provider_http_error")

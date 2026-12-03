@@ -49,15 +49,15 @@ is at an older one. It is time-sensitive; re-read `wax ep list`.
 | dictionary-correction | 180 | 786 / 0 / 0 |
 | frontmatter-stamp | 60 | 419 / 0 / 0 |
 | project-extraction | 120 | 533 / 0 / 0 |
-| summarize | 390 | 2 / 0 / 0 |
-| title-slug | 390 | 459 / 3 / 69 |
+| summarize | 510 | 2 / 0 / 0 |
+| title-slug | 510 | 459 / 3 / 69 |
 | voice-id | 900 | new 2026-11-11 |
 | ticketable, domain-curation, mem-ops, transcription-enhance, wikification | 1800, 900, 900, 900, 900 | 0 / 0 / 0 |
 
 `title-slug` carries the only current failures (rate limits and bad responses
-from the chain; see [passes/model-chain](model-chain.md)). Its 390 s is six
+from the chain; see [passes/model-chain](model-chain.md)). Its 510 s (and summarize's) is eight
 chain members at 60 s plus the catalog read and `op read`, inside the runner
-deadline.
+deadline (390 s for six until HEYMA-50, 2026-12-03).
 
 ## Per-pass notes
 

@@ -64,7 +64,10 @@ then the comma-separated `*_MODEL_FALLBACKS`. Today:
    (metered DeepSeek direct; it replaced metered Hyper on 2026-10-27 because
    the gateway blocks every Hyper request until AAI-64 proves subscription-only
    funding, so Hyper was skipped as `missing_model` on every pass)
-6. `automaticai/free` (the free router)
+6. `automaticai/cf-delonet/glm-4.7-flash`, 7. `automaticai/mistral-allowance/mistral-small`
+   (HEYMA-50, 2026-12-03: named live routes ahead of the free router while 2-5
+   are unfunded; cf-delonet is our own no-train Workers AI account)
+8. `automaticai/free` (the free router)
 
 The explicit GLM routes sit right after the primary because on 2026-10-22 every
 other member answered 503 on the live gateway (auto/fast picked the
@@ -96,8 +99,8 @@ one monotonic deadline of that value less `RESERVE_S` (10s). Each request's
 timeout is `min(*_REQUEST_TIMEOUT_S, remaining - 1s)` under a SIGALRM wall-clock
 limit; a member with under 2s left is recorded as `deadline_exceeded` (skipped)
 instead of started. `ticketable`'s windows each get an equal share of what is
-left. Sizing: `title-slug`/`summarize` `timeout_s: 390` fits all six
-members at 60s plus the 10s catalog and 5s op read (375s <= 380s);
+left. Sizing: `title-slug`/`summarize` `timeout_s: 510` fits all eight
+members at 60s plus the 10s catalog and 5s op read (495s <= 500s);
 `ticketable` `timeout_s: 1800` gives each of 3 windows ~596s, room for the
 primary and both GLM routes at 120s. Tests enforce both.
 
@@ -159,11 +162,11 @@ auto: true
 requires: []
 after: []
 clobber: []
-timeout_s: 390   # 6 chain members x 60s + catalog + op read, inside 390s less the reserve
+timeout_s: 510   # 8 chain members x 60s + catalog + op read, inside 510s less the reserve
 frontmatter_schema: "{home}/code/obsops/Settings/frontmatter-category-map.json"
 env:
   WAX_TITLE_MODEL: automaticai/auto/fast
-  WAX_TITLE_MODEL_FALLBACKS: automaticai/personal/glm-5.3-flash,automaticai/personal/glm-5.3,automaticai/deepseek/deepseek-flash,automaticai/deepseek/deepseek-v4-pro,automaticai/free
+  WAX_TITLE_MODEL_FALLBACKS: automaticai/personal/glm-5.3-flash,automaticai/personal/glm-5.3,automaticai/deepseek/deepseek-flash,automaticai/deepseek/deepseek-v4-pro,automaticai/cf-delonet/glm-4.7-flash,automaticai/mistral-allowance/mistral-small,automaticai/free
   WAX_TITLE_REQUEST_TIMEOUT_S: "60"
 command: ["{component_root}/config/passes.d/bin/title-slug", "{md_path}", "{item_id}"]
 ```
@@ -646,7 +649,7 @@ executables are `config/passes.d/{project-extraction,ticketable}.yaml` and
 | Pass | Owns | How |
 |---|---|---|
 | `project-extraction` | `project-ids` (pjangler ids, most probable first; `[]` = ran, none) and `projects` (names, index-aligned) | Candidates come from the pjangler registry (`GET $PJ_REGISTRY_URL/v1/registry`, default `http://127.0.0.1:8764`) plus the spoken forms and one-line descriptions in `config/project-aliases.yaml`, which fills the registry's empty descriptions. Decided by TypeSafe's Jev (`jev-1.13.0`, through the fleet Jev ingress): one `noul` question per project in a single request, a project is kept when P(true) is at least `WAX_PROJECT_MIN_P` (0.6), or `WAX_PROJECT_MIN_P_LONG` (0.75) for transcripts over 30K characters, where scores saturate. |
-| `ticketable` | `ticketable`: a list of `{project_id, description, transcript}`; `[]` = ran, none | `requires: [title-slug, project-extraction]`, so `transcript` is the final filename. Extracted through the model chain `automaticai/auto/fast` -> explicit personal GLM -> Hyper -> `automaticai/free` (`WAX_TICKETS_MODEL` / `WAX_TICKETS_MODEL_FALLBACKS`, the `heyma-wax-inference` token) with a strict JSON schema whose `project_id` is an enum of the note's `project-ids`. Declares `emits: [intake.detected]` and returns one event per distinct ticket, keyed by a hash of `(project_id, description)`; the event's `intake_id` is `<item>:<first 12 hex of that key>`. If the note has no `project-ids` it reports `skipped` / `no_project`. |
+| `ticketable` | `ticketable`: a list of `{project_id, description, transcript}`; `[]` = ran, none | `requires: [title-slug, project-extraction]`, so `transcript` is the final filename. Extracted through the same eight-member model chain as `title-slug` (`automaticai/auto/fast` -> personal GLM -> metered DeepSeek -> `cf-delonet/glm-4.7-flash` -> `mistral-allowance/mistral-small` -> `automaticai/free`) (`WAX_TICKETS_MODEL` / `WAX_TICKETS_MODEL_FALLBACKS`, the `heyma-wax-inference` token) with a strict JSON schema whose `project_id` is an enum of the note's `project-ids`. Declares `emits: [intake.detected]` and returns one event per distinct ticket, keyed by a hash of `(project_id, description)`; the event's `intake_id` is `<item>:<first 12 hex of that key>`. If the note has no `project-ids` it reports `skipped` / `no_project`. |
 
 The runner publishes each ticket as `bloodbank.audio.intake.detected` after
 `transcription.completed` (schema:
@@ -758,7 +761,7 @@ transcript gets its summary from `title-slug`), `auto: false`, `requires: []`,
 
 | | |
 |---|---|
-| Model | The same gateway, token and six-member chain as `title-slug`, under `WAX_SUMMARY_*` (`API_BASE`, `MODEL`, `MODEL_FALLBACKS`, `API_KEY_OP`, `REQUEST_TIMEOUT_S`). Strict JSON schema `{summary, bullets}`; `max_tokens` 1024; `timeout_s: 390`. A catalog preflight skips members the token cannot see. No Anthropic model, by operator order. |
+| Model | The same gateway, token and eight-member chain as `title-slug`, under `WAX_SUMMARY_*` (`API_BASE`, `MODEL`, `MODEL_FALLBACKS`, `API_KEY_OP`, `REQUEST_TIMEOUT_S`). Strict JSON schema `{summary, bullets}`; `max_tokens` 1024; `timeout_s: 510`. A catalog preflight skips members the token cannot see. No Anthropic model, by operator order. |
 | Body edit | `body_mutation: compare-and-replace`. The result carries `body_replace: {sha256, text}` where `sha256` is the digest of the body exactly as `frontmatter.read` splits it (what the runner recomputes) and `text` is `## Summary\n\n- b1\n- b2\n\n` followed by that body. If the body changed while the pass ran, the runner refuses the replacement and the pass fails rather than overwrite a human edit. |
 | Idempotent | A Summary heading among the first five non-blank lines of the body means no `body_replace`; the heading plus an existing `summary` field means no model call at all. An existing `summary` is kept, never replaced. Unparseable frontmatter gets the field but no section (it would land above the broken block); `evidence.body` says why. |
 | Empty | A whitespace-only body is `skipped` / `empty_document`, not a failure. |

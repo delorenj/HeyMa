@@ -39,7 +39,9 @@ SUM = importlib.util.module_from_spec(SPEC)
 LOADER.exec_module(SUM)
 
 CHAIN = ["automaticai/auto/fast", "automaticai/personal/glm-5.3-flash", "automaticai/personal/glm-5.3",
-         "automaticai/deepseek/deepseek-flash", "automaticai/deepseek/deepseek-v4-pro", "automaticai/free"]
+         "automaticai/deepseek/deepseek-flash", "automaticai/deepseek/deepseek-v4-pro",
+         "automaticai/cf-delonet/glm-4.7-flash", "automaticai/mistral-allowance/mistral-small",
+         "automaticai/free"]
 BODY = "Met with the vendor about the new rack. They quoted two weeks.\n\nDecision: order the 42U rack.\n"
 NOTE = f"---\ntags: [infra]\n---\n{BODY}"
 ANSWER = {"summary": "A vendor quoted two weeks for a rack and the 42U model was chosen.",
@@ -422,7 +424,7 @@ class UntitledStandardTest(unittest.TestCase):
         self.assertIs(entry["auto"], False)
         self.assertEqual(entry["requires"], [])
         self.assertEqual(entry["body_mutation"], "compare-and-replace")
-        self.assertEqual(entry["timeout_s"], 390)
+        self.assertEqual(entry["timeout_s"], 510)
         self.assertEqual(entry.get("clobber") or [], [])
 
     def test_a_document_run_applies_the_section_title_and_a_valid_hash(self):

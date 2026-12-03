@@ -2,7 +2,7 @@
 """Mint or re-scope the `heyma-wax-inference` gateway token, reproducibly.
 
 This file is the single source of truth for the token's scope. The chat passes
-(title-slug, classification, ticketable) call a model CHAIN on api.automaticai.io
+(title-slug, summarize, ticketable) call a model CHAIN on api.automaticai.io
 (see config/passes.d/*.yaml and wax.provider.run_chain):
 
     automaticai/auto/fast                   the router: fast tier, then strong tier
@@ -10,6 +10,8 @@ This file is the single source of truth for the token's scope. The chat passes
     automaticai/personal/glm-5.3            subscription z.ai GLM
     automaticai/deepseek/deepseek-flash     metered DeepSeek direct
     automaticai/deepseek/deepseek-v4-pro    metered DeepSeek direct
+    automaticai/cf-delonet/glm-4.7-flash    DeLoNET Workers AI GLM (no-train)
+    automaticai/mistral-allowance/mistral-small  Mistral allowance
     automaticai/free                        the free-model router family
 
 and the token lists exactly the routes those names can land on:
@@ -19,7 +21,17 @@ and the token lists exactly the routes those names can land on:
 - deepseek/deepseek-flash and deepseek/deepseek-v4-pro: explicit routes, since
   the chain names them directly. Metered DeepSeek direct is also the auto strong
   tier's backup for Hyper (AAI-61), so auto/fast can land on them too.
-- automaticai/free: grants the family only, never an explicit free member.
+- cf-delonet/glm-4.7-flash and mistral-allowance/mistral-small (HEYMA-50,
+  2026-12-03): the only paid-quality members alive while the personal GLM and
+  DeepSeek accounts are unfunded. auto/fast answered the summarize schema
+  without bullets about half the time and free 429'd, so a whole chain failed
+  on one note five times in nine. Named explicitly so a fall-through lands on a
+  known route instead of the free router's lottery. Both were already in the
+  token's limits through the free family; listing them changes no access.
+  cf-delonet is our own Cloudflare account, no-train; cf-automaticai/glm-5.3-flash
+  is NOT here: Cloudflare deprecated @cf/zai-org/glm-5.3-flash on 2026-11-20 (410).
+- automaticai/free: grants the family; the two members above are the only
+  explicit free-billed routes, by name.
 
 Operator order, 2026-10-22: "wax inference: DO NOT use anthropic models."
 Nothing claude / sonnet / haiku / opus / fable / anthropic is ever in this
@@ -62,6 +74,9 @@ MEMBERS = [
     # Hyper. Not "automaticai/hypercharm/*" until AAI-64 closes.
     "automaticai/deepseek/deepseek-flash",
     "automaticai/deepseek/deepseek-v4-pro",
+    # HEYMA-50: live, explicit, ahead of the free router (see the docstring).
+    "automaticai/cf-delonet/glm-4.7-flash",
+    "automaticai/mistral-allowance/mistral-small",
     # Not "automaticai/hypercharm/kimi-k3" / "personal/kimi-*": AAI-55.
     "automaticai/free",
 ]

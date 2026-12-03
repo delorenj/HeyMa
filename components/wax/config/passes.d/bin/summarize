@@ -66,14 +66,15 @@ DEFAULT_MODEL = "automaticai/auto/fast"
 # while the gateway blocks it (AAI-64: subscription-only funding unverified).
 DEFAULT_MODEL_FALLBACKS = ("automaticai/personal/glm-5.3-flash,automaticai/personal/glm-5.3,"
                            "automaticai/deepseek/deepseek-flash,automaticai/deepseek/deepseek-v4-pro,"
+                           "automaticai/cf-delonet/glm-4.7-flash,automaticai/mistral-allowance/mistral-small,"
                            "automaticai/free")
 DEFAULT_KEY_OP = "op://DeLoSecrets/yeurk5dpqkaarspvsn3cjtmkki/heyma-wax-inference"
 KEY_ENV = "WAX_SUMMARY_API_KEY"
 # Per request, and never past the chain deadline.
 DEFAULT_REQUEST_TIMEOUT_S = 60.0
 # Mirrors timeout_s in summarize.yaml; the budget when WAX_PASS_TIMEOUT_S is unset.
-# 6 members x 60s + catalog 10s + op read 5s = 375s <= 390s - RESERVE_S.
-DEFAULT_PASS_TIMEOUT_S = 390.0
+# 8 members x 60s + catalog 10s + op read 5s = 495s <= 510s - RESERVE_S.
+DEFAULT_PASS_TIMEOUT_S = 510.0
 # The catalog lookup is cheap; it must never be the reason a run is slow.
 PREFLIGHT_TIMEOUT_S = 10.0
 
