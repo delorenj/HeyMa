@@ -13,7 +13,9 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODEL = "gpt-6.1-sol"
+# The routed default, like the global ~/.codex: a pinned personal route (gpt-6.1-sol ->
+# personal/sol-6.1) went unavailable for this consumer on 2026-12-03 and broke mise here.
+DEFAULT_MODEL = "automaticai/auto/orchestrator"
 DEFAULT_EFFORT = "xhigh"
 
 
