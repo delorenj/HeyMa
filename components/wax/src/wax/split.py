@@ -602,15 +602,19 @@ def _run_live(source: Source, params: Params, dry_run: bool, halt_timeout_s: flo
             raise SplitError(f"capture {rid} changed state to {now['state']} before it could be stopped")
         stopped = capture.stop(rid, dest_dir=hold, require_all_segments=True)  # refuse incomplete source
     final = Path(stopped["path"])
-    capture_info.update(state_after=state.stream_state(run_preflight=False)["state"],
-                        finalized_duration_s=stopped["duration_s"], segments_used=stopped["segments_used"],
-                        segments_skipped=stopped["segments_skipped"], encoder_stop=stopped["encoder_stop"],
-                        complete_original=stopped["complete_original"], raw_evidence=stopped["raw_evidence"])
-    # The capture is stopped and finalized into the hold by now. If anything below fails, the recording
-    # must not be left orphaned there (no manifest, nothing queued): release it to the inbox, unsplit.
+    # Once stopped, failures remain held, never silently queued without provenance.
     try:
+        capture_info.update(state_after=state.stream_state(run_preflight=False)["state"],
+                            finalized_duration_s=stopped["duration_s"], segments_used=stopped["segments_used"],
+                            segments_skipped=stopped["segments_skipped"], encoder_stop=stopped["encoder_stop"],
+                            complete_original=stopped["complete_original"], raw_evidence=stopped["raw_evidence"])
         detection = analyze_file(final, params)             # authoritative: the finalized file
         if not detection["found"]:
+            if not stopped["complete_original"]:
+                receipt = _live_failure_receipt(rid, final, stopped, "no_boundary_held")
+                capture_info["receipt"] = str(receipt)
+                return _report("no_boundary", source, detection, capture=capture_info,
+                               changes=f"capture stopped; unsplit recording held at {final}; receipt {receipt}")
             released = rename.move_noclobber(final, paths.INBOX / final.name)
             return _report("no_boundary", source, detection, capture=capture_info,
                            changes=f"capture stopped; unsplit recording released to inbox as {released}")
@@ -624,9 +628,16 @@ def _run_live(source: Source, params: Params, dry_run: bool, halt_timeout_s: flo
         manifest = write_manifest(hold, rid, source=src_doc, detection=detection, parts=parts, origin="live-capture")
         _update_manifest(manifest, original_settled=True, original_path=str(final))
     except Exception as exc:
-        where = _release_unsplit(final)
-        raise SplitError(f"capture {rid} was stopped and finalized but splitting it failed ({exc}); "
-                         f"the unsplit recording is at {where}") from exc
+        receipt = final.parent / "capture-recovery.json"
+        try:
+            _live_failure_receipt(rid, final, stopped, "split_failed_held", error=str(exc))
+            receipt_status = str(receipt)
+        except Exception as receipt_exc:
+            receipt_status = f"unavailable ({receipt_exc}); held audio and raw evidence require manual recovery"
+        raise SplitError(f"capture {rid} stopped; split failed ({exc}); outcome=split_failed_held; "
+                         f"unsplit={final}; encoder_stop={stopped['encoder_stop']}; "
+                         f"complete_original={str(stopped['complete_original']).lower()}; "
+                         f"raw_evidence={stopped['raw_evidence']}; receipt={receipt_status}") from exc
     return _report("split", source, detection, split_id=rid, manifest=str(manifest), held_dir=str(hold),
                    source_sha256=sha, segments=parts, capture=capture_info,
                    processing={"state_before": None, "state_after": None, "fenced": False, "original": str(final),
@@ -634,14 +645,15 @@ def _run_live(source: Source, params: Params, dry_run: bool, halt_timeout_s: flo
                                               "original preserved; parts held until submitted; recording not restarted"})
 
 
-def _release_unsplit(final: Path) -> Path:
-    """Move a finalized, unsplittable recording into the inbox; if even that fails, say where it is."""
-    if not final.is_file():
-        return final
-    try:
-        return rename.move_noclobber(final, paths.INBOX / final.name)
-    except OSError:
-        return final
+def _live_failure_receipt(rid: str, final: Path, stopped: dict[str, Any], outcome: str,
+                          *, error: Optional[str] = None) -> Path:
+    receipt = final.parent / "capture-recovery.json"
+    sentinel._write_json_durable(receipt, {
+        "rid": rid, "outcome": outcome, "unsplit": str(final), "error": error,
+        "encoder_stop": stopped["encoder_stop"], "complete_original": stopped["complete_original"],
+        "raw_evidence": stopped["raw_evidence"],
+    })
+    return receipt
 
 
 @contextmanager

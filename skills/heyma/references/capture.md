@@ -146,7 +146,8 @@ submission refuses and asks for inspection rather than making another copy.
 flat hum (`no_contrast`), silent or all-quiet input (`no_activity`), only
 ordinary pauses (`no_sustained_quiet`), a long quiet followed by more meeting
 (`quiet_not_trailing`), too little before it (`too_little_activity`) or a short
-file (`too_short`) all exit 3 and touch nothing. Limits: a loud overrun (TV,
+file (`too_short`) all exit 3. Initial detection touches nothing; see the
+post-stop exception below. Limits: a loud overrun (TV,
 music, a noisy fan) reads as activity and gets exit 3; one cut only; cut edges
 are lossless stream copies, so they land on codec pages (up to about a second of
 overlap or gap inside the quiet run). The `session ended` event of a held
@@ -160,9 +161,14 @@ Acceptance rerun (2026-11-14):
 `components/wax/docs/evidence/heyma-18/acceptance-2026-11-14/README.md` retains
 deterministic fixture timelines and actual CLI/capture/processing results.
 Those synthetic acoustic labels do not establish recall on human meetings.
-The live path detects twice: if the authoritative, finalized recording no
-longer has a boundary, exit 3 releases that complete recording to `inbox/`
-without a cut; the capture has already stopped. Check the returned capture
+The live path detects twice. If the authoritative view has no boundary, exit 3
+releases it to `inbox/` only when completeness was proven; an unknown-stop view
+stays in `skipped/split/<rid>/` with `capture-recovery.json`. A post-finalize
+analysis, cut or manifest failure exits 2 and holds the view there too; stderr
+names the view, stop status, completeness, raw evidence and receipt, or says
+receipt creation failed. Inspect the receipt, retained raw evidence and any
+partial manifest before deciding whether to process; do not blindly submit
+leftover parts. The capture has already stopped. Check the returned capture
 state and `changes`, not just the exit code.
 
 Quality followup: the transcriber now writes to a unique private per-attempt

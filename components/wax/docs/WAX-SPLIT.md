@@ -28,8 +28,8 @@ active capture if one is recording, else the item the worker is processing; if
 both exist, or neither, it refuses and lists them (exit 2).
 
 Exit codes: `0` split done, boundary proposed (`--dry-run`) or already split;
-`2` refused or failed; **`3` no usable boundary** (nothing was cut, stopped,
-halted, moved or written).
+`2` refused or failed; **`3` no usable boundary**. An initial no-boundary
+result changes nothing; the authoritative second look can occur after stopping.
 
 ## Detection (waveform only)
 
@@ -64,7 +64,7 @@ halted, moved or written).
    through 100+ words of conversation, and every one of them had its "quiet" within 17 dB of `loud`; the
    synthetic overruns sit about 40 dB under it. A recording that fails the rule gets `quiet_not_quiet` (exit 3).
 
-Outcomes when there is no boundary (always exit 3, nothing touched):
+Outcomes when there is no boundary (always exit 3; the initial check touches nothing):
 
 | outcome reason | meaning |
 |---|---|
@@ -149,8 +149,16 @@ follow-ups for heyma-pm, not part of this command yet.
    and `complete_original`. Only a parent-observed exit 0 sets the latter true;
    a matching non-parent zombie with a nonzero wait status is refused.
 3. Detection is repeated on the finalized file (authoritative), then cut.
-   If that second look finds no boundary, the finalized recording is released to
-   `inbox/` as an ordinary recording and the outcome is `no_boundary`.
+   If no boundary remains, the outcome is `no_boundary` (exit 3): a proven
+   complete original is released to `inbox/`; an unknown-stop view remains held
+   at `skipped/split/<rid>/` with `capture-recovery.json`. Post-finalization
+   analysis, cut, hashing or manifest errors also leave the view held (exit 2),
+   with `outcome=split_failed_held`, stop status, completeness, raw-evidence and
+   receipt paths on stderr. The durable receipt records those fields and the
+   held path; if writing it fails, stderr says so and still names both paths.
+   Nothing is auto-queued. Inspect the receipt, raw evidence and any partial
+   split manifest before an operator decides whether to process the view; do not
+   assume it is complete or blindly submit leftover parts.
 
 ### Ambiguous submit: manual resolution without another handoff
 

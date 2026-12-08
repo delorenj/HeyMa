@@ -9,6 +9,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 import split_live_test as live
 import split_support as sup
 
@@ -71,6 +73,50 @@ def test_unknown_stop_retains_raw_evidence_and_reports_uncertainty():
         assert (evidence / live.paths.fin_path(live.RID).name).is_file()
         for name, content in before.items():
             assert (evidence/name).read_bytes() == content
+    finally:
+        case.doCleanups()
+
+
+@pytest.mark.parametrize('mode', ['analyze', 'cut', 'manifest', 'no_boundary', 'receipt'])
+def test_unknown_stop_post_finalize_cli_recovery(tmp_path, mode):
+    case = live.LiveCaptureTest('test_live_split_stops_finalizes_and_holds_without_restarting')
+    case.setUp()
+    try:
+        segdir = case.start_capture('meeting_overrun_quiet')
+        before = {p.name: p.read_bytes() for p in sorted(segdir.glob('*.ogg'))[:-1]}
+        recbytes = live.paths.rec_path(live.RID).read_bytes()
+        fault = tmp_path/'fault'; fault.mkdir()
+        (fault/'sitecustomize.py').write_text('''import os,sys\nsys.path.insert(0,os.environ["H18_SRC"])\nfrom wax import capture,split\nold=capture._await_exit\ndef unknown(*a,**kw):\n old(*a,**kw); return None\ndef fail(*a,**kw):\n raise RuntimeError("injected " + os.environ["H18_MODE"])\ncapture._await_exit=unknown\nmode=os.environ["H18_MODE"]\nif mode == "analyze": split.analyze_file=fail\nif mode == "cut": split.cut_parts=fail\nif mode == "manifest": split.write_manifest=fail\nif mode == "receipt":\n split.cut_parts=fail\n split._live_failure_receipt=fail\nif mode == "no_boundary":\n old_analyze=split.analyze_file\n def no_boundary(*a,**kw):\n  result=old_analyze(*a,**kw); result["found"]=False; return result\n split.analyze_file=no_boundary\n''')
+        env = dict(os.environ, WAX_ROOT=str(case.root), WAX_VAULT=str(case.root/'vault'), TRANSCRIPTS=str(case.root/'vault'), PYTHONPATH=str(fault), H18_SRC=str(COMP/'src'), H18_MODE=mode, PYTHONDONTWRITEBYTECODE='1')
+        result = subprocess.run([sys.executable, str(CLI), '--json', 'split', live.RID, '--min-quiet-s', '30', '--tail-slack-s', '10', '--min-active-s', '20', '--pad-s', '2'], env=env, capture_output=True, text=True, timeout=90)
+        hold = case.root/'skipped/split'/live.RID
+        evidence = case.root/'recovered/orphans'/live.RID
+        final = hold/'meeting-live.ogg'
+        assert final.is_file() and not list((case.root/'inbox').glob('*.ogg'))
+        assert (evidence/live.paths.rec_path(live.RID).name).read_bytes() == recbytes
+        for name, content in before.items(): assert (evidence/name).read_bytes() == content
+        for p in (live.paths.stop_path(live.RID), live.paths.fin_path(live.RID)): assert (evidence/p.name).is_file()
+        if mode == 'no_boundary':
+            assert result.returncode == 3, result.stderr
+            report = json.loads(result.stdout)
+            assert report['outcome'] == 'no_boundary'
+            assert report['capture']['encoder_stop'] == 'unknown'
+            assert report['capture']['complete_original'] is False
+            assert report['capture']['raw_evidence'] == str(evidence)
+            assert report['capture']['receipt'] == str(hold/'capture-recovery.json')
+            outcome = 'no_boundary_held'
+        else:
+            assert result.returncode == 2, result.stdout + result.stderr
+            for text in ('outcome=split_failed_held', 'encoder_stop=unknown', 'complete_original=false', str(final), str(evidence)):
+                assert text in result.stderr
+            outcome = 'split_failed_held'
+        if mode == 'receipt':
+            assert 'receipt=unavailable' in result.stderr
+        else:
+            receipt = json.loads((hold/'capture-recovery.json').read_text())
+            assert receipt['outcome'] == outcome
+            assert receipt['encoder_stop'] == 'unknown' and receipt['complete_original'] is False
+            assert receipt['raw_evidence'] == str(evidence) and receipt['unsplit'] == str(final)
     finally:
         case.doCleanups()
 

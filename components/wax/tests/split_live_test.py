@@ -185,19 +185,18 @@ class LiveCaptureTest(unittest.TestCase):
         self.assertFalse(split.split_root().exists())
         self.assertEqual(list(paths.INBOX.iterdir()), [])
 
-    def test_a_failure_after_the_stop_releases_the_recording_to_the_inbox(self):
-        # capture.stop has already finalized the file into the hold; a cut failure must not orphan it there.
+    def test_a_failure_after_the_stop_holds_the_recording_with_receipt(self):
         self.start_capture("meeting_overrun_quiet")
         with unittest.mock.patch.object(split, "cut_parts", side_effect=split.SplitError("injected cut failure")):
             with self.assertRaises(split.SplitError) as ctx:
                 split.run(RID, PARAMS, halt_timeout_s=30)
         self.assertIn("injected cut failure", str(ctx.exception))
         self.assertNotEqual(self.stream()["state"], "recording")
-        released = list(paths.INBOX.iterdir())
-        self.assertEqual([p.name for p in released], ["meeting-live.ogg"], "the unsplit recording is queued, not stranded")
-        self.assertIn(str(released[0]), str(ctx.exception), "the error names where the audio is")
-        self.assertFalse((split.split_root() / RID / "meeting-live.ogg").exists())
-        self.assertGreater(split._probe(released[0]), sup.fixture_info("meeting_overrun_quiet")["seconds"])
+        self.assertEqual(list(paths.INBOX.iterdir()), [])
+        held = split.split_root() / RID / "meeting-live.ogg"
+        self.assertIn(str(held), str(ctx.exception))
+        self.assertEqual(json.loads((held.parent / "capture-recovery.json").read_text())["outcome"], "split_failed_held")
+        self.assertGreater(split._probe(held), sup.fixture_info("meeting_overrun_quiet")["seconds"])
 
     def test_no_target_means_the_active_capture(self):
         self.start_capture("meeting_overrun_quiet")
