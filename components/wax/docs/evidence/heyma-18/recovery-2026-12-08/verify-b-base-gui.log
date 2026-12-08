@@ -1,0 +1,78 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________ test_actual_isolated_linux_settings_walkthrough ________________
+
+tmp_path = PosixPath('/tmp/tmp/pytest-of-root/pytest-0/test_actual_isolated_linux_set0')
+
+    def test_actual_isolated_linux_settings_walkthrough(tmp_path):
+        import shutil
+        if not shutil.which("xvfb-run") or not shutil.which("dbus-run-session"):
+            pytest.skip("Linux GUI regression requires Xvfb and DBus")
+        common = Path(subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "--git-common-dir"], text=True).strip())
+        vinyl = common.parent / "components/vinyl"
+        gitlink = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD:components/vinyl"], text=True).strip()
+        legacy = tmp_path / "pinned-vinyl"
+        for rel in ("bin/vinyl-settings", "vinyl/settings_control.py", "vinyl/__init__.py",
+                    "packaging/install-settings.sh", "packaging/icons/heyma-logo.png"):
+            result = subprocess.run(["git", "-C", str(vinyl), "show", gitlink + ":" + rel], capture_output=True)
+            if result.returncode:
+                pytest.skip("Exact Vinyl gitlink objects unavailable for read-only legacy regression")
+            target = legacy / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(result.stdout)
+        home = tmp_path / "home"
+        home.mkdir()
+        runtime = tmp_path / "runtime"
+        runtime.mkdir(mode=0o700)
+        stubs = tmp_path / "bin"
+        stubs.mkdir()
+        (stubs / "systemctl").write_text("#!/bin/sh\nprintf 'disabled\\n'\nexit 0\n")
+        (stubs / "systemctl").chmod(0o755)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(
+            ("WAX_", "VINYL_", "HEYMA_", "XDG_", "DBUS_", "PYTHON", "VIRTUAL_ENV", "DISPLAY", "WAYLAND_DISPLAY"))}
+        env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_DATA_HOME=str(home / ".local/share"),
+                   XDG_CACHE_HOME=str(home / ".cache"), XDG_STATE_HOME=str(home / ".local/state"),
+                   XDG_RUNTIME_DIR=str(runtime), XDG_CURRENT_DESKTOP="GNOME", GSETTINGS_BACKEND="keyfile",
+                   GTK_A11Y="none", PATH=str(stubs) + ":/usr/bin:/bin", WAX_ROOT=str(home / "wax"),
+                   WAX_VAULT=str(home / "vault"), WAX_EVENTS="off", WAX_CONTACTS="off", WAX_TRANSCRIPTS="0",
+                   WAX_HARVEST_DIR="off", HEYMA_PHONOGRAPH_URL="http://127.0.0.1:1/fixture",
+                   HEYMA32_LEGACY=str(legacy / "bin/vinyl-settings"), PYTHONDONTWRITEBYTECODE="1")
+        installed = subprocess.run(["/bin/bash", str(legacy / "packaging/install-settings.sh")],
+                                   env=env, capture_output=True, text=True, timeout=15)
+        assert installed.returncode == 0, installed.stderr
+        old_launcher = home / ".local/bin/vinyl-settings"
+        assert str(legacy / "bin/vinyl-settings") in old_launcher.read_text()
+        migrated = subprocess.run(["/usr/bin/python3", str(ROOT / "components/wax/deploy/install-desktop-entry")],
+                                  env=env, capture_output=True, text=True, timeout=15)
+        assert migrated.returncode == 0, migrated.stderr
+        assert "--page vinyl" in old_launcher.read_text()
+        assert str(legacy / "bin/vinyl-settings") in old_launcher.with_name("vinyl-settings.pre-heyma32").read_text()
+        result = subprocess.run(["xvfb-run", "-a", "dbus-run-session", "--", "/usr/bin/python3",
+                                 str(Path(__file__).with_name("heyma32_gui_fixture.py"))],
+                                env=env, capture_output=True, text=True, timeout=70)
+>       assert result.returncode == 0, result.stdout + "\n" + result.stderr
+E       AssertionError: {"error": "AssertionError: timeout stage 7", "hotkey_persistence_stored_command_dedup": true, "live_status_error_dirty_draft_fresh_clipboard": true, "watch_automatic_worker_parity": true}
+E         
+E         libEGL warning: DRI3 error: Could not get DRI3 device
+E         libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+E         Traceback (most recent call last):
+E           File "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18base-verify-b/base/components/wax/tests/heyma32_gui_fixture.py", line 124, in drive
+E             return self.step()
+E                    ~~~~~~~~~^^
+E           File "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18base-verify-b/base/components/wax/tests/heyma32_gui_fixture.py", line 132, in step
+E             assert time.monotonic() < self.deadline, f"timeout stage {self.stage}"
+E                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E         AssertionError: timeout stage 7
+E         Traceback (most recent call last):
+E           File "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18base-verify-b/base/components/wax/tests/heyma32_gui_fixture.py", line 277, in <module>
+E             assert rc == 0 and "error" not in results and len(windows) == 1, results
+E                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E         AssertionError: {'watch_automatic_worker_parity': True, 'hotkey_persistence_stored_command_dedup': True, 'live_status_error_dirty_draft_fresh_clipboard': True, 'error': 'AssertionError: timeout stage 7'}
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['xvfb-run', '-a', 'dbus-run-session', '--', '/usr/bin/python3', '/home/delorenj/.hermes/profile...p\': True, \'live_status_error_dirty_draft_fresh_clipboard\': True, \'error\': \'AssertionError: timeout stage 7\'}\n').returncode
+
+tests/heyma32_regression_test.py:92: AssertionError
+=========================== short test summary info ============================
+FAILED tests/heyma32_regression_test.py::test_actual_isolated_linux_settings_walkthrough
+1 failed in 26.15s
