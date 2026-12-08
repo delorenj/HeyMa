@@ -160,6 +160,17 @@ follow-ups for heyma-pm, not part of this command yet.
    split manifest before an operator decides whether to process the view; do not
    assume it is complete or blindly submit leftover parts.
 
+### Submission failure after a live split
+
+A failed `--submit` or `wax split submit` can follow an actual handoff. The
+error identifies the split and manifest, and for a live capture reports the
+encoder stop, completeness and raw-evidence path. The manifest can still say
+`held` while its `submit_intent` names an already handed-off inode: inspect
+manifest/receipt, inbox, anchor and ledger before acting; **do not blindly
+resubmit**. See the ambiguous handoff procedure below. Unknown stop status does
+not forbid explicitly requested submission, but the resulting parts may derive
+from an incomplete view.
+
 ### Ambiguous submit: manual resolution without another handoff
 
 A completed duplicate may be parked by the worker under `archive/duplicates/`

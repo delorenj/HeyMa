@@ -121,6 +121,53 @@ def test_unknown_stop_post_finalize_cli_recovery(tmp_path, mode):
         case.doCleanups()
 
 
+@pytest.mark.parametrize('mode', ['before', 'after', 'direct_after'])
+def test_unknown_live_submit_cli_failure_discloses_handoff(tmp_path, mode):
+    case = live.LiveCaptureTest('test_live_split_stops_finalizes_and_holds_without_restarting')
+    case.setUp()
+    try:
+        segdir = case.start_capture('meeting_overrun_quiet')
+        before = {p.name: p.read_bytes() for p in sorted(segdir.glob('*.ogg'))[:-1]}
+        recbytes = live.paths.rec_path(live.RID).read_bytes()
+        fault = tmp_path/'fault'; fault.mkdir()
+        (fault/'sitecustomize.py').write_text('''import os,sys\nsys.path.insert(0,os.environ["H18_SRC"])\nfrom wax import capture,split,rename\noldwait=capture._await_exit\ndef unknown(*a,**kw): oldwait(*a,**kw); return None\ncapture._await_exit=unknown\ndef fail(*a,**kw): raise RuntimeError("injected-submit-"+os.environ["H18_MODE"])\nif os.environ["H18_MODE"]=="before": split.submit=fail\nelse:\n old=rename.move_noclobber\n def move(src,dst,*a,**kw):\n  result=old(src,dst,*a,**kw)\n  if str(src).endswith(".submitting"): fail()\n  return result\n rename.move_noclobber=move\n''')
+        env = dict(os.environ, WAX_ROOT=str(case.root), WAX_VAULT=str(case.root/'vault'), TRANSCRIPTS=str(case.root/'vault'), PYTHONPATH=str(fault), H18_SRC=str(COMP/'src'), H18_MODE=mode, PYTHONDONTWRITEBYTECODE='1')
+        cli = [sys.executable, str(CLI), '--json', 'split']
+        split_args = [live.RID, '--min-quiet-s', '30', '--tail-slack-s', '10', '--min-active-s', '20', '--pad-s', '2']
+        clean = {k: v for k, v in env.items() if k not in ('PYTHONPATH', 'H18_SRC', 'H18_MODE')}
+        if mode == 'direct_after':
+            initial = subprocess.run(cli + split_args, env=env, capture_output=True, text=True, timeout=90)
+            assert initial.returncode == 0, initial.stderr
+            result = subprocess.run(cli + ['submit', live.RID, '1'], env=env, capture_output=True, text=True, timeout=90)
+        else:
+            result = subprocess.run(cli + split_args + ['--submit', '1'], env=env, capture_output=True, text=True, timeout=90)
+        hold = case.root/'skipped/split'/live.RID
+        manifest = hold/'split.json'
+        evidence = case.root/'recovered/orphans'/live.RID
+        assert result.returncode == 2 and not result.stdout, (result.stdout, result.stderr)
+        for text in (live.RID, str(manifest), 'encoder_stop=unknown', 'complete_original=false', str(evidence), 'handoff may already have occurred', 'inspect manifest/receipt', 'do not blindly resubmit'):
+            assert text in result.stderr
+        assert (evidence/live.paths.rec_path(live.RID).name).read_bytes() == recbytes
+        for name, content in before.items(): assert (evidence/name).read_bytes() == content
+        for p in (live.paths.stop_path(live.RID), live.paths.fin_path(live.RID)): assert (evidence/p.name).is_file()
+        doc = json.loads(manifest.read_text())
+        assert doc['source']['encoder_stop'] == 'unknown' and doc['source']['complete_original'] is False
+        assert doc['source']['raw_evidence'] == str(evidence)
+        part = doc['segments'][0]
+        inbox = list((case.root/'inbox').glob('*.ogg'))
+        assert part['state'] == 'held'
+        if mode == 'before':
+            assert not inbox and not part.get('submit_intent')
+        else:
+            assert len(inbox) == 1 and part['submit_intent']['path'] == str(inbox[0])
+            retry = subprocess.run(cli + ['submit', live.RID, '1'], env=clean, capture_output=True, text=True, timeout=40)
+            assert retry.returncode == 0, retry.stderr
+            assert len(list((case.root/'inbox').glob('*.ogg'))) == 1
+            assert json.loads(manifest.read_text())['segments'][0]['state'] == 'submitted'
+    finally:
+        case.doCleanups()
+
+
 def test_registered_direct_transcriber_settles_and_preserves_late_output(tmp_path):
     root = tmp_path/'root'; (root/'inbox').mkdir(parents=True)
     audio = root/'inbox'/'meeting.ogg'; shutil.copy2(sup.fixture_ogg('meeting_overrun_quiet'), audio)

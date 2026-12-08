@@ -471,7 +471,11 @@ def run(target: Optional[str], params: Params, *, dry_run: bool = False, submit_
     else:
         report = _run_item(source, params, dry_run, halt_timeout_s, force)
     if submit_parts and report["outcome"] in ("split", "already_split"):
-        report["submitted"] = submit(report["split_id"], submit_parts)
+        try:
+            report["submitted"] = submit(report["split_id"], submit_parts)
+        except Exception as exc:
+            cause = exc.original if isinstance(exc, SubmitError) else exc
+            raise _submit_error(report["split_id"], cause, report.get("capture"), report.get("manifest")) from exc
     return report
 
 
@@ -681,16 +685,48 @@ def _sync_dir(path: Path) -> None:
         os.close(fd)
 
 
+class SubmitError(SplitError):
+    """Submission failed with handoff and provenance context."""
+
+    def __init__(self, message: str, original: Exception):
+        super().__init__(message)
+        self.original = original
+
+
+def _submit_error(split_id: str, exc: Exception, capture_info: Optional[dict[str, Any]] = None,
+                  manifest_path: Optional[str] = None) -> SubmitError:
+    """Disclose durable split provenance without guessing whether a handoff happened."""
+    manifest = Path(manifest_path) if manifest_path else split_root() / split_id / "split.json"
+    info = capture_info or {}
+    try:
+        doc = sentinel.read_json(manifest) or {}
+        source = doc.get("source") or {}
+        info = {**source, **info}
+    except Exception:
+        pass  # Report the original failure and manifest path even if it cannot be read.
+    provenance = ""
+    if info.get("encoder_stop") is not None:
+        provenance = (f"; encoder_stop={info['encoder_stop']}; "
+                      f"complete_original={str(info.get('complete_original')).lower()}; "
+                      f"raw_evidence={info.get('raw_evidence')}")
+    return SubmitError(f"split {split_id} submit failed ({exc}); manifest={manifest}{provenance}; "
+                       "handoff may already have occurred; inspect manifest/receipt and inbox/ledger; "
+                       "do not blindly resubmit", exc)
+
+
 def submit(split_id: str, which: tuple[str, ...]) -> dict[str, Any]:
     """Copy held parts into inbox/ so the normal path (S3 backup verified, then transcription) takes over.
 
     A part is copied under a hidden temp name (the inbox scan ignores dot files), verified by
     sha256, then renamed in atomically without clobbering. Submitting a part twice does nothing.
     """
-    manifest, _ = _load(split_id)
-    with open(manifest.parent / ".submit.lock", "a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        return _submit_locked(split_id, which)
+    try:
+        manifest, _ = _load(split_id)
+        with open(manifest.parent / ".submit.lock", "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            return _submit_locked(split_id, which)
+    except Exception as exc:
+        raise _submit_error(split_id, exc) from exc
 
 
 def _submit_locked(split_id: str, which: tuple[str, ...]) -> dict[str, Any]:
