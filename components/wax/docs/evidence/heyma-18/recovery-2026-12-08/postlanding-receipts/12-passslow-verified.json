@@ -1,0 +1,123 @@
+{
+  "before": [
+    {
+      "item_id": "fd5b506bfc0d8709",
+      "sha256": "fd5b506bfc0d870924c06ca2108eb6f83ee8deab3536c8f2f22e676b143f243f",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/inbox/passslow-meeting.ogg",
+      "orig_name": "passslow-meeting.ogg",
+      "bytes": 7454778,
+      "duration_s": 2135.0065,
+      "origin": "inbox",
+      "audio_mean_db": -31.0,
+      "audio_max_db": -10.7,
+      "audio_gain_db": null,
+      "state": "transcribed",
+      "first_seen": "2026-12-08T20:40:01.877Z",
+      "updated_at": "2026-12-08T20:40:10.911Z",
+      "duplicate_of_call_session_id": null,
+      "twin_of_recording_key": null
+    }
+  ],
+  "child_owner": {
+    "pid": 2241,
+    "ppid": 803,
+    "state": "S",
+    "starttick": "578350",
+    "argv": "/bin/bash /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/fx-stamp /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/vault/20261208-154001-passslow-meeting.md "
+  },
+  "child_after": {
+    "pid": 2241,
+    "exited": true
+  },
+  "after": [
+    {
+      "item_id": "fd5b506bfc0d8709",
+      "sha256": "fd5b506bfc0d870924c06ca2108eb6f83ee8deab3536c8f2f22e676b143f243f",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/skipped/split/20261208-204012-fd5b506b/passslow-meeting.ogg",
+      "orig_name": "passslow-meeting.ogg",
+      "bytes": 7454778,
+      "duration_s": 2135.0065,
+      "origin": "inbox",
+      "audio_mean_db": -31.0,
+      "audio_max_db": -10.7,
+      "audio_gain_db": null,
+      "state": "skipped",
+      "first_seen": "2026-12-08T20:40:01.877Z",
+      "updated_at": "2026-12-08T20:40:13.573Z",
+      "duplicate_of_call_session_id": null,
+      "twin_of_recording_key": null
+    }
+  ],
+  "fence": [
+    {
+      "item_id": "fd5b506bfc0d8709",
+      "split_id": "20261208-204012-fd5b506b",
+      "reason": "split",
+      "created_at": "2026-12-08T20:40:12.914Z"
+    }
+  ],
+  "passes": [
+    {
+      "item_id": "fd5b506bfc0d8709",
+      "ep_slug": "fx-stamp",
+      "version": 1,
+      "state": "skipped",
+      "attempt": 1,
+      "command_id": null,
+      "updated_at": "2026-12-08T20:40:12.916Z",
+      "detail": "item halted by wax split while the pass ran",
+      "reason_code": "item_split",
+      "result": "{}",
+      "definition_id": "aff5bcb7d5661610ad13947d28db9115de2f93fe0fd641b3b224039b771ce3cd",
+      "exhausted_at": null
+    }
+  ],
+  "transitions": [
+    {
+      "seq": 22,
+      "machine": "item",
+      "subject": "fd5b506bfc0d8709",
+      "from_state": null,
+      "to_state": "pending",
+      "cause_code": "discovered",
+      "evidence": "origin=inbox path=/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/inbox/passslow-meeting.ogg",
+      "at": "2026-12-08T20:40:01.877Z",
+      "generation": 3
+    },
+    {
+      "seq": 23,
+      "machine": "item",
+      "subject": "fd5b506bfc0d8709",
+      "from_state": "pending",
+      "to_state": "archived",
+      "cause_code": "s3_verified",
+      "evidence": "2026-12-08/fd5b506bfc0d-passslow-meeting.ogg (7454778 B, size+md5)",
+      "at": "2026-12-08T20:40:06.062Z",
+      "generation": 3
+    },
+    {
+      "seq": 24,
+      "machine": "item",
+      "subject": "fd5b506bfc0d8709",
+      "from_state": "archived",
+      "to_state": "transcribed",
+      "cause_code": "gate_passed",
+      "evidence": "ratio=1.0 -> 20261208-154001-passslow-meeting.md",
+      "at": "2026-12-08T20:40:10.912Z",
+      "generation": 3
+    },
+    {
+      "seq": 25,
+      "machine": "item",
+      "subject": "fd5b506bfc0d8709",
+      "from_state": "transcribed",
+      "to_state": "skipped",
+      "cause_code": "split",
+      "evidence": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/skipped/split/20261208-204012-fd5b506b/split.json",
+      "at": "2026-12-08T20:40:13.573Z",
+      "generation": 3
+    }
+  ],
+  "original_sha256": "fd5b506bfc0d870924c06ca2108eb6f83ee8deab3536c8f2f22e676b143f243f",
+  "all_assertions": "passed"
+}

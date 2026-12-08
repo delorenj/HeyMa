@@ -1,0 +1,115 @@
+{
+  "encoder_after": {
+    "pid": 2490,
+    "exited": true
+  },
+  "manifest": {
+    "created_at": "2026-12-08T20:41:38.235Z",
+    "detection": {
+      "boundary": {
+        "active_before_s": 465,
+        "cut_s": 640.0,
+        "quiet_end_s": 1522,
+        "quiet_length_s": 887,
+        "quiet_start_s": 635
+      },
+      "duration_s": 1521.313,
+      "params": {
+        "blip_s": 3.0,
+        "floor_dbfs": -60.0,
+        "margin_db": 10.0,
+        "min_active_s": 30.0,
+        "min_drop_db": 20.0,
+        "min_quiet_s": 300.0,
+        "min_range_db": 12.0,
+        "pad_s": 5.0,
+        "tail_slack_s": 60.0
+      },
+      "quiet_runs": [
+        {
+          "end_s": 1522,
+          "length_s": 887,
+          "start_s": 635
+        },
+        {
+          "end_s": 405,
+          "length_s": 90,
+          "start_s": 315
+        },
+        {
+          "end_s": 165,
+          "length_s": 45,
+          "start_s": 120
+        },
+        {
+          "end_s": 575,
+          "length_s": 30,
+          "start_s": 545
+        }
+      ],
+      "stats": {
+        "active_s": 465,
+        "blocks": 1522,
+        "loud_db": -19.6,
+        "noise_floor_db": -62.6,
+        "quiet_drop_db": 41.6,
+        "quiet_median_db": -61.3,
+        "threshold_db": -52.6
+      }
+    },
+    "method": "waveform-rms",
+    "origin": "live-capture",
+    "original_path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/skipped/split/20261208-154013-2a14fb/20261208-154013-acceptance-live.ogg",
+    "original_settled": true,
+    "schema": 1,
+    "segments": [
+      {
+        "bytes": 2719083,
+        "duration_s": 640.01,
+        "end_s": 640.0,
+        "file": "20261208-154013-acceptance-live-part1of2.ogg",
+        "index": 1,
+        "item_id": "a1255c4380bf611f",
+        "kind": "active",
+        "mtime": 1796761615.6890392,
+        "sha256": "a1255c4380bf611fcc1b4ab3deee84f05e912ffc71107e4e1e72deb8b26210ee",
+        "start_s": 0.0,
+        "state": "held",
+        "submitted_as": null,
+        "submitted_at": null
+      },
+      {
+        "bytes": 3259203,
+        "duration_s": 882.308,
+        "end_s": 1521.313,
+        "file": "20261208-154013-acceptance-live-part2of2.ogg",
+        "index": 2,
+        "item_id": "a34e7e00dd441152",
+        "kind": "quiet-tail",
+        "mtime": 1796762497.0020392,
+        "sha256": "a34e7e00dd4411521769328e8d109b2056d9f991c425cacdaf0ef29395d072ff",
+        "start_s": 640.0,
+        "state": "held",
+        "submitted_as": null,
+        "submitted_at": null
+      }
+    ],
+    "source": {
+      "bytes": 5975909,
+      "complete_original": false,
+      "device_source": "heyma-validate-stub-source",
+      "duration_s": 1521.313,
+      "encoder_stop": "unknown",
+      "kind": "capture",
+      "orig_name": "20261208-154013-acceptance-live.ogg",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/skipped/split/20261208-154013-2a14fb/20261208-154013-acceptance-live.ogg",
+      "raw_evidence": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/recovered/orphans/20261208-154013-2a14fb",
+      "rid": "20261208-154013-2a14fb",
+      "sha256": "a6c5b8a268943d8163714bf06e1ae4e62d275d4e8b68d7171771a32bdfc6374a",
+      "started_at": "2026-12-08T20:40:13.753Z"
+    },
+    "split_id": "20261208-154013-2a14fb"
+  },
+  "capture_not_restarted": true,
+  "all_assertions": "passed"
+}

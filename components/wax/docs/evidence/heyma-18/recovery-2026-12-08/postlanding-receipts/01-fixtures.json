@@ -1,0 +1,134 @@
+{
+  "meeting_overrun_quiet": {
+    "name": "meeting_overrun_quiet",
+    "file": "meeting_overrun_quiet.ogg",
+    "scale": 1.0,
+    "seconds": 2135.0,
+    "timeline": [
+      [
+        "talk",
+        120.0
+      ],
+      [
+        "pause",
+        45.0
+      ],
+      [
+        "talk",
+        150.0
+      ],
+      [
+        "pause",
+        90.0
+      ],
+      [
+        "talk",
+        140.0
+      ],
+      [
+        "pause",
+        30.0
+      ],
+      [
+        "talk",
+        60.0
+      ],
+      [
+        "quiet",
+        1500.0
+      ]
+    ],
+    "room_dbfs": -62.0,
+    "speech_dbfs": -24.0,
+    "overrun_at_s": 635.0,
+    "bytes": 7454754,
+    "format": "ogg/opus mono 48000 Hz 32k (as captured by wax)",
+    "seed": 18,
+    "sha256": "3fb1e373987f1a394ffb9fe491f3c2e916e9334105822337f3e8f8e70c6c3939"
+  },
+  "continuous_activity": {
+    "name": "continuous_activity",
+    "file": "continuous_activity.ogg",
+    "scale": 1.0,
+    "seconds": 1800.0,
+    "timeline": [
+      [
+        "talk",
+        1800.0
+      ]
+    ],
+    "room_dbfs": -62.0,
+    "speech_dbfs": -24.0,
+    "overrun_at_s": null,
+    "bytes": 7473131,
+    "format": "ogg/opus mono 48000 Hz 32k (as captured by wax)",
+    "seed": 18,
+    "sha256": "f5f2f5a379944e3cb4e1cb39e152d999816ab1d3a78b6b2bc10e33ea507aeb5c"
+  },
+  "all_quiet": {
+    "name": "all_quiet",
+    "file": "all_quiet.ogg",
+    "scale": 1.0,
+    "seconds": 1800.0,
+    "timeline": [
+      [
+        "quiet",
+        1800.0
+      ]
+    ],
+    "room_dbfs": -66.0,
+    "speech_dbfs": -24.0,
+    "overrun_at_s": null,
+    "bytes": 6319575,
+    "format": "ogg/opus mono 48000 Hz 32k (as captured by wax)",
+    "seed": 18,
+    "sha256": "3b11c02b1c5c52adc9c5967f8cca897d7366d98eec4801b9430602bf725f15b4"
+  },
+  "meeting_with_pauses": {
+    "name": "meeting_with_pauses",
+    "file": "meeting_with_pauses.ogg",
+    "scale": 1.0,
+    "seconds": 675.0,
+    "timeline": [
+      [
+        "talk",
+        120.0
+      ],
+      [
+        "pause",
+        45.0
+      ],
+      [
+        "talk",
+        150.0
+      ],
+      [
+        "pause",
+        90.0
+      ],
+      [
+        "talk",
+        140.0
+      ],
+      [
+        "pause",
+        30.0
+      ],
+      [
+        "talk",
+        60.0
+      ],
+      [
+        "quiet",
+        40.0
+      ]
+    ],
+    "room_dbfs": -62.0,
+    "speech_dbfs": -24.0,
+    "overrun_at_s": null,
+    "bytes": 2661358,
+    "format": "ogg/opus mono 48000 Hz 32k (as captured by wax)",
+    "seed": 18,
+    "sha256": "a7328f8c6b6f5e24562fad8b7b0296cb092d6be7c242365749918f07dddafb65"
+  }
+}

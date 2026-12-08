@@ -1,0 +1,6 @@
+{
+  "command": "/home/delorenj/.local/share/mise/installs/python/3.12/bin/python3 /home/delorenj/HeyMa/components/wax/bin/wax --json pipeline enable",
+  "exit": 0,
+  "stdout": "{\n  \"enabled\": true\n}\n",
+  "stderr": ""
+}

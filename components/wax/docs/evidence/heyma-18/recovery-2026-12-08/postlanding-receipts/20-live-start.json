@@ -1,0 +1,6 @@
+{
+  "command": "/home/delorenj/.local/share/mise/installs/python/3.12/bin/python3 /home/delorenj/HeyMa/components/wax/bin/wax --json rec start --label acceptance-live",
+  "exit": 0,
+  "stdout": "{\n  \"pid\": 2490,\n  \"source\": \"heyma-validate-stub-source\",\n  \"started\": \"20261208-154013-2a14fb\",\n  \"target\": \"20261208-154013-acceptance-live.ogg\"\n}\n",
+  "stderr": ""
+}

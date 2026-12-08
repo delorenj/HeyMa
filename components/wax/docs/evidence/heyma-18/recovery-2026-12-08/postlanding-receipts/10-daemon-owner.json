@@ -1,0 +1,15 @@
+{
+  "daemon": {
+    "pid": 803,
+    "ppid": 2,
+    "state": "S",
+    "starttick": "574808",
+    "argv": "/home/delorenj/.local/share/mise/installs/python/3.12/bin/python3 /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/launch-waxd.py "
+  },
+  "advertisement": {
+    "capabilities": [
+      "item-fence/1"
+    ],
+    "pid": 803
+  }
+}

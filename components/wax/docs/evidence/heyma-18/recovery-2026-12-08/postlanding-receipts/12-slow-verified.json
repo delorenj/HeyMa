@@ -1,0 +1,97 @@
+{
+  "before": [
+    {
+      "item_id": "d2eddf2ea9e54c0a",
+      "sha256": "d2eddf2ea9e54c0a6227632dec9a54f9d88891956bcc0f0e7ca8b7423a1a2ec5",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/inbox/slow-meeting.ogg",
+      "orig_name": "slow-meeting.ogg",
+      "bytes": 7454774,
+      "duration_s": 2135.0065,
+      "origin": "inbox",
+      "audio_mean_db": -31.0,
+      "audio_max_db": -10.7,
+      "audio_gain_db": null,
+      "state": "archived",
+      "first_seen": "2026-12-08T20:39:36.592Z",
+      "updated_at": "2026-12-08T20:39:40.769Z",
+      "duplicate_of_call_session_id": null,
+      "twin_of_recording_key": null
+    }
+  ],
+  "child_owner": {
+    "pid": 1002,
+    "ppid": 803,
+    "state": "S",
+    "starttick": "575455",
+    "argv": "/bin/bash /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/fake-transcribe /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/inbox/slow-meeting.ogg --no-diarization --asr-output /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/var/logs/d2eddf2ea9e54c0a/asr.json --output /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/var/logs/d2eddf2ea9e54c0a/output-5s3t9tcd/transcript.md "
+  },
+  "child_after": {
+    "pid": 1002,
+    "exited": true
+  },
+  "after": [
+    {
+      "item_id": "d2eddf2ea9e54c0a",
+      "sha256": "d2eddf2ea9e54c0a6227632dec9a54f9d88891956bcc0f0e7ca8b7423a1a2ec5",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/skipped/split/20261208-203944-d2eddf2e/slow-meeting.ogg",
+      "orig_name": "slow-meeting.ogg",
+      "bytes": 7454774,
+      "duration_s": 2135.0065,
+      "origin": "inbox",
+      "audio_mean_db": -31.0,
+      "audio_max_db": -10.7,
+      "audio_gain_db": null,
+      "state": "skipped",
+      "first_seen": "2026-12-08T20:39:36.592Z",
+      "updated_at": "2026-12-08T20:39:45.087Z",
+      "duplicate_of_call_session_id": null,
+      "twin_of_recording_key": null
+    }
+  ],
+  "fence": [
+    {
+      "item_id": "d2eddf2ea9e54c0a",
+      "split_id": "20261208-203944-d2eddf2e",
+      "reason": "split",
+      "created_at": "2026-12-08T20:39:44.574Z"
+    }
+  ],
+  "passes": [],
+  "transitions": [
+    {
+      "seq": 11,
+      "machine": "item",
+      "subject": "d2eddf2ea9e54c0a",
+      "from_state": null,
+      "to_state": "pending",
+      "cause_code": "discovered",
+      "evidence": "origin=inbox path=/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/inbox/slow-meeting.ogg",
+      "at": "2026-12-08T20:39:36.592Z",
+      "generation": 2
+    },
+    {
+      "seq": 13,
+      "machine": "item",
+      "subject": "d2eddf2ea9e54c0a",
+      "from_state": "pending",
+      "to_state": "archived",
+      "cause_code": "s3_verified",
+      "evidence": "2026-12-08/d2eddf2ea9e5-slow-meeting.ogg (7454774 B, size+md5)",
+      "at": "2026-12-08T20:39:40.726Z",
+      "generation": 3
+    },
+    {
+      "seq": 16,
+      "machine": "item",
+      "subject": "d2eddf2ea9e54c0a",
+      "from_state": "archived",
+      "to_state": "skipped",
+      "cause_code": "split",
+      "evidence": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18verify-b/landingacceptance/integration/root/skipped/split/20261208-203944-d2eddf2e/split.json",
+      "at": "2026-12-08T20:39:45.087Z",
+      "generation": 3
+    }
+  ],
+  "original_sha256": "d2eddf2ea9e54c0a6227632dec9a54f9d88891956bcc0f0e7ca8b7423a1a2ec5",
+  "all_assertions": "passed"
+}
