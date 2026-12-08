@@ -16,7 +16,7 @@ import unittest.mock
 from pathlib import Path
 
 import split_support as sup
-from wax import ledger, paths, procutil, sentinel, split, state
+from wax import capture, ledger, paths, procutil, sentinel, split, state
 
 PARAMS = split.Params(**sup.SCALED)
 RID = "20261113-120000-abc123"
@@ -114,6 +114,54 @@ class LiveCaptureTest(unittest.TestCase):
         # not restarted: no new rec.json, no encoder, nothing recording
         self.assertNotEqual(self.stream()["state"], "recording")
         self.assertIsNotNone(self.encoder.poll(), "and no encoder is running")
+
+    def test_live_invalid_segment_retains_every_byte_and_fails_closed(self):
+        segdir = self.start_capture("meeting_overrun_quiet")
+        damaged = segdir / "seg-99999.ogg"
+        marker = b"irreplaceable-damaged-segment-HEYMA18"
+        damaged.write_bytes(marker)
+        with self.assertRaises(capture.CaptureError):
+            split.run(RID, PARAMS, halt_timeout_s=30)
+        self.assertEqual(damaged.read_bytes(), marker)
+        self.assertFalse((split.split_root() / RID / "split.json").exists())
+        self.assertEqual(list(paths.INBOX.iterdir()), [])
+
+    def test_cli_live_invalid_tail_preserves_segments(self):
+        segdir = self.start_capture("meeting_overrun_quiet")
+        damaged = segdir / "seg-99999.ogg"
+        marker = b"damaged cli capture must survive"
+        damaged.write_bytes(marker)
+        before = {p.name: p.read_bytes() for p in segdir.glob("seg-*.ogg") if p.name != "seg-99999.ogg"}
+        result = sup.cli(self.root, "--json", "split", RID, "--min-quiet-s", "30",
+                         "--tail-slack-s", "10", "--min-active-s", "20", "--pad-s", "2")
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertEqual(damaged.read_bytes(), marker)
+        # The final active encoder segment can grow until the stop; all closed files remain intact.
+        for name, content in list(sorted(before.items()))[:-1]:
+            self.assertEqual((segdir / name).read_bytes(), content)
+        self.assertFalse((self.root / "skipped/split" / RID / "split.json").exists())
+        self.assertFalse(list((self.root / "inbox").glob("*.ogg")))
+
+    def test_empty_tail_is_not_discarded_and_salvage_keeps_evidence(self):
+        segdir = self.start_capture("meeting_overrun_quiet")
+        empty = segdir / "seg-99999.ogg"
+        empty.touch()
+        with self.assertRaises(capture.CaptureError):
+            split.run(RID, PARAMS, halt_timeout_s=30)
+        self.assertEqual(empty.read_bytes(), b"")
+        result = capture.salvage(RID)
+        self.assertTrue(result["published"])
+        self.assertEqual((Path(result["evidence_path"]) / empty.name).read_bytes(), b"")
+        self.assertGreater(result["segments_skipped"], 0)
+
+    def test_unclean_stop_keeps_segments_and_refuses_split(self):
+        segdir = self.start_capture("meeting_overrun_quiet")
+        with unittest.mock.patch.object(capture, "_shutdown", return_value="signalled"):
+            with self.assertRaisesRegex(capture.CaptureError, "signalled"):
+                split.run(RID, PARAMS, halt_timeout_s=30)
+        self.assertTrue(list(segdir.glob("seg-*.ogg")))
+        self.assertFalse((split.split_root() / RID / "split.json").exists())
+        self.assertEqual(list(paths.INBOX.iterdir()), [])
 
     def test_live_dry_run_and_no_boundary_leave_the_capture_recording(self):
         self.start_capture("meeting_overrun_quiet")

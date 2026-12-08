@@ -9,6 +9,7 @@ import json
 import shutil
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import split_support as sup
@@ -255,6 +256,21 @@ class ItemSplitTest(unittest.TestCase):
         hold = Path(report["held_dir"])
         self.assertTrue((hold / report["segments"][0]["file"]).is_file())
         self.assertTrue((hold / "meeting.ogg").is_file())
+
+    def test_submit_retry_after_handoff_interruption_does_not_duplicate(self):
+        self.stage("meeting_overrun_quiet")
+        report = split.run("meeting.ogg", PARAMS)
+        real_move = split.rename.move_noclobber
+
+        def interrupted(src, dst, *args, **kwargs):
+            result = real_move(src, dst, *args, **kwargs)
+            raise RuntimeError("crash after handoff")
+
+        with unittest.mock.patch.object(split.rename, "move_noclobber", side_effect=interrupted):
+            with self.assertRaisesRegex(RuntimeError, "crash after handoff"):
+                split.submit(report["split_id"], ("1",))
+        split.submit(report["split_id"], ("1",))
+        self.assertEqual(len(list(paths.INBOX.glob("*.ogg"))), 1)
 
     def test_submit_flag_on_run(self):
         self.stage("meeting_overrun_quiet")

@@ -231,13 +231,28 @@ def _reaped(pid: int) -> bool:
         return e.errno == errno.ECHILD
 
 
-def _await_exit(rec: dict[str, Any], timeout: float) -> Optional[int]:
+def _await_exit(rec: dict[str, Any], timeout: float, *, observe_nonparent: bool = False) -> Optional[int]:
     """Wait for the encoder to exit; returns exit status if we could reap it.
 
     Handles both cases: the encoder is our child (waxd started it) and it is
     not (waxd restarted, or a one-shot CLI is finalizing someone else's
     capture). In the latter case we poll /proc identity instead.
     """
+    def exited_status() -> Optional[int]:
+        # Linux keeps the raw exit code in proc stat field 52 for a zombie,
+        # even for a non-parent. Do not infer zero merely from disappearance.
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text()
+            fields = stat[stat.rindex(")") + 2:].split()
+            if (fields[0] == "Z" and len(fields) > 49
+                    and str(fields[19]) == str(rec.get("starttime"))
+                    and rec.get("boot_id") == procutil.boot_id()):
+                status = int(fields[49])
+                return status if status else None  # only wait() proves a clean exit
+        except (OSError, ValueError, IndexError):
+            pass
+        return None
+
     pid = int(rec.get("pid") or 0)
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -247,9 +262,9 @@ def _await_exit(rec: dict[str, Any], timeout: float) -> Optional[int]:
                 return status
         except (ChildProcessError, OSError):
             if not sentinel.encoder_alive(rec):
-                return None  # exited, status unknowable (not our child)
+                return exited_status() if observe_nonparent else None
         if not sentinel.encoder_alive(rec):
-            return None
+            return exited_status() if observe_nonparent else None
         time.sleep(0.05)
     raise TimeoutError("encoder did not exit within grace period")
 
@@ -271,7 +286,7 @@ def lifecycle_lock() -> Iterator[None]:
 
 
 def stop(rid: str, *, dest_dir: Optional[Path] = None, reason: str = "explicit",
-         detail: Optional[str] = None,
+         detail: Optional[str] = None, require_all_segments: bool = False,
          on_intent: Optional[Callable[[], None]] = None) -> dict[str, Any]:
     """Explicitly stop a capture and move the finished file into the inbox.
 
@@ -288,13 +303,23 @@ def stop(rid: str, *, dest_dir: Optional[Path] = None, reason: str = "explicit",
     if on_intent is not None:
         on_intent()  # runs once the stop sentinel exists, so a 1 Hz tick can never see a half-made stop
 
+    shutdown = "already_exited"
     if sentinel.encoder_alive(rec):
-        _shutdown(rid, rec)
+        shutdown = _shutdown(rid, rec, observe_nonparent=True) if require_all_segments else _shutdown(rid, rec)
+        if require_all_segments and shutdown not in ("clean", "unknown"):
+            sentinel.write_fin(rid, ok=False, reason="unclean_split_stop", disposition=shutdown)
+            raise CaptureError(f"refusing split capture {rid} after {shutdown} encoder stop; "
+                               "capture artifacts retained; use wax rec salvage")
+    elif require_all_segments:
+        sentinel.write_fin(rid, ok=False, reason="split_encoder_already_exited")
+        raise CaptureError(f"refusing split capture {rid}: encoder already exited; "
+                           "capture artifacts retained; use wax rec salvage")
 
-    return finalize(rid, dest_dir=dest_dir)
+    return finalize(rid, dest_dir=dest_dir, require_all_segments=require_all_segments,
+                    encoder_stop=shutdown)
 
 
-def _shutdown(rid: str, rec: dict[str, Any]) -> str:
+def _shutdown(rid: str, rec: dict[str, Any], *, observe_nonparent: bool = False) -> str:
     """Bring the encoder down as gently as possible. Returns how it went.
 
     Order matters and is measured, not assumed: 'q' finalizes cleanly in ~0.2 s;
@@ -304,8 +329,11 @@ def _shutdown(rid: str, rec: dict[str, Any]) -> str:
     """
     if _quit_encoder(rid):
         try:
-            _await_exit(rec, QUIT_GRACE_S)
-            return "clean"
+            status = (_await_exit(rec, QUIT_GRACE_S, observe_nonparent=True) if observe_nonparent
+                      else _await_exit(rec, QUIT_GRACE_S))
+            if status is None:
+                return "unknown"  # non-parent cannot infer success from /proc disappearance
+            return "clean" if os.WIFEXITED(status) and os.WEXITSTATUS(status) == 0 else "abnormal"
         except TimeoutError:
             pass
 
@@ -360,7 +388,8 @@ def concat_segments(rid: str) -> tuple[Optional[Path], list[Path], list[Path]]:
     return staged, used, skipped
 
 
-def finalize(rid: str, *, dest_dir: Optional[Path] = None) -> dict[str, Any]:
+def finalize(rid: str, *, dest_dir: Optional[Path] = None,
+             require_all_segments: bool = False, encoder_stop: str = "unknown") -> dict[str, Any]:
     """Join the segments, validate, and atomically publish to the inbox (or `dest_dir`)."""
     rec = sentinel.read_json(paths.rec_path(rid))
     if rec is None:
@@ -370,6 +399,11 @@ def finalize(rid: str, *, dest_dir: Optional[Path] = None) -> dict[str, Any]:
         raise CaptureError(f"encoder for {rid} still alive; refusing to finalize")
 
     partial, used, skipped = concat_segments(rid)
+    if require_all_segments and skipped:
+        sentinel.write_fin(rid, ok=False, reason="unreadable_segments",
+                           segments_skipped=len(skipped), segments=[str(p) for p in skipped])
+        raise CaptureError(f"refusing incomplete split capture {rid}: {len(skipped)} unreadable segments; "
+                           f"all capture artifacts retained in {paths.segdir(rid)}; use wax rec salvage")
     if partial is None:
         sentinel.write_fin(rid, ok=False, reason="no_valid_segments",
                            segments=len(sentinel.segments(rid)))
@@ -390,23 +424,32 @@ def finalize(rid: str, *, dest_dir: Optional[Path] = None) -> dict[str, Any]:
 
     size = final.stat().st_size
     sentinel.write_fin(rid, ok=True, duration_s=dur, bytes=size, inbox_path=str(final),
-                       segments_used=len(used), segments_skipped=len(skipped))
+                       segments_used=len(used), segments_skipped=len(skipped), encoder_stop=encoder_stop)
 
-    # Sentinels retired only after the payload is safely in the inbox.
-    for p in (paths.rec_path(rid), paths.stop_path(rid), paths.fin_path(rid), paths.ctl_path(rid)):
-        try:
-            p.unlink()
-        except FileNotFoundError:
-            pass
-
-    shutil.rmtree(paths.segdir(rid), ignore_errors=True)
+    evidence = None
+    if require_all_segments:
+        # The remux is a view, not a substitute for the raw segment and sentinel
+        # bytes, especially when this process could not wait() on the encoder.
+        evidence = _preserve_orphan_evidence(rid)
+    else:
+        # Sentinels retired only after the payload is safely in the inbox.
+        for p in (paths.rec_path(rid), paths.stop_path(rid), paths.fin_path(rid), paths.ctl_path(rid)):
+            try:
+                p.unlink()
+            except FileNotFoundError:
+                pass
+        shutil.rmtree(paths.segdir(rid), ignore_errors=True)
     _emit("session", "ended", {
         "capture_id": rid, "duration_s": dur, "bytes": size,
         "inbox_path": str(final), "canonical_name": final.name,
         "segments_used": len(used), "segments_skipped": len(skipped),
     }, ordering_key=rid)
-    return {"rid": rid, "path": str(final), "duration_s": dur, "bytes": size,
-            "segments_used": len(used), "segments_skipped": len(skipped)}
+    result = {"rid": rid, "path": str(final), "duration_s": dur, "bytes": size,
+              "segments_used": len(used), "segments_skipped": len(skipped)}
+    if require_all_segments:
+        result.update(encoder_stop=encoder_stop, complete_original=encoder_stop == "clean",
+                      raw_evidence=str(evidence))
+    return result
 
 
 def cancel(rid: str) -> dict[str, Any]:

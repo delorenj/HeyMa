@@ -103,9 +103,12 @@ follow-ups for heyma-pm, not part of this command yet.
 
 ## Policy
 
-- **Never destructive.** The complete original and every derived part are kept.
-  Nothing is deleted, no existing transcript is touched, nothing is bulk
-  reprocessed. A failed cut removes only its own partial outputs.
+- **Never destructive.** For a successful split the source view and every derived part are kept.
+  For live captures the raw segments and sentinels are retained separately; a
+  non-parent caller cannot prove the source view complete when exit status is unknown.
+  An unreadable live capture segment fails the split and retains the segment set;
+  it is not claimed to be a complete original. Nothing is deleted, no existing
+  transcript is touched, nothing is bulk reprocessed. A failed cut removes only its own partial outputs.
 - **Analyze first, change second.** Detection is read-only. Only when a
   boundary exists does anything stop or move. `--dry-run` stops after detection.
 - **Derived parts are held** under `skipped/split/<split_id>/` with a manifest
@@ -113,7 +116,10 @@ follow-ups for heyma-pm, not part of this command yet.
   `--submit`, which copies each into `inbox/` through a hidden temp name and
   an atomic no-clobber rename, so the existing path applies unchanged: the
   worker archives to S3 and verifies *before* transcription. Submitting twice
-  is a no-op that reports where the part went.
+  is a no-op that reports where the part went. Per-split locks serialize submit;
+  an fsynced handoff intent, split-unique staging name and temporary inode anchor
+  reconcile a crash, including a ledger-registered moved file. If identity is
+  ambiguous, retry refuses rather than issuing a duplicate.
 - **Provenance.** `split.json` records source item or capture, source path,
   source sha256, bytes and duration, detection parameters and measurements,
   and for every part: start and end seconds (requested), actual duration,
@@ -131,10 +137,43 @@ follow-ups for heyma-pm, not part of this command yet.
    orderly-stop (`q` on the encoder FIFO, as `wax rec stop`) and finalize the
    segments into `skipped/split/<id>/` instead of `inbox/`, so the worker never
    sees the unsplit recording. waxd stays the encoder's parent; no second
-   watcher is added.
+   watcher is added. A known abnormal exit, escalation or unreadable segment
+   (including an empty tail) refuses finalization and retains artifacts in `stream/`.
+   `wax rec salvage <rid>` may recover readable audio while preserving evidence;
+   its published audio can be incomplete. If `q` was accepted and the encoder
+   disappeared but this caller is not its parent, its wait status is **unknown**:
+   split may proceed on the probeable remux, but does not claim it is complete.
+   For every successful live finalization, all original segments and rec/stop/fin
+   sentinels move intact to the reported `raw_evidence` in `recovered/orphans/`;
+   the remux is a view of those bytes. JSON, text and manifest report `encoder_stop`
+   and `complete_original`. Only a parent-observed exit 0 sets the latter true;
+   a matching non-parent zombie with a nonzero wait status is refused.
 3. Detection is repeated on the finalized file (authoritative), then cut.
    If that second look finds no boundary, the finalized recording is released to
    `inbox/` as an ordinary recording and the outcome is `no_boundary`.
+
+### Ambiguous submit: manual resolution without another handoff
+
+A completed duplicate may be parked by the worker under `archive/duplicates/`
+without updating the content-addressed canonical `items.path`. If submit crashes
+between handoff and manifest update, retry correctly refuses even when that
+parked inode exists. Do not remove the intent, anchor or staging file, edit the
+manifest to "held", or submit another copy. Instead:
+
+1. Stop new work for this item using the normal operator controls and wait for
+   in-flight work to settle; do not disturb unrelated items. Preserve the whole
+   split directory, ledger and any candidate paths before investigating.
+2. Read `split.json` part `submit_intent` (`path`, `dev`, `ino`) and sha256.
+   Compare device/inode and sha256 of `.submit-N.anchor` with the intent, and
+   inspect the recorded destination, ledger and `archive/duplicates/`. A parked
+   file with the *same device and inode* as the anchor proves this handoff moved;
+   matching bytes alone or a canonical ledger row alone does not. If no unique
+   same-inode destination is found, leave it ambiguous for operator investigation.
+3. If that exact inode is found, treat the part as **already handed off**: keep
+   the evidence, record the parked path and decision in an operator note, and
+   do not retry that part. Other independently held parts can still be submitted
+   by index. `wax split list` may continue to show this part as held; it is not
+   an instruction to submit it again. No automatic manifest repair is claimed.
 
 ## Recording already in processing
 

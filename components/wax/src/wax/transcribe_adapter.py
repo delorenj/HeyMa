@@ -28,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
-from . import archive, config, desktop, fence, frontmatter, ledger, paths, sanity, sentinel
+from . import archive, config, desktop, fence, frontmatter, ledger, operations, paths, sanity, sentinel
 
 log = logging.getLogger("wax." + __name__.rsplit(".", 1)[-1])
 
@@ -348,6 +348,18 @@ def _rebind_asr_source(asr_path: Path, audio: Path, item_id: Optional[str],
 def transcribe(audio: Path, *, item_id: Optional[str] = None,
                attempt: int = 1, extra: Optional[list[str]] = None,
                asr_audio: Optional[Path] = None, gain_db: Optional[float] = None) -> dict[str, Any]:
+    """Hold the same reentrant item lifetime lock as the worker, even for direct CLI calls."""
+    item_id = item_id or ledger.identify(audio)
+    if item_id is None:
+        raise TranscribeError(f"not a file: {audio}")
+    with operations.item_lock(item_id):
+        return _transcribe_locked(audio, item_id=item_id, attempt=attempt, extra=extra,
+                                  asr_audio=asr_audio, gain_db=gain_db)
+
+
+def _transcribe_locked(audio: Path, *, item_id: Optional[str] = None,
+                       attempt: int = 1, extra: Optional[list[str]] = None,
+                       asr_audio: Optional[Path] = None, gain_db: Optional[float] = None) -> dict[str, Any]:
     """Transcribe one item. Publishes only if the sanity gate passes.
 
     ``asr_audio`` is what the transcriber hears when it is not ``audio`` itself: a gained private

@@ -11,6 +11,8 @@ the three targets (live capture, an item in processing, a finished/queued item),
 submit and list.
 """
 
+import fcntl
+import hashlib
 import json
 import os
 import re
@@ -598,11 +600,12 @@ def _run_live(source: Source, params: Params, dry_run: bool, halt_timeout_s: flo
         now = state.stream_state(run_preflight=False)
         if now["state"] != "recording" or now.get("rid") != rid:
             raise SplitError(f"capture {rid} changed state to {now['state']} before it could be stopped")
-        stopped = capture.stop(rid, dest_dir=hold)          # orderly stop + finalize, held away from inbox/
+        stopped = capture.stop(rid, dest_dir=hold, require_all_segments=True)  # refuse incomplete source
     final = Path(stopped["path"])
     capture_info.update(state_after=state.stream_state(run_preflight=False)["state"],
                         finalized_duration_s=stopped["duration_s"], segments_used=stopped["segments_used"],
-                        segments_skipped=stopped["segments_skipped"])
+                        segments_skipped=stopped["segments_skipped"], encoder_stop=stopped["encoder_stop"],
+                        complete_original=stopped["complete_original"], raw_evidence=stopped["raw_evidence"])
     # The capture is stopped and finalized into the hold by now. If anything below fails, the recording
     # must not be left orphaned there (no manifest, nothing queued): release it to the inbox, unsplit.
     try:
@@ -615,7 +618,9 @@ def _run_live(source: Source, params: Params, dry_run: bool, halt_timeout_s: flo
         parts = cut_parts(final, detection, hold, rid)
         src_doc = {"kind": "capture", "rid": rid, "path": str(final), "orig_name": final.name, "sha256": sha,
                    "bytes": final.stat().st_size, "duration_s": detection["duration_s"],
-                   "device_source": rec.get("device_source"), "started_at": rec.get("started_at")}
+                   "device_source": rec.get("device_source"), "started_at": rec.get("started_at"),
+                   "encoder_stop": stopped["encoder_stop"], "complete_original": stopped["complete_original"],
+                   "raw_evidence": stopped["raw_evidence"]}
         manifest = write_manifest(hold, rid, source=src_doc, detection=detection, parts=parts, origin="live-capture")
         _update_manifest(manifest, original_settled=True, original_path=str(final))
     except Exception as exc:
@@ -656,12 +661,27 @@ def _load(split_id: str) -> tuple[Path, dict[str, Any]]:
     return manifest, doc
 
 
+def _sync_dir(path: Path) -> None:
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def submit(split_id: str, which: tuple[str, ...]) -> dict[str, Any]:
     """Copy held parts into inbox/ so the normal path (S3 backup verified, then transcription) takes over.
 
     A part is copied under a hidden temp name (the inbox scan ignores dot files), verified by
     sha256, then renamed in atomically without clobbering. Submitting a part twice does nothing.
     """
+    manifest, _ = _load(split_id)
+    with open(manifest.parent / ".submit.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _submit_locked(split_id, which)
+
+
+def _submit_locked(split_id: str, which: tuple[str, ...]) -> dict[str, Any]:
     manifest, doc = _load(split_id)
     hold = manifest.parent
     chosen: list[int] = []
@@ -678,22 +698,90 @@ def submit(split_id: str, which: tuple[str, ...]) -> dict[str, Any]:
     for index in dict.fromkeys(chosen):
         seg = next(s for s in doc["segments"] if s["index"] == index)
         if seg["state"] == "submitted":
+            ledger.connect().execute("UPDATE split_segments SET state='submitted', submitted_as=? WHERE split_id=? AND idx=?",
+                                     (seg["submitted_as"], split_id, index))
+            anchor = hold / f".submit-{index}.anchor"
+            identity = hashlib.sha256(f"{split_id}\0{index}".encode()).hexdigest()
+            tmp = paths.INBOX / f".split-{identity}.submitting"
+            if anchor.exists() and tmp.exists() and os.path.samefile(tmp, anchor):
+                tmp.unlink()
+                _sync_dir(paths.INBOX)
+            anchor.unlink(missing_ok=True)
+            _sync_dir(hold)
             results.append({"index": index, "action": "already_submitted", "submitted_as": seg["submitted_as"]})
             continue
         held = hold / seg["file"]
         if not held.is_file() or ledger.sha256_file(held) != seg["sha256"]:
             raise SplitError(f"held part {held} is missing or changed; refusing to submit")
-        tmp = paths.INBOX / f".{seg['file']}.submitting"
-        shutil.copy2(held, tmp)
-        if ledger.sha256_file(tmp) != seg["sha256"]:
+        identity = hashlib.sha256(f"{split_id}\0{index}".encode()).hexdigest()
+        tmp = paths.INBOX / f".split-{identity}.submitting"
+        anchor = hold / f".submit-{index}.anchor"
+        intent = seg.get("submit_intent")
+        final = None
+        item_id = None
+        if intent:
+            candidate = Path(intent["path"])
+            expected = (intent["dev"], intent["ino"])
+            if not anchor.is_file() or (anchor.stat().st_dev, anchor.stat().st_ino) != expected:
+                raise SplitError(f"submission evidence for part {index} changed; inspect {anchor}")
+            if ledger.sha256_file(anchor) != seg["sha256"]:
+                raise SplitError(f"submission evidence for part {index} changed; inspect {anchor}")
+            if candidate.exists() and (candidate.stat().st_dev, candidate.stat().st_ino) == expected:
+                final = candidate
+                _sync_dir(paths.INBOX)
+            else:
+                row = ledger.connect().execute("SELECT item_id,sha256,path FROM items WHERE item_id=?",
+                                               (seg["sha256"][:16],)).fetchone()
+                if row and row["sha256"] == seg["sha256"]:
+                    recorded = Path(row["path"])
+                    if recorded.is_file() and (recorded.stat().st_dev, recorded.stat().st_ino) == expected:
+                        final, item_id = candidate, row["item_id"]
+                if final is None:
+                    # A link/unlink fallback can be interrupted after link, then
+                    # the worker can move the destination while staging remains.
+                    # Staging alone therefore does not prove no handoff occurred.
+                    raise SplitError(f"submission of part {index} is ambiguous; inspect {candidate}, {anchor} and ledger")
+        # No durable identity exists without an intent. An interrupted copy may
+        # leave a staging inode or anchor, but neither was handed off yet.
+        if not intent and (tmp.exists() or anchor.exists()):
             tmp.unlink(missing_ok=True)
-            raise SplitError(f"copy of {held} did not verify; nothing submitted")
-        final = rename.move_noclobber(tmp, paths.INBOX / seg["file"])
-        item_id = ledger.upsert_item(final, origin="split")
+            anchor.unlink(missing_ok=True)
+            _sync_dir(paths.INBOX)
+            _sync_dir(hold)
+        if final is None:
+            if not intent:
+                shutil.copy2(held, tmp)
+                with open(tmp, "rb") as staged:
+                    os.fsync(staged.fileno())
+                if ledger.sha256_file(tmp) != seg["sha256"]:
+                    tmp.unlink(missing_ok=True)
+                    raise SplitError(f"copy of {held} did not verify; nothing submitted")
+                os.link(tmp, anchor)
+                _sync_dir(hold)
+                _sync_dir(paths.INBOX)
+            st = tmp.stat()
+
+            def journal(candidate: Path) -> None:
+                seg["submit_intent"] = {"path": str(candidate), "dev": st.st_dev, "ino": st.st_ino}
+                _update_manifest(manifest, segments=doc["segments"])
+                _sync_dir(manifest.parent)
+
+            final = rename.move_noclobber(tmp, paths.INBOX / seg["file"], on_destination=journal)
+            _sync_dir(paths.INBOX)
+        if item_id is None:
+            item_id = ledger.upsert_item(final, origin="split")
+            if item_id is None:
+                raise SplitError(f"handed-off part {index} moved before registration; retry to reconcile")
         seg.update(state="submitted", submitted_as=str(final), submitted_at=sentinel.utcnow())
         _update_manifest(manifest, segments=doc["segments"])
+        _sync_dir(manifest.parent)
         ledger.connect().execute("UPDATE split_segments SET state='submitted', submitted_as=? "
                                  "WHERE split_id=? AND idx=?", (str(final), split_id, index))
+        if tmp.exists() and os.path.samefile(tmp, anchor):
+            tmp.unlink()
+            _sync_dir(paths.INBOX)
+        anchor.unlink(missing_ok=True)
+        _sync_dir(hold)
         results.append({"index": index, "action": "submitted", "submitted_as": str(final), "item_id": item_id})
     return {"split_id": split_id, "parts": results,
             "note": "the worker archives each part to S3 and verifies it before transcription"}
@@ -745,6 +833,9 @@ def render(report: dict[str, Any]) -> str:
     cap = report.get("capture")
     if cap:
         out.append(f"  capture: {cap['state_before']} -> {cap.get('state_after')}")
+        if "encoder_stop" in cap:
+            out.append(f"  encoder stop: {cap['encoder_stop']}; complete original proven: "
+                       f"{'yes' if cap['complete_original'] else 'no'}; raw evidence: {cap['raw_evidence']}")
     proc = report.get("processing")
     if proc:
         if proc["state_before"] is None:

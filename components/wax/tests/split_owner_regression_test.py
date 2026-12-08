@@ -1,0 +1,148 @@
+"""Regression proofs at real CLI process boundaries for HEYMA-18."""
+import json
+import os
+import shutil
+import signal
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import split_live_test as live
+import split_support as sup
+
+COMP = Path(__file__).resolve().parents[1]
+CLI = COMP / "bin/wax"
+
+
+def test_nonparent_killed_encoder_retains_raw_and_refuses(tmp_path):
+    case = live.LiveCaptureTest('test_live_split_stops_finalizes_and_holds_without_restarting')
+    case.setUp()
+    try:
+        segdir = case.start_capture('meeting_overrun_quiet')
+        assert case.ctl_fd is not None and case.encoder is not None
+        os.write(case.ctl_fd, b'q')
+        case.encoder.wait(timeout=15)
+        before = {p.name: p.read_bytes() for p in segdir.glob('*.ogg')}
+        case.encoder = subprocess.Popen(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-re', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-f', 'null', '-'], stdin=case.ctl_fd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(.5)
+        rec = live.sentinel.read_json(live.paths.rec_path(live.RID))
+        assert rec is not None
+        rec.update(pid=case.encoder.pid, starttime=live.procutil.proc_starttime(case.encoder.pid))
+        live.sentinel._write_json_durable(live.paths.rec_path(live.RID), rec)
+        recbytes = live.paths.rec_path(live.RID).read_bytes()
+        fault = tmp_path / 'fault'; fault.mkdir()
+        (fault / 'sitecustomize.py').write_text('import os,sys,signal\nsys.path.insert(0,os.environ["H18_SRC"])\nfrom wax import capture,sentinel,paths\nold=capture._quit_encoder\ndef die(rid):\n ok=old(rid)\n rec=sentinel.read_json(paths.rec_path(rid))\n os.kill(int(rec["pid"]),signal.SIGKILL)\n return ok\ncapture._quit_encoder=die\n')
+        env = dict(os.environ, WAX_ROOT=str(case.root), WAX_VAULT=str(case.root/'vault'), TRANSCRIPTS=str(case.root/'vault'), PYTHONPATH=str(fault), H18_SRC=str(COMP/'src'), PYTHONDONTWRITEBYTECODE='1')
+        result = subprocess.run([sys.executable, str(CLI), '--json', 'split', live.RID, '--min-quiet-s', '30', '--tail-slack-s', '10', '--min-active-s', '20', '--pad-s', '2'], env=env, capture_output=True, text=True, timeout=60)
+        assert case.encoder.wait(timeout=10) == -signal.SIGKILL
+        assert result.returncode == 2, result.stdout + result.stderr
+        assert 'abnormal' in result.stderr
+        assert not (case.root/'skipped/split'/live.RID/'split.json').exists()
+        assert live.paths.rec_path(live.RID).read_bytes() == recbytes
+        assert live.paths.stop_path(live.RID).is_file()
+        assert live.paths.fin_path(live.RID).is_file()
+        assert {p.name: p.read_bytes() for p in segdir.glob('*.ogg')} == before
+    finally:
+        case.doCleanups()
+
+
+def test_unknown_stop_retains_raw_evidence_and_reports_uncertainty():
+    case = live.LiveCaptureTest('test_live_split_stops_finalizes_and_holds_without_restarting')
+    case.setUp()
+    try:
+        segdir = case.start_capture('meeting_overrun_quiet')
+        before = {p.name: p.read_bytes() for p in sorted(segdir.glob('*.ogg'))[:-1]}
+        recbytes = live.paths.rec_path(live.RID).read_bytes()
+        real_await = live.capture._await_exit
+        def unknown(*args, **kwargs):
+            real_await(*args, **kwargs)
+            return None
+        with live.unittest.mock.patch.object(live.capture, '_await_exit', side_effect=unknown):
+            report = live.split.run(live.RID, live.PARAMS, halt_timeout_s=30)
+        assert report['capture']['encoder_stop'] == 'unknown'
+        assert report['capture']['complete_original'] is False
+        assert json.loads(Path(report['manifest']).read_text())['source']['complete_original'] is False
+        assert 'complete original proven: no' in live.split.render(report)
+        evidence = Path(report['capture']['raw_evidence'])
+        assert (evidence / live.paths.rec_path(live.RID).name).read_bytes() == recbytes
+        assert (evidence / live.paths.stop_path(live.RID).name).is_file()
+        assert (evidence / live.paths.fin_path(live.RID).name).is_file()
+        for name, content in before.items():
+            assert (evidence/name).read_bytes() == content
+    finally:
+        case.doCleanups()
+
+
+def test_registered_direct_transcriber_settles_and_preserves_late_output(tmp_path):
+    root = tmp_path/'root'; (root/'inbox').mkdir(parents=True)
+    audio = root/'inbox'/'meeting.ogg'; shutil.copy2(sup.fixture_ogg('meeting_overrun_quiet'), audio)
+    marker = tmp_path/'started'
+    fake = tmp_path/'fake'
+    fake.write_text('#!/bin/bash\ntrap \'printf late > "$TRANSCRIPTS/late.md"; exit 0\' TERM\nprintf started > "' + str(marker) + '"\nwhile :; do read -t 1 x || :; done\n')
+    fake.chmod(0o755)
+    env = dict(os.environ, WAX_ROOT=str(root), WAX_VAULT=str(root/'vault'), TRANSCRIPTS=str(root/'vault'), WAX_TRANSCRIBE=str(fake), PYTHONDONTWRITEBYTECODE='1')
+    env.pop('PYTHONPATH', None)
+    cli = [sys.executable, str(CLI)]
+    direct = subprocess.Popen(cli+['--json','transcribe',str(audio)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        deadline = time.monotonic()+25
+        while True:
+            if marker.exists() and (root/'var/wax.db').exists():
+                with sqlite3.connect(root/'var/wax.db') as db:
+                    if db.execute('SELECT count(*) FROM item_children').fetchone()[0]:
+                        break
+            assert time.monotonic()<deadline and direct.poll() is None
+            time.sleep(.05)
+        result = subprocess.run(cli+['--json','split',str(audio),'--min-quiet-s','30','--tail-slack-s','10','--min-active-s','20','--pad-s','2','--halt-timeout-s','20'], env=env, capture_output=True, text=True, timeout=90)
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout)['halted_children']
+        direct.communicate(timeout=20)
+        assert direct.returncode != 0
+        assert not list((root/'vault').glob('*.md'))
+        assert list((root/'recovered/split-late').rglob('late.md'))
+    finally:
+        if direct.poll() is None:
+            direct.kill(); direct.communicate(timeout=10)
+
+
+def test_direct_spawn_before_registration_cannot_report_settled(tmp_path):
+    root = tmp_path/'root'; (root/'inbox').mkdir(parents=True)
+    audio = root/'inbox'/'meeting.ogg'; shutil.copy2(sup.fixture_ogg('meeting_overrun_quiet'), audio)
+    fault = tmp_path/'fault'; fault.mkdir()
+    (fault/'sitecustomize.py').write_text('import os,sys\nsys.path.insert(0,os.environ["H18_SRC"])\nfrom wax import fence\nold=fence._register\ndef gated(item,proc):\n open(os.environ["H18_MARK"],"w").write(str(proc.pid))\n with open(os.environ["H18_GATE"]) as f: f.read(1)\n return old(item,proc)\nfence._register=gated\n')
+    gate=tmp_path/'gate'; os.mkfifo(gate)
+    childgate=tmp_path/'childgate'; os.mkfifo(childgate)
+    childmark=tmp_path/'childstart'
+    fake=tmp_path/'fake'; fake.write_text('#!/bin/bash\nprintf started > "'+str(childmark)+'"\nread x < "'+str(childgate)+'"\nprintf late > "$TRANSCRIPTS/late.md"\nprintf "%s\\n" "$TRANSCRIPTS/late.md"\n'); fake.chmod(0o755)
+    env=dict(os.environ,WAX_ROOT=str(root),WAX_VAULT=str(root/'vault'),TRANSCRIPTS=str(root/'vault'),WAX_TRANSCRIBE=str(fake),PYTHONDONTWRITEBYTECODE='1'); env.pop('PYTHONPATH',None)
+    tenv=dict(env,PYTHONPATH=str(fault),H18_SRC=str(COMP/'src'),H18_MARK=str(tmp_path/'registering'),H18_GATE=str(gate))
+    cli=[sys.executable,str(CLI)]
+    p=subprocess.Popen(cli+['--json','transcribe',str(audio)],env=tenv,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+    child=None
+    try:
+        deadline=time.monotonic()+25
+        while not ((tmp_path/'registering').exists() and childmark.exists()):
+            assert time.monotonic()<deadline and p.poll() is None
+            time.sleep(.05)
+        child=int((tmp_path/'registering').read_text())
+        result=subprocess.run(cli+['--json','split',str(audio),'--min-quiet-s','30','--tail-slack-s','10','--min-active-s','20','--pad-s','2','--halt-timeout-s','1'],env=env,capture_output=True,text=True,timeout=90)
+        assert result.returncode == 2, (result.stdout,result.stderr)
+        assert 'did not settle' in result.stderr
+        assert audio.exists()
+        assert not list((root/'skipped'/'split').glob('*/split.json'))
+        # After timeout the split fence is lifted and this same operation may resume.
+        # Its child remains alive; split did not falsely report settlement.
+        os.kill(child, 0)
+    finally:
+        if child:
+            try: os.kill(child, signal.SIGKILL)
+            except ProcessLookupError: pass
+        # Unblock the registration FIFO without risking a blocking open.
+        try:
+            fd=os.open(gate, os.O_WRONLY | os.O_NONBLOCK); os.write(fd,b'x'); os.close(fd)
+        except OSError: pass
+        try: p.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill(); p.communicate(timeout=10)

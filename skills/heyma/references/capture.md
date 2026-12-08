@@ -121,11 +121,26 @@ capture state before and after (live), and the processing disposition (item
 state before and after, whether it was fenced, what was halted, where the
 original is). Derived parts are **held**: they enter processing only through
 `wax split submit` (or `--submit`), which copies them into `inbox/` so the usual
-path applies (archive and verify in S3, then transcribe). The complete original
-and every part are kept; nothing is deleted and no transcript is overwritten.
+path applies (archive and verify in S3, then transcribe). The source view and every part are kept;
+nothing is deleted and no transcript is overwritten. For a live source, the view
+can be incomplete if the encoder exit status is unknown; the raw evidence is kept separately.
 Each split has `split.json` (source item or capture, source sha256, detection
 parameters, each part's start and end seconds, sha256, and where it went) and
 `split_segments` ledger rows.
+
+The live split fails closed if shutdown is known abnormal or any stopped segment is unreadable (including an
+empty tail): the stopped capture remains `error-partial`, with its segment bytes
+and sentinels in `stream/`; no complete original or split is claimed. Use
+`wax rec salvage <rid>` to recover the readable portion and preserve all segment
+evidence under `recovered/orphans/`; that salvage can be incomplete. When a non-parent
+cannot observe exit status, the probeable remux can be split but `encoder_stop=unknown`
+and `complete_original=false` explicitly warn it may be incomplete. All raw segments
+and sentinels are preserved under the reported `raw_evidence` path even on success.
+
+Submission is serialized per split. A durable intent and private inode anchor
+permit a retry to reconcile a handoff even if the worker has moved the file and
+registered that same inode in the ledger. If identity cannot be established,
+submission refuses and asks for inspection rather than making another copy.
 
 **No boundary is a result, not a failure of nothing**: continuous activity or a
 flat hum (`no_contrast`), silent or all-quiet input (`no_activity`), only

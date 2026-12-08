@@ -37,7 +37,10 @@ For an accidental overrun, use `wax split <item> --dry-run` before splitting
 ([capture](capture.md#splitting-a-recording-left-running-wax-split)). A successful
 in-processing split fences only that item, settles its worker, and leaves the
 original `skipped`; submit chosen held parts through `wax split submit` for the
-normal verified-backup-before-transcription path. A transcript arriving after
+normal verified-backup-before-transcription path. Interrupted part submission is
+serialized and reconciled by handoff identity; if the consumed file cannot be
+proven from its inode and ledger, retry refuses instead of making another copy.
+A transcript arriving after
 the fence is parked in `recovered/split-late/output-*/`, including a partial
 note written before the child is killed without stdout or with a nonzero exit.
 Cleanup addresses only that attempt's private directory, never a vault sweep.
