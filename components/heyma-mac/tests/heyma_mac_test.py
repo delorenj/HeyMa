@@ -181,5 +181,66 @@ class ReleaseContractTest(unittest.TestCase):
             self.assertTrue(info.get(key))
 
 
+def _working_swiftc():
+    """A swiftc that runs on this host (Linux has Foundation, not AppKit), or None."""
+    import glob
+    import shutil
+    candidates = [shutil.which("swiftc") or ""] + sorted(
+        glob.glob(str(Path.home() / ".local/share/mise/installs/swift/*/usr/bin/swiftc")), reverse=True)
+    for swiftc in filter(None, candidates):
+        try:
+            if subprocess.run([swiftc, "--version"], capture_output=True, timeout=60).returncode == 0:
+                return swiftc
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+    return None
+
+
+class ServerDownHintTest(unittest.TestCase):
+    """Vinyl story 2.7B: a refused loopback server names `brew services start
+    vinyl-server`; every other unreachable server names Tailscale."""
+
+    def test_menu_and_settings_show_the_hint_only_when_the_server_is_down(self):
+        ui = SOURCE[SOURCE.index("private func updateUI()"):]
+        ui = ui[:ui.index("private func action(")]
+        self.assertIn("serverDownHint(server: running, lastError: lastError)", ui)
+        self.assertIn("vinylServerHintItem.isHidden = !down", ui)
+        self.assertIn('if down { detailLabel.stringValue = "\\(lastError)\\n\\(hint)" }', ui)
+        self.assertIn("vinylServerDownItem, vinylServerHintItem, vinylRestartHintItem", SOURCE)
+
+    def test_hint_behaviour_compiled(self):
+        swiftc = _working_swiftc()
+        if swiftc is None:
+            self.skipTest("no working swiftc on this host")
+        start = SOURCE.index("/// Host part of a `host:port` endpoint")
+        end = SOURCE.index("\n}\n", SOURCE.index("func serverDownHint(")) + 3
+        cases = [
+            ("127.0.0.1:7733", "client start 127.0.0.1:7733: [Errno 61] Connection refused", "brew"),
+            ("localhost:7733", "client start localhost:7733: [Errno 61] Connection refused", "brew"),
+            ("[::1]:7733", "client start [::1]:7733: [Errno 61] Connection refused", "brew"),
+            ("127.0.0.1:7733", "client start 127.0.0.1:7733: timed out", "tailscale"),
+            ("big-chungus.burro-salmon.ts.net:7733",
+             "client start big-chungus.burro-salmon.ts.net:7733: [Errno 61] Connection refused", "tailscale"),
+            ("100.66.29.76:7733", "client start 100.66.29.76:7733: timed out", "tailscale"),
+        ]
+        checks = "\n".join(
+            f'print(serverDownHint(server: "{s}", lastError: "{e}"))' for s, e, _ in cases)
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "main.swift"
+            src.write_text("import Foundation\n" + SOURCE[start:end] + "\n" + checks + "\n")
+            exe = Path(tmp) / "hint"
+            subprocess.run([swiftc, str(src), "-o", str(exe)], check=True, capture_output=True, timeout=300)
+            lines = subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout.splitlines()
+        self.assertEqual(len(lines), len(cases))
+        for (server, _, want), line in zip(cases, lines):
+            with self.subTest(server=server, line=line):
+                if want == "brew":
+                    self.assertIn("brew services start vinyl-server", line)
+                else:
+                    self.assertIn("Tailscale", line)
+                    self.assertNotIn("brew", line)
+
+
 if __name__ == "__main__":
     unittest.main()

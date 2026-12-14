@@ -205,6 +205,34 @@ func isConnectFailure(_ lastError: String) -> Bool {
     return connectFailureMarkers.contains { detail.contains($0) }
 }
 
+/// Host part of a `host:port` endpoint (`[::1]:7733` and a bare host too).
+func endpointHost(_ server: String) -> String {
+    var host = server.trimmingCharacters(in: .whitespaces)
+    if host.hasPrefix("["), let close = host.firstIndex(of: "]") {
+        return String(host[host.index(after: host.startIndex)..<close]).lowercased()
+    }
+    if host.filter({ $0 == ":" }).count == 1, let colon = host.lastIndex(of: ":") {
+        host = String(host[..<colon])
+    }
+    return host.lowercased()
+}
+
+func isLoopbackEndpoint(_ server: String) -> Bool {
+    let host = endpointHost(server)
+    return host == "localhost" || host == "::1" || host.hasPrefix("127.")
+}
+
+/// Vinyl story 2.7B: what to do about a server the client cannot reach. A refused
+/// connection to a loopback endpoint is this Mac's own vinyl-server not running (the
+/// same remedy `vinyl-server doctor` prints); anything else is a remote host, which
+/// a Mac reaches over Tailscale.
+func serverDownHint(server: String, lastError: String) -> String {
+    if isLoopbackEndpoint(server) && lastError.lowercased().contains("connection refused") {
+        return "Start this Mac's server: brew services start vinyl-server"
+    }
+    return "Check Tailscale, then that the server is up\(server.isEmpty ? "" : " at \(server)")"
+}
+
 private func pairedMarker() -> Bool {
     let path = home.appendingPathComponent(".config/vinyl/token").path
     guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
@@ -562,6 +590,7 @@ private final class AppController: NSObject, NSApplicationDelegate, NSWindowDele
     private var menuState = NSMenuItem(title: "Checking client…", action: nil, keyEquivalent: "")
     private var vinylConnectedItem = NSMenuItem(title: "Connected: …", action: nil, keyEquivalent: "")
     private var vinylServerDownItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private var vinylServerHintItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var vinylRestartHintItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var vinylRestartItem = NSMenuItem(title: "Restart client", action: nil, keyEquivalent: "")
     private var phonographStatusItem = NSMenuItem(title: "Checking…", action: nil, keyEquivalent: "")
@@ -656,7 +685,7 @@ private final class AppController: NSObject, NSApplicationDelegate, NSWindowDele
         // Vinyl section.
         let vinyl = NSMenu(title: "Vinyl")
         vinyl.autoenablesItems = false
-        for row in [vinylConnectedItem, vinylServerDownItem, vinylRestartHintItem] { row.isEnabled = false; vinyl.addItem(row) }
+        for row in [vinylConnectedItem, vinylServerDownItem, vinylServerHintItem, vinylRestartHintItem] { row.isEnabled = false; vinyl.addItem(row) }
         vinylRestartItem.target = self; vinylRestartItem.action = #selector(restartClient)
         vinyl.addItem(vinylRestartItem)
         vinyl.addItem(.separator())
@@ -880,6 +909,10 @@ private final class AppController: NSObject, NSApplicationDelegate, NSWindowDele
         vinylRestartItem.isEnabled = mismatch && !listening && !busy
         vinylServerDownItem.title = "Server unreachable\(running.isEmpty ? "" : ": \(running)")"
         vinylServerDownItem.isHidden = !down
+        let hint = serverDownHint(server: running, lastError: lastError)
+        vinylServerHintItem.title = hint
+        vinylServerHintItem.isHidden = !down
+        if down { detailLabel.stringValue = "\(lastError)\n\(hint)" }
         phonographStatusItem.title = "\(phonographURL.replacingOccurrences(of: "https://", with: "")): \(phonographHealth)"
         saveButton.isEnabled = !listening && !busy
     }
