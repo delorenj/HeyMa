@@ -73,6 +73,10 @@ STAGE_VERBS = {
 }
 
 
+# How often IndicatorHost re-asks the SNI watcher whether it lists the tray.
+HEALTH_S = 10
+
+
 def registered_as(indicator_id: str, item: str) -> bool:
     """Is this StatusNotifier registration string the indicator `indicator_id`?
 
@@ -419,9 +423,8 @@ class IndicatorHost:
         self.registered = True
         GLib.timeout_add(1500, self._verify_registered)
 
-    def _verify_registered(self) -> bool:
-        """Confirm the watcher actually lists us; retry once if it does not."""
-        listed = False
+    def _listed_now(self):
+        """Does the SNI watcher list this indicator? None when there is no watcher."""
         try:
             bus = getattr(self, "_bus", None) or Gio.bus_get_sync(Gio.BusType.SESSION, None)
             items = bus.call_sync(
@@ -429,18 +432,49 @@ class IndicatorHost:
                 GLib.Variant("(ss)", (WATCHER, "RegisteredStatusNotifierItems")),
                 GLib.VariantType("(v)"), Gio.DBusCallFlags.NONE, 2000, None,
             )[0]
-            listed = any(registered_as(self.INDICATOR_ID, str(i)) for i in items)
         except Exception:  # noqa: BLE001 - no watcher is a vanish, handled elsewhere
-            return False
-        self.registered = listed
-        if not listed and not getattr(self, "_rebuilt_once", False):
-            log.warning("SNI watcher does not list %s; rebuilding the indicator", self.INDICATOR_ID)
-            self._rebuilt_once = True
-            self._build()
-            self._reapply()
-        elif listed:
-            self._rebuilt_once = False
+            return None
+        return any(registered_as(self.INDICATOR_ID, str(i)) for i in items)
+
+    def _verify_registered(self) -> bool:
+        """Fast post-build check: record whether the watcher lists us.
+
+        It only records. Rebuilding is `_health_tick`'s job, so a watcher that
+        refuses us cannot drive a 1.5 s rebuild loop.
+        """
+        listed = self._listed_now()
+        if listed is not None:
+            self.registered = listed
         return False
+
+    def _health_tick(self) -> bool:
+        """Every HEALTH_S: rebuild whenever a live watcher does not list us.
+
+        2026-12-14 (Ubuntu 26.04.1): the watcher vanished and
+        returned within the same second at login. The rebuild ran before the old
+        indicator had unexported its D-Bus path ("An object is already exported
+        ... /org/ayatana/NotificationItem/heyma"), so the new one never exported
+        at all; ten seconds later the old object finalized and the shell dropped
+        the item. The one-shot verify had already passed, so the tray stayed
+        iconless for a day while the daemon kept logging red/yellow. A one-shot
+        check can never catch a loss that happens after it, so this keeps asking.
+        """
+        listed = self._listed_now()
+        if listed is None:
+            return True  # no watcher: _on_watcher_appeared rebuilds on return
+        if listed:
+            if self._unlisted_ticks:
+                log.info("SNI watcher lists %s again", self.INDICATOR_ID)
+            self.registered, self._unlisted_ticks = True, 0
+            return True
+        self.registered = False
+        self._unlisted_ticks += 1
+        if self._unlisted_ticks == 1 or self._unlisted_ticks % 30 == 0:
+            log.warning("SNI watcher does not list %s; rebuilding the indicator (attempt %d)",
+                        self.INDICATOR_ID, self._unlisted_ticks)
+        self._build()
+        self._reapply()
+        return True
 
     # -- bus watching ----------------------------------------------------
     def _watch_bus(self) -> None:
@@ -454,6 +488,8 @@ class IndicatorHost:
             lambda *_: GLib.idle_add(self._on_watcher_appeared),
             lambda *_: GLib.idle_add(self._on_watcher_vanished),
         )
+        self._unlisted_ticks = 0
+        GLib.timeout_add_seconds(HEALTH_S, self._health_tick)
 
     def _on_watcher_appeared(self, *_):
         if not self.registered or self.indicator is None:

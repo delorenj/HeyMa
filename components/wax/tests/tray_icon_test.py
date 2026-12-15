@@ -182,6 +182,35 @@ class TrayIconTest(unittest.TestCase):
         self.assertFalse(registered("vinyl", ":1.9@/org/ayatana/NotificationItem/heyma"))
         self.assertFalse(registered("heyma", ":1.9@/StatusNotifierItem"))
 
+    def test_health_tick_rebuilds_an_indicator_the_watcher_dropped(self):
+        subject = self.tray.Tray.__new__(self.tray.Tray)
+        subject.registered, subject._unlisted_ticks = True, 0
+        subject._build, subject._reapply = MagicMock(), MagicMock()
+        # No watcher: leave it to _on_watcher_appeared.
+        with patch.object(subject, "_listed_now", return_value=None, create=True):
+            self.assertTrue(subject._health_tick())
+        subject._build.assert_not_called()
+        # Watcher present but our item is gone (lost after the one-shot verify).
+        with patch.object(subject, "_listed_now", return_value=False, create=True):
+            self.assertTrue(subject._health_tick())
+            self.assertTrue(subject._health_tick())
+        self.assertEqual(subject._build.call_count, 2)
+        self.assertFalse(subject.registered)
+        # Listed again: healthy, counter reset, no rebuild.
+        with patch.object(subject, "_listed_now", return_value=True, create=True):
+            self.assertTrue(subject._health_tick())
+        self.assertEqual(subject._build.call_count, 2)
+        self.assertTrue(subject.registered)
+        self.assertEqual(subject._unlisted_ticks, 0)
+
+    def test_post_build_verify_records_but_never_rebuilds(self):
+        subject = self.tray.Tray.__new__(self.tray.Tray)
+        subject.registered, subject._build = True, MagicMock()
+        with patch.object(subject, "_listed_now", return_value=False, create=True):
+            self.assertFalse(subject._verify_registered())
+        self.assertFalse(subject.registered)
+        subject._build.assert_not_called()
+
     def test_both_trays_share_one_indicator_lifecycle(self):
         host, queue = self.tray.IndicatorHost, self.tray.QueueMenu
         self.assertTrue(issubclass(self.tray.Tray, host) and issubclass(self.tray.Tray, queue))

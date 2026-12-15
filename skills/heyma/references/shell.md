@@ -27,7 +27,7 @@ All three are written by `components/wax/deploy/install-systemd-user`. A default
 
 ## The tray
 
-GTK3 AppIndicator id `heyma`, title `HeyMa`, run by `/usr/bin/python3` (system gi). The lifecycle is `wax.tray.IndicatorHost` (re-register when the StatusNotifier watcher returns, destroy before rebuild, verify against the watcher), shared with waxd's own tray, as is the Queue submenu (`wax.tray.QueueMenu`). The menu is the static `model.MENU`:
+GTK3 AppIndicator id `heyma`, title `HeyMa`, run by `/usr/bin/python3` (system gi). The lifecycle is `wax.tray.IndicatorHost` (re-register when the StatusNotifier watcher returns, destroy before rebuild, and re-ask the watcher every `HEALTH_S` = 10 s, rebuilding whenever a live watcher does not list the item; a one-shot verify missed a same-second vanish/return at login on 2026-12-14 that left the tray iconless for a day), shared with waxd's own tray, as is the Queue submenu (`wax.tray.QueueMenu`). The menu is the static `model.MENU`:
 
 Dictation (runs `vinyl toggle`), Recording (runs `components/wax/bin/wax-toggle`, the hotkey's own entry point, so the notify-send feedback is identical), a separator, the submenus Wax, Vinyl, Telephony, Phonograph and Voxxy (each shown only when its adapter says installed), a separator, Settings… and Quit HeyMa.
 
