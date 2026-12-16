@@ -1,0 +1,41 @@
+{
+  "_note": "SYNTHETIC. Invented projects and transcripts; no real registry entries, people or recordings. Labels: gold project ids plus the exact supporting substring per id. A part {\"filler\": N} expands to N chars of neutral filler (fixtures.py).",
+  "candidates": [
+    {"project_id": "lanternfish", "name": "Lanternfish", "aliases": ["lantern fish"]},
+    {"project_id": "quillmark", "name": "Quillmark", "aliases": ["quill mark"]},
+    {"project_id": "brightwater", "name": "Brightwater", "aliases": ["bright water"]},
+    {"project_id": "ostrava", "name": "Ostrava", "aliases": []},
+    {"project_id": "pebble-ledger", "name": "Pebble Ledger", "aliases": [], "weak_aliases": ["pebble"]}
+  ],
+  "cases": [
+    {"id": "t01-clean", "kind": "clean single mention",
+     "parts": ["Spent the morning on Quillmark. The export button still drops the last row, so I wrote a failing test first."],
+     "gold": {"quillmark": "Quillmark"}},
+    {"id": "t02-asr-mangled", "kind": "ASR-mangled name",
+     "parts": ["Okay so I pushed the fix to quil mark before lunch and the export finally keeps every row."],
+     "gold": {"quillmark": "quil mark"}},
+    {"id": "t03-multi", "kind": "two projects",
+     "parts": ["Lanternfish needs the new auth flow, and Brightwater is blocked on the same token refresh bug."],
+     "gold": {"lanternfish": "Lanternfish", "brightwater": "Brightwater"}},
+    {"id": "t04-no-match", "kind": "genuine no-match",
+     "parts": ["Called the mortgage company about the escrow statement. They said the adjustment posts next month."],
+     "gold": {}},
+    {"id": "t05-weak-alias", "kind": "common-word collision (weak alias)",
+     "parts": ["The kids found a smooth pebble at the beach and wanted to paint it for grandma."],
+     "gold": {}},
+    {"id": "t06-near-miss", "kind": "near-miss phrase",
+     "parts": ["We went lantern fishing off the dock last night, which is apparently a thing people do."],
+     "gold": {}},
+    {"id": "t07-long-fanout", "kind": "long document, mentions in different windows",
+     "parts": [{"filler": 700}, " Then we got to Ostrava and the deploy script finally ran end to end. ",
+               {"filler": 1500}, " Last thing: Brightwater wants the dashboard before Friday. "],
+     "gold": {"ostrava": "Ostrava", "brightwater": "Brightwater"}},
+    {"id": "t08-existing-ids", "kind": "human-supplied project-ids preserved",
+     "parts": ["Quick note to self about the beach trip."],
+     "existing_ids": ["lanternfish"],
+     "gold": {"lanternfish": null}},
+    {"id": "t09-weak-and-real", "kind": "weak alias inside a real mention",
+     "parts": ["Pebble Ledger reconciliation is done; next up is the pebble import from the old CSV."],
+     "gold": {"pebble-ledger": "Pebble Ledger"}}
+  ]
+}
