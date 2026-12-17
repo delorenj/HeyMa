@@ -35,6 +35,9 @@ class Case(TypedDict, total=False):
     existing_ids: Optional[list[str]]
     candidates: list[dict[str, Any]]
     sizing: dict[str, int]
+    routing: dict[str, float]       # auto_accept / review_floor for this case
+    scorer: str                     # which scorer produced the scores (stub | jev)
+    path: Optional[str]             # source file, for real transcripts
     windows: list[tuple[int, int]]
     window_scores: Annotated[list[dict], merge_scores]
     best: dict[str, dict]
@@ -78,11 +81,12 @@ def build(scorer: Optional[Scorer] = None, checkpointer=None):
             cur = best.get(s["project_id"])
             if cur is None or s["p"] > cur["p"]:
                 best[s["project_id"]] = s
+        routing = state.get("routing") or config.ROUTING["stub"]
         routed = {}
         for pid, s in best.items():
-            if s["p"] >= config.AUTO_ACCEPT_P:
+            if s["p"] >= routing["auto_accept"]:
                 routed[pid] = "accept"
-            elif s["p"] >= config.REVIEW_FLOOR_P:
+            elif s["p"] >= routing["review_floor"]:
                 routed[pid] = "review"
             else:
                 routed[pid] = "reject"
@@ -94,7 +98,8 @@ def build(scorer: Optional[Scorer] = None, checkpointer=None):
     def review(state: Case) -> dict:
         # Re-executes from the top on resume, so nothing above interrupt() may
         # have side effects. The payload is what a reviewer UI would render.
-        items = [{"project_id": pid, "p": state["best"][pid]["p"],
+        about = {c["project_id"]: c.get("about") or c.get("description") or "" for c in state["candidates"]}
+        items = [{"project_id": pid, "p": state["best"][pid]["p"], "about": about.get(pid, ""),
                   "matched": state["best"][pid]["matched"], "rule": state["best"][pid]["rule"],
                   "excerpt": _excerpt(state["text"], state["best"][pid]["span"])}
                  for pid, r in sorted(state["routed"].items()) if r == "review"]
@@ -143,10 +148,12 @@ def build(scorer: Optional[Scorer] = None, checkpointer=None):
     return g.compile(checkpointer=checkpointer)
 
 
-def initial_state(case: dict[str, Any], candidates: list[dict], sizing: config.Sizing) -> Case:
+def initial_state(case: dict[str, Any], candidates: list[dict], sizing: config.Sizing,
+                  scorer: str = "stub", routing: Optional[dict[str, float]] = None) -> Case:
     return {"document_id": case["id"], "text": case["text"],
             "existing_ids": case.get("existing_ids"), "candidates": candidates,
-            "sizing": sizing.__dict__, "window_scores": []}
+            "sizing": sizing.__dict__, "window_scores": [], "scorer": scorer,
+            "routing": routing or config.ROUTING[scorer], "path": case.get("path")}
 
 
 def _excerpt(text: str, span: Optional[tuple[int, int]], pad: int = 40) -> Optional[str]:

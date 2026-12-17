@@ -9,7 +9,7 @@ This experiment runs alongside Wax's live `project-extraction` pass without repl
 ```bash
 cd components/wax/experiments/project_resolution
 uv sync
-uv run pytest -q                                   # 8 guards (drift, fan-out, pause/resume across processes)
+uv run pytest -q                                   # 14 guards (drift, fan-out, pause/resume, Jev adapter on a fake transport)
 uv run python eval.py                              # baseline vs graph on the labelled fixtures
 
 uv run python cli.py start t05-weak-alias          # pauses; prints the review payload and thread id; process exits
@@ -18,6 +18,28 @@ uv run python cli.py resume <thread-id> --reject pebble-ledger     # new process
 uv run python cli.py resume <thread-id> --accept quillmark
 uv run python cli.py resume <thread-id> --abstain
 ```
+
+## Run it on real transcripts (Jev)
+
+The `jev` scorer asks the live pass's own question (`project-extraction`'s `question()`, loaded from `config/passes.d/bin/project-extraction`) once per window, against the live pjangler candidates plus `config/project-aliases.yaml` hints. The key comes from `WAX_JEV_API_KEY` or its `op://` ref (`WAX_JEV_API_KEY_OP`, else the live pass's default); it is never printed or written.
+
+```bash
+uv run python cli.py start --file ~/code/DeLoDocs/Transcripts/<note>.md            # existing project-ids short-circuit
+uv run python cli.py start --file ~/code/DeLoDocs/Transcripts/<note>.md --rescore  # ignore them, score from scratch
+uv run python cli.py resume <thread-id> --accept soundjangler                       # or --reject / --abstain
+uv run python cli.py retry  <thread-id>                                              # finish a run that died mid-fan-out
+
+uv run python labels.py draft --recent 15 > ~/.local/state/wax/pr-labels.yaml     # then fill every gold by hand
+uv run python eval.py --labels ~/.local/state/wax/pr-labels.yaml                   # baseline vs graph on your labels
+```
+
+- **Routing band** for Jev is a hypothesis: auto-accept ≥ 0.85, review 0.45–0.85, reject below (`config.ROUTING["jev"]`; override with `--auto-accept/--review-floor`). The stub keeps 0.8/0.5.
+- **Labels are yours to write.** `labels.py` emits `gold: null` with the note's `project-ids` as a comment. Those ids are the live pass's output, not ground truth; `eval.py` skips any case still `null`. Use `[]` for an explicit "no project".
+- **Spans are located, not reported.** Jev returns a probability per question, not a span. The adapter finds the excerpt by alias search (rule `jev+located`); when no alias appears it reports `jev` with no excerpt.
+- **Spend:** each run prints calls, tokens and request ids. Cost reads `null`: the Jev ingress does not report it. One `CachingScorer` is shared across baseline and graph systems, so an eval pays for each window once.
+- **Windows:** 80K single call, 60K windows with 2K overlap (`--live-sizing` on fixtures); `jev_too_large` halves once, like the live pass.
+
+First real case (12/16, `20261215-141617`, `--rescore`): pjangler 0.88 auto-accepted; soundjangler 0.59 landed in the review band. The live pass rejects it at 0.6, a margin inside Jev's ±0.06 jitter. That borderline is exactly the class this experiment exists to route to a human.
 
 ## What's here
 
@@ -28,7 +50,11 @@ uv run python cli.py resume <thread-id> --abstain
 | `scorer.py` | `StubScorer`: deterministic and offline. It matches names and aliases fuzzily, and treats a *weak* alias (a project alias that is also a common word, like OFAC's "weak a.k.a.") as suspect. **It is not Jev**, so the numbers say nothing about Jev's quality. |
 | `config.py` | Constants mirrored from the live pass (a test fails if they drift), plus windowing that reuses `wax.provider.windows`. |
 | `fixtures.json` | 9 synthetic labelled cases: clean, ASR-mangled, multi-project, no-match, weak-alias collision, near-miss, long-document fan-out, existing ids preserved, and a weak alias inside a real mention. |
-| `eval.py` | Compares three systems: baseline, `graph+abstain` (nobody answers the review) and `graph+oracle` (the review answers per the labels). |
+| `eval.py` | Compares three systems: baseline, `graph+abstain` (nobody answers the review) and `graph+oracle` (the review answers per the labels). `--labels PATH` runs on real transcripts with Jev. |
+| `jev_scorer.py` | `JevScorer` (live question wording, one `jev.decide` per window, halve-once on too-large, per-call provenance) and `CachingScorer`. |
+| `live.py` | Read-only bridges to the live pass: its script, the registry candidates with alias hints, the key, and note reading. |
+| `labels.py` | Drafts a hand-label YAML file from recent transcripts. |
+| `cli.py` | `start` / `show` / `resume` / `retry` against the SQLite checkpoint. |
 
 ## First result (stub scorer, 9 synthetic cases; illustrative only)
 
@@ -46,7 +72,6 @@ The baseline accepts the weak-alias collision ("a smooth pebble") and the near m
 
 ## Next steps (not done)
 
-1. A `JevScorer` adapter that calls `wax.jev.decide` read-only, using the key through `WAX_JEV_API_KEY` or its `op://` ref, never written to a file.
-2. Label 10–20 of your own transcripts by hand against the registry (spans plus explicit "none"). Freeze the labels before scoring. Existing `project-ids` are hints, not ground truth.
-3. Tune `AUTO_ACCEPT_P` and `REVIEW_FLOOR_P` on a development split, report on a held-out split, and track review rate as the cost.
-4. Kill criteria are in the spec. If real cases rarely land in the review band, keep the hand-rolled pass.
+1. Label 10–20 of your own transcripts by hand against the registry (spans plus explicit "none"). Freeze the labels before scoring. Existing `project-ids` are hints, not ground truth.
+2. Tune `AUTO_ACCEPT_P` and `REVIEW_FLOOR_P` on a development split, report on a held-out split, and track review rate as the cost.
+3. Kill criteria are in the spec. If real cases rarely land in the review band, keep the hand-rolled pass.

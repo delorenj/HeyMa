@@ -51,6 +51,13 @@ EVIDENCE_MIN_P = 0.2
 AUTO_ACCEPT_P = 0.8
 REVIEW_FLOOR_P = 0.5
 
+# Per-scorer routing defaults. Jev's band straddles the live 0.6 threshold by
+# more than its measured +-0.06 jitter. Hypotheses: tune on labelled data.
+ROUTING = {
+    "stub": {"auto_accept": AUTO_ACCEPT_P, "review_floor": REVIEW_FLOOR_P},
+    "jev": {"auto_accept": 0.85, "review_floor": 0.45},
+}
+
 
 def window_spans(text: str, sizing: Sizing) -> list[tuple[int, int]]:
     """(start, end) offsets of the windows the live pass would score.

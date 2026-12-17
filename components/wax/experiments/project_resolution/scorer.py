@@ -48,6 +48,8 @@ def _norm(term: str) -> str:
 class StubScorer:
     """Deterministic fuzzy matcher over word n-grams. No network, no model."""
 
+    name = "stub"
+
     def score(self, window: str, offset: int, candidates: list[dict[str, Any]]) -> list[Hit]:
         toks = _tokens(window)
         hits = []
