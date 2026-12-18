@@ -20,7 +20,7 @@ the pass is in the post-transcription flow, `manual` when it runs only by name
 | `dictionary-correction` | yes | auto | 1 | audio, document | none (after `diarization`) | Jev ingress, `jev-1.13.0`, key alias `heyma-wax-dictionary` | respelled body (`body_replace`) |
 | `title-slug` | yes | auto | 3 | audio, document | none | gateway chain `WAX_TITLE_*` | `title`, `summary`, `title-slug`; renames an audio transcript |
 | `project-extraction` | yes | auto | 1 | document | none | Jev ingress, `jev-1.13.0`, key alias `heyma-wax-project-extraction` | `project-ids`, `projects` |
-| `clipboard-copy` | yes | auto | 1 | audio | none | none | nothing in the note (desk effect: clipboard and a sound) |
+| `clipboard-copy` | yes | auto | 1 | audio | none | none | nothing in the note (desk effect: clipboard and a sound; skipped as `stale_desk_effect` more than 600 s after the transcript) |
 | `voice-id` | yes | auto | 1 | audio | none (pipeline: after `dictionary-correction`) | local TitaNet-large on CUDA; Jev ingress (`jev-1.13.0`, key alias `heyma-wax-voice-id`) only for speakers the voice cannot settle | `voices` (links to `~/d/Voices` notes), named speaker turns (`body_replace`); the voice registry |
 | `call-metadata` | yes | auto | 1 | audio | none | none; Telnyx call-log API | 14 `call-*` keys (direction, outcome, remote number and name, line, forwarding, times, session and leg ids) |
 | `summarize` | yes | manual | 1 | document | none | gateway chain `WAX_SUMMARY_*` | `summary` and a `## Summary` section prepended to the body |

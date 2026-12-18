@@ -7,4 +7,8 @@ auto: true
 requires: []
 clobber: []
 timeout_s: 30
+# A desk effect: only worth running while the speaker is at the desk. Later than this after
+# the transcript is published it records skipped/stale_desk_effect instead of overwriting
+# whatever was copied since, and a failed copy can no longer hold the item open forever.
+stale_after_s: 600
 command: ["{component_root}/config/passes.d/bin/clipboard-copy", "{md_path}"]

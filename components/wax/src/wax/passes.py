@@ -60,6 +60,7 @@ import re
 import subprocess
 import shutil
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -622,6 +623,21 @@ def _first_line(detail: str) -> str:
     """One log line per failure: the tail of a traceback is for the ledger."""
     lines = (detail or "").strip().splitlines()
     return lines[0].strip() if lines else "no detail"
+
+
+def _transcript_age_s(item_id: str) -> Optional[float]:
+    """Seconds since the item's transcript was published; None for a document or no row."""
+    row = ledger.connect().execute(
+        "SELECT created_at FROM transcripts WHERE item_id=?", (item_id,)).fetchone()
+    try:
+        made = datetime.fromisoformat(str(row["created_at"]).replace("Z", "+00:00")) if row else None
+    except ValueError:
+        return None
+    if made is None:
+        return None
+    if made.tzinfo is None:
+        made = made.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - made).total_seconds()
 
 
 def md_for(item_id: str) -> Optional[Path]:
@@ -1288,6 +1304,15 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
         skip_detail = f"switched off in {operator_settings.path()} (HeyMa settings / `wax ep enable {slug}`)"
     elif ep.get("kind") == "diarization" and os.environ.get("WAX_DIARIZATION", "").lower() in {"0", "false", "no", "off"}:
         skip_reason = "explicitly_disabled"
+    elif ep.get("stale_after_s") and (age := _transcript_age_s(item_id)) is not None \
+            and age > int(ep["stale_after_s"]):
+        # A desk effect (clipboard, chime) is only worth anything while the speaker is
+        # still at the desk. Run late it clobbers whatever they copied since, and left
+        # failed it holds the item in enrichment_pending forever (HEYMA-53: six items
+        # since 2026-11-13). Late is skipped, never failed and never run.
+        skip_reason = "stale_desk_effect"
+        skip_detail = (f"transcript published {int(age) // 60} min ago; this pass only runs within "
+                       f"{int(ep['stale_after_s'])} s of it")
     condition = ep.get("skip_when")
     when = ep.get("when")
     if not skip_reason and (condition or when):
