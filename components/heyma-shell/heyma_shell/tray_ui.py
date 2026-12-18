@@ -263,6 +263,26 @@ def main() -> int:
 
         threading.Thread(target=work, daemon=True).start()
 
+    def say_test_line():
+        """Speak the test line on this machine. `--play` is explicit: the tray has no
+        terminal, and an older voxxy took a non-TTY stdout as "write the WAV to
+        stdout", which went to /dev/null and made this item silently do nothing."""
+        if not voxxy_cmd:
+            _notify("Voxxy: test line failed", "voxxy CLI not installed")
+            return
+
+        def work():
+            try:
+                result = subprocess.run(voxxy_cmd + ["speak", "--no-sink", "--play", VOXXY_TEST_LINE],
+                                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.PIPE, text=True, timeout=120)
+                if result.returncode:
+                    raise RuntimeError(result.stderr.strip()[-200:] or f"exit {result.returncode}")
+            except Exception as error:  # noqa: BLE001
+                _notify("Voxxy: test line failed", str(error))
+
+        threading.Thread(target=work, daemon=True).start()
+
     ringer = telephony_presentation.Ringer(telephony_presentation.RingPlayer(),
                                            datetime.now(timezone.utc))
     def wax_action(*args):
@@ -291,8 +311,7 @@ def main() -> int:
         "telephony.page": lambda: _popen([heyma, "--page", "telephony"]),
         "phonograph.open": lambda: _popen(["xdg-open", phonograph_base_url(ctx)]),
         "voxxy.listen": speak_here,
-        "voxxy.test": lambda: voxxy_cmd and _popen(voxxy_cmd + ["speak", "--no-sink",
-                                                                VOXXY_TEST_LINE]),
+        "voxxy.test": say_test_line,
         "voxxy.open": lambda: _popen(["xdg-open", voxxy_base_url(ctx)]),
     }
     indicator = build_tray_class(wax_tray)(actions, vinyl_settings=vinyl_cmd is not None)

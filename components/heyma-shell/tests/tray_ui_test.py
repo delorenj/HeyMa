@@ -17,6 +17,14 @@ class TrayUiImportTest(unittest.TestCase):
                 with self.subTest(row=entry["id"]):
                     self.assertIn(f'"{entry["id"]}"', source)
 
+    def test_test_line_forces_playback(self):
+        """The tray has no terminal: without --play, voxxy's auto mode wrote the WAV to /dev/null."""
+        import inspect
+        from heyma_shell import tray_ui
+        source = inspect.getsource(tray_ui.main)
+        self.assertIn('"speak", "--no-sink", "--play", VOXXY_TEST_LINE', source)
+        self.assertIn('"voxxy.test": say_test_line', source)
+
 
 if __name__ == "__main__":
     unittest.main()
