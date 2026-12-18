@@ -656,6 +656,15 @@ def sync(since: datetime, *, key: Optional[str] = None, fetch: bool = True,
             counts["voicemail_fetched"] += bool(got and got.get("fetched"))
         except CallsError as exc:
             counts["voicemail_errors"].append({"event_id": event_id, "code": exc.code})
+    if fetch and record:
+        # The reconcile beat also pulls trunk audio Telnyx never wrote to our bucket. Left to a
+        # hand-run `wax calls backfill`, a real 2026-12-10 call sat 8 days undelivered behind a
+        # red doctor row (HEYMA-15). Settled rows only, so it never races telnyx-s3-intake.
+        try:
+            got = backfill_recordings(key=key, settled_s=RECORDING_GRACE_S)
+            counts["backfill"] = {"fetched": len(got["fetched"]), "errors": got["errors"]}
+        except Exception as exc:  # noqa: BLE001 - a fetch never fails the reconcile; doctor still sees the row
+            counts["backfill"] = {"fetched": 0, "errors": [{"code": type(exc).__name__, "detail": str(exc)[:300]}]}
     counts["calls"] = len(sessions)
     if record:
         _set_meta(conn, "calls.last_sync", json.dumps({"at": sentinel.utcnow(), "since": since_iso,
@@ -679,19 +688,24 @@ BACKFILL_MIN_MS = 3000   # Feet-era missed calls left ~2 KB stubs of a second or
 
 
 def backfill_recordings(*, dry_run: bool = False, min_ms: int = BACKFILL_MIN_MS,
-                        key: Optional[str] = None) -> dict[str, Any]:
+                        key: Optional[str] = None, settled_s: int = 0) -> dict[str, Any]:
     """`wax calls backfill`: pull native trunk recordings that never reached our bucket.
 
     Before custom storage was attached (2026-10-15T21:18Z) Telnyx kept recordings in its own
-    bucket, so telnyx-s3-intake never saw them. Each one gets a fresh presigned link from
+    bucket, so telnyx-s3-intake never saw them; after it, some still never arrive there (nine
+    legs 2026-12-08..16). `sync` runs this on every reconcile with `settled_s`, which leaves
+    a recording alone until it ended that long ago, in case its object is still on the way.
+    Each one gets a fresh presigned link from
     GET /v2/recordings/<id> and lands in the inbox under the intake's own name shape, so the
     call-metadata pass joins it like any other. RecordVerb twins (the Feet-era second copy)
     and sub-`min_ms` stubs are left where they are. Idempotent: `file_name` marks a fetch.
     """
     conn = db()
+    settled = ("AND ended_at IS NOT NULL AND ended_at <= ? ", (
+        _iso(datetime.now(timezone.utc) - timedelta(seconds=settled_s)),)) if settled_s else ("", ())
     rows = [dict(r) for r in conn.execute(
         "SELECT * FROM call_recordings WHERE kind='trunk' AND object_name IS NULL AND file_name IS NULL "
-        "AND recording_key NOT LIKE 'vm:%' ORDER BY started_at")]
+        "AND recording_key NOT LIKE 'vm:%' " + settled[0] + "ORDER BY started_at", settled[1])]
     out: dict[str, Any] = {"candidates": len(rows), "fetched": [], "skipped_stub": 0, "errors": [],
                            "dry_run": dry_run}
     for row in rows:

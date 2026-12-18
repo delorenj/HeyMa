@@ -1727,7 +1727,8 @@ def probe_calls(add) -> None:
                      if lost else f"every call recording from the last {days}d is a Wax item",
                      "" if not lost else
                      "object in S3: candybar show telnyx-s3-intake (paused?); candybar resume telnyx-s3-intake; "
-                     "bin/telnyx-s3-intake status.  no S3 object: wax calls backfill --dry-run, then without it")
+                     "bin/telnyx-s3-intake status.  no S3 object: wax-calls-sync fetches it on its next beat; "
+                     "still listed after that? journalctl --user -u wax-calls-sync (backfill errors), wax calls backfill")
         if lost:
             row["lines"] = list(lost)  # every member, so a ticket snapshot keeps the list (HEYMA-15)
         add(row)
@@ -3437,7 +3438,7 @@ def main() -> int:
     cle.add_argument("--file", help="read the envelope from a file instead of stdin")
     cle.add_argument("--no-fetch", action="store_true", help="record voicemail but do not download it")
     clb = cl.add_parser("backfill", parents=[common],
-                        help="fetch trunk recordings Telnyx kept in its own bucket (pre custom storage) into the inbox")
+                        help="fetch trunk recordings Telnyx never wrote to our bucket into the inbox (sync does this every beat)")
     clb.add_argument("--dry-run", action="store_true", help="list what would be fetched")
     clb.add_argument("--min-seconds", type=float, default=3.0, help="skip stubs shorter than this (default 3)")
     cll = cl.add_parser("list", parents=[common], help="the call log, newest first")

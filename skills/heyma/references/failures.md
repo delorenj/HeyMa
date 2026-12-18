@@ -37,7 +37,7 @@ The collector reads through the definitions Wax already has, in eight kinds:
 | `pass` | failed `passes` rows | the pass's `reason_code`, at the current version, exhausted or past the grace | audio: `wax ep run <slug> <item>`; document: `wax documents run <pipeline> <note>` |
 | `document` | failed `document_receipts` with a failed document and no failed pass row to blame | pipeline-level faults (a run crash, a halt) | `wax documents retry <pipeline> --doc <doc_id>` then `wax documents scan <pipeline>` |
 | `item` | items `failed` or `suspect` | the transition `cause_code` | `wax retry <item_id>`; `wax skip <item_id>` parks it (audio kept in `skipped/`). Doctor's `failed items` probe lists the same rows that are still in the inbox (`hints.in_inbox`), so `wax doctor`, `wax status` and this list name the same items; this list also keeps history whose audio is gone |
-| `recording` | the call log | `fetch_error`, `voicemail_unfetched`, `recording_undelivered` (a trunk recording ≥ 3 s with no item; added 2026-11-09 after the paused-intake outage) | `wax calls sync --since 2d`; for `recording_undelivered`: `candybar resume telnyx-s3-intake` (object in S3) or `wax calls backfill` (no object) |
+| `recording` | the call log | `fetch_error`, `voicemail_unfetched`, `recording_undelivered` (a trunk recording ≥ 3 s with no item; added 2026-11-09 after the paused-intake outage) | `wax calls sync --since 2d`; for `recording_undelivered`: `candybar resume telnyx-s3-intake` (object in S3) or the next `wax-calls-sync` beat, which backfills it (no object; `wax calls backfill` to retry now) |
 | `outbox` | unpublished event rows | `outbox_stale` | `wax events drain` |
 | `snapshot` | transcriptions-store queue | `snapshot_rejected`, `projection_failed` | `wax transcripts sync` |
 | `hygiene` | document-hygiene sweeps | `sweep_error` | `wax documents sweep-empty` or `sweep-untitled` |
@@ -85,6 +85,46 @@ surface them. Treat the doctor board as the broader view and read
 `sqlite3 -readonly var/wax.db "SELECT ... FROM passes WHERE state NOT IN
 ('completed','skipped')"` when the two disagree. (Raw rows are the ground truth;
 a zero from `wax failures` is a statement about tickets, not about health.)
+
+## Failed-item disposition
+
+`wax doctor`'s `failed items` probe, `wax status` and `wax failures` all read one
+predicate (`ledger.failed_inbox_items()`), so the rows in the probe's detail are
+the items to work. One item at a time:
+
+1. **Read the evidence, not the column.** `wax queue --json` gives the item's
+   `state` and transition `cause_code` with evidence (for `asr_empty_output`, the
+   measured mean/max dB). The transcriber's own output is in
+   `var/logs/<item>/transcription*.log` and `rejected*.md`. An empty
+   `items.audio_gain_db` means the quiet-speech boost never ran on that item.
+2. **Measure the audio before choosing a disposition.**
+   `ffmpeg -hide_banner -i <file> -af "silencedetect=n=-45dB:d=0.4,volumedetect" -vn -f null - 2>&1 | grep -E 'silence_|mean_volume|max_volume'`.
+   A `silence_start`/`silence_end` pair bracketing a fraction of a second is a
+   transient (a click, tap or keyboard thock), not speech; no silence at all on a
+   10 s file is continuous sound. Speech at the expected level would have been
+   transcribed; audio above the silent thresholds that whisper still returns zero
+   segments for is non-speech.
+3. **Retry, then read the result.** `wax retry <item_id>` requeues the item to
+   `state: pending`; it is asynchronous — waxd does the work, so poll
+   `wax queue --json` (30 s is enough for a short recording) for the new state.
+   Whisper is deterministic over the same bytes: a retry that lands back in
+   `failed` with the same `cause_code` is the final answer, not a reason to retry
+   again. `wax retry --all` retries every failed or suspect item at once; per-item
+   retry is what keeps each outcome attributable.
+4. **Dispose explicitly.** `wax skip <item_id>` parks the item: the audio moves to
+   `skipped/` and is never deleted (it warns when the item has no verified S3
+   backup — check the archive probe if it does). Skipping is the authorized
+   disposition for a recording that carries no transcribable speech; never delete
+   audio to clear a probe.
+5. **Verify the specific probe, not the exit code.** `wax doctor --json`, then
+   read `probes[]` for `probe == "failed items"`. `wax doctor` exits 2 for *any*
+   failing probe (other probes such as pass failures or call-recording delivery
+   belong to their own tickets), so an exit 2 with `failed items` at `pass` is a
+   pass for this scope. A pass detail of "N older failed row(s) have no audio in
+   the inbox (history)" is a pass: those rows have no audio in the inbox and are
+   listed by `wax failures` as history, not as items to work.
+6. **Hand back** with the disposition per item: id, file name, what the audio
+   contains, the retry result and the skip, and the probe's new status.
 
 ## Reason codes by shape
 

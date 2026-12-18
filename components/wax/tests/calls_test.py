@@ -514,6 +514,53 @@ class BackfillTest(_Ledger):
         self.assertEqual(name, f"telnyx-2026-10-09-{OUT_LEG}-1791547200.mp3")
         self.assertEqual(calls.audio_identity(name)["call_leg_id"], OUT_LEG)
 
+    def _bucketless(self, rid, ended):
+        calls.upsert_recording(self.conn, {"id": rid, "call_leg_id": OUT_LEG, "call_session_id": OUT_SESSION,
+                                           "initiated_by": "Trunking", "duration_millis": 60000,
+                                           "recording_started_at": "2026-12-10T14:57:00Z",
+                                           "recording_ended_at": calls._iso(ended),
+                                           "download_urls": {"mp3": "https://telnyx.example/x.mp3"}})
+
+    def test_the_sync_beat_backfills_settled_bucketless_recordings_only(self):
+        """HEYMA-15: nine legs (one a real call) sat undelivered for days until a hand-run backfill."""
+        from datetime import datetime, timedelta, timezone
+        paths.INBOX.mkdir(parents=True)
+        now = datetime.now(timezone.utc)
+        self._bucketless("r-settled", now - timedelta(hours=2))
+        self._bucketless("r-fresh", now - timedelta(minutes=2))
+        asked = []
+
+        def fake_get(path, params, key):
+            asked.append(path)
+            return {"data": {"download_urls": {"mp3":
+                    f"https://s3.amazonaws.com/telephony-recorder-prod/a/{OUT_LEG}-1796914661.mp3?X-Amz-Expires=600"}}}
+
+        def fake_download(u, destination, trusted=False):
+            destination.write_bytes(b"ID3" + b"\0" * 100)
+            return destination
+
+        with patch.object(calls, "_pages", side_effect=lambda path, params, key, size=250: iter([])), \
+                patch.object(calls, "_get", side_effect=fake_get), \
+                patch.object(calls, "_download", side_effect=fake_download):
+            counts = calls.sync(now - timedelta(days=2), key="k")
+            lookup = calls.sync(now - timedelta(days=2), key="k", deliveries=False, record=False)
+            offline = calls.sync(now - timedelta(days=2), key="k", fetch=False)
+        self.assertEqual(asked, ["/recordings/r-settled"])
+        self.assertEqual(counts["backfill"], {"fetched": 1, "errors": []})
+        self.assertNotIn("backfill", lookup)   # a pass's one-file lookup never fetches audio
+        self.assertNotIn("backfill", offline)  # --no-fetch means no downloads
+        self.assertIsNone(self.conn.execute(
+            "SELECT file_name FROM call_recordings WHERE recording_key='r-fresh'").fetchone()["file_name"])
+
+    def test_a_backfill_failure_never_fails_the_reconcile(self):
+        from datetime import datetime, timedelta, timezone
+        self._bucketless("r-broken", datetime.now(timezone.utc) - timedelta(hours=2))
+        with patch.object(calls, "_pages", side_effect=lambda path, params, key, size=250: iter([])), \
+                patch.object(calls, "_get", side_effect=calls.CallsError("HTTP 404", "recording_gone")):
+            counts = calls.sync(calls._ts("2026-12-01T00:00:00Z"), key="k")
+        self.assertEqual(counts["backfill"]["errors"][0]["code"], "recording_gone")
+        self.assertIsNotNone(calls.last_sync())
+
 
 class ShadowAdapterCLITest(_Ledger):
     def test_event_retains_ingestion_result_with_disabled_local_core(self):
