@@ -11,6 +11,11 @@
 -- against the migrated schema: the new columns default to '{}').
 SET LOCAL search_path = tx, public;
 
+-- tx.search carries `SET hnsw.ef_search`, a pgvector setting. A non-superuser owner may only name it once the
+-- vector library is loaded in the session, and a migration run that starts at this file has not loaded it yet
+-- (0001/0002 did, in the same session, on a fresh install). Calling a vector operator loads it.
+SELECT '[1,2]'::halfvec <#> '[1,2]'::halfvec;
+
 ALTER TABLE tx.transcript_version
     ADD COLUMN domain_ids text[] NOT NULL DEFAULT '{}',
     ADD COLUMN domains    text[] NOT NULL DEFAULT '{}';
