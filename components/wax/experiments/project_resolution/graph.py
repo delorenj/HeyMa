@@ -105,7 +105,8 @@ def build(scorer: Optional[Scorer] = None, checkpointer=None):
                  for pid, r in sorted(state["routed"].items()) if r == "review"]
         verdict = interrupt({"document_id": state["document_id"], "review": items})
         # Resume with a NON-EMPTY value ({"abstain": True} to decide nothing):
-        # Command(resume={}) is falsy and LangGraph re-interrupts instead.
+        # Command(resume={}) is read as an empty interrupt-id map, resumes nothing,
+        # and the node interrupts again ([], 0 and False do resume).
         return {"verdict": verdict}
 
     def propose(state: Case) -> dict:

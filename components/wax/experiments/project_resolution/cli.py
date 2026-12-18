@@ -2,7 +2,7 @@
 
 Fixtures (offline stub scorer):
     uv run python cli.py start t02-asr-mangled
-Real transcripts (live pjangler registry + Jev; ~$0.0003 per window):
+Real transcripts (live pjangler registry + Jev; cost unreported by the ingress, tokens + request ids printed):
     uv run python cli.py start --file ~/code/DeLoDocs/Transcripts/<note>.md --scorer jev
 Then:
     uv run python cli.py show   <thread-id>
@@ -147,7 +147,7 @@ def main(argv=None) -> int:
                     print(f"{args.thread_id} is not paused at a review ({status})", file=sys.stderr)
                     return 2
                 split = lambda v: [x for x in v.split(",") if x]  # noqa: E731
-                # Never resume with a falsy value: Command(resume={}) re-interrupts.
+                # Never resume with {}: it is read as an empty interrupt-id map and re-interrupts.
                 verdict = ({"abstain": True} if args.abstain
                            else {"accept": split(args.accept), "reject": split(args.reject)})
                 app.invoke(Command(resume=verdict), cfg)

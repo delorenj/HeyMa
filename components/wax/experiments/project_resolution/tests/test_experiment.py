@@ -108,7 +108,7 @@ def test_baseline_takes_weak_alias_graph_routes_it_to_review():
 
 
 def test_empty_resume_value_does_not_progress():
-    """Documents the LangGraph gotcha the CLI/eval guard against: a falsy resume re-interrupts."""
+    """Documents the LangGraph gotcha the CLI/eval guard against: an empty-dict resume re-interrupts."""
     candidates, case = fixtures.by_id("t02-asr-mangled")
     app = graph.build(checkpointer=InMemorySaver())
     cfg = {"configurable": {"thread_id": "falsy"}}

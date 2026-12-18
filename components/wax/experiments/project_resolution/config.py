@@ -1,7 +1,7 @@
 """Shared constants and windowing for the project-resolution experiment.
 
 The decision constants mirror `config/passes.d/bin/project-extraction` (the live
-pass). `tests/test_drift.py` fails if the live pass changes them, so the
+pass). `tests/test_experiment.py::test_constants_mirror_the_live_pass` fails if the live pass changes them, so the
 baseline this experiment compares against cannot silently drift from what Wax
 actually runs.
 """
@@ -39,7 +39,7 @@ LIVE = Sizing(single_call_max_chars=80_000, window_chars=60_000, window_overlap=
 FIXTURE = Sizing(single_call_max_chars=1_000, window_chars=800, window_overlap=80,
                  short_document_chars=1_200)
 
-# Mirrored from the live pass (checked by tests/test_drift.py).
+# Mirrored from the live pass (checked by test_constants_mirror_the_live_pass).
 DEFAULT_MIN_P = 0.6
 DEFAULT_MIN_P_LONG = 0.75
 MAX_PROJECTS = 8
@@ -52,7 +52,7 @@ AUTO_ACCEPT_P = 0.8
 REVIEW_FLOOR_P = 0.5
 
 # Per-scorer routing defaults. Jev's band straddles the live 0.6 threshold by
-# more than its measured +-0.06 jitter. Hypotheses: tune on labelled data.
+# more than its documented +-0.06 jitter (the live pass's Oct calibration). Hypotheses: tune on labelled data.
 ROUTING = {
     "stub": {"auto_accept": AUTO_ACCEPT_P, "review_floor": REVIEW_FLOOR_P},
     "jev": {"auto_accept": 0.85, "review_floor": 0.45},

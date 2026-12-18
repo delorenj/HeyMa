@@ -39,7 +39,7 @@ uv run python eval.py --labels ~/.local/state/wax/pr-labels.yaml                
 - **Spend:** each run prints calls, tokens and request ids. Cost reads `null`: the Jev ingress does not report it. One `CachingScorer` is shared across baseline and graph systems, so an eval pays for each window once.
 - **Windows:** 80K single call, 60K windows with 2K overlap (`--live-sizing` on fixtures); `jev_too_large` halves once, like the live pass.
 
-First real case (12/16, `20261215-141617`, `--rescore`): pjangler 0.88 auto-accepted; soundjangler 0.59 landed in the review band. The live pass rejects it at 0.6, a margin inside Jev's ±0.06 jitter. That borderline is exactly the class this experiment exists to route to a human.
+First real case (12/16, `20261215-141617`, `--rescore`): pjangler 0.88 auto-accepted; soundjangler 0.59 landed in the review band (a rerun on 12/18 gave 0.56). The live pass rejects it at 0.6, a margin inside Jev's documented ±0.06 jitter. Jev returns no span and no alias appears in the text, so the reviewer gets no excerpt for it. That borderline is exactly the class this experiment exists to route to a human.
 
 ## What's here
 
@@ -68,7 +68,7 @@ The baseline accepts the weak-alias collision ("a smooth pebble") and the near m
 
 ## Gotcha found while building (LangGraph 1.3.4)
 
-`Command(resume={})` is falsy and does **not** resume: the node interrupts again. A falsy verdict hung the eval loop. The fix is to always resume with a non-empty value (`{"abstain": True}`); `test_empty_resume_value_does_not_progress` pins the behaviour.
+`Command(resume={})` does **not** resume: LangGraph reads an empty dict as an empty interrupt-id map (every key would be an interrupt id, vacuously), matches nothing, and the node interrupts again. `[]`, `0` and `False` do resume; only `{}` traps you. It hung the eval loop. The fix is to always resume with a non-empty value (`{"abstain": True}`); `test_empty_resume_value_does_not_progress` pins the behaviour.
 
 ## Next steps (not done)
 

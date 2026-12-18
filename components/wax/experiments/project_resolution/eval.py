@@ -53,8 +53,8 @@ def run_graph(app, case, candidates, reviewer: str, sizing=config.FIXTURE, score
             verdict = {"accept": [i for i in ids if i in case["gold"]],
                        "reject": [i for i in ids if i not in case["gold"]]}
         else:
-            # Never resume with a falsy value: LangGraph 1.3 treats Command(resume={})
-            # as "no resume" and the node just interrupts again (found the hard way).
+            # Never resume with an empty dict: LangGraph 1.3 reads Command(resume={}) as an
+            # empty interrupt-id map, so the node just interrupts again (found the hard way).
             verdict = {"abstain": True}
         before = snap.next
         app.invoke(Command(resume=verdict), cfg)
