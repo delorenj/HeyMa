@@ -113,6 +113,78 @@ description = "Real-Postgres transcriptions-store tests (system Python + disposa
 dir = "{{config_root}}/components/wax"
 run = "/usr/bin/python3 -m pytest tests/transcriptions_pg_test.py -q"
 
+# LangGraph shadow experiment for project resolution (read-only; never edits notes).
+# components/wax/experiments/project_resolution. Demo state: /tmp/pr-demo.sqlite.
+[tasks."lg:demo"]
+description = "Guided LangGraph demo, one step per Enter: tests, eval, pause, show, resume, real transcript (NO_PAUSE=1 runs straight through)"
+raw = true
+run = "'{{config_root}}/components/wax/experiments/project_resolution/demo.sh'"
+
+[tasks."lg:reset"]
+description = "Delete the demo checkpoint DB so every case starts fresh"
+run = "rm -f /tmp/pr-demo.sqlite && echo 'demo checkpoints cleared'"
+
+[tasks."lg:test"]
+description = "Run the experiment's 14 tests (drift, fan-out, pause/resume, cross-process resume, Jev adapter)"
+dir = "{{config_root}}/components/wax/experiments/project_resolution"
+env = { UV_FROZEN = "1" }
+run = "uv run pytest -q"
+
+[tasks."lg:eval"]
+description = "Old rule vs graph on the 9 synthetic notes with known answers (precision, recall, wrong tags)"
+dir = "{{config_root}}/components/wax/experiments/project_resolution"
+env = { UV_FROZEN = "1" }
+run = "uv run python eval.py"
+
+[tasks."lg:pause"]
+description = "Start a fixture case (default t05-weak-alias); it pauses for review and the process exits"
+dir = "{{config_root}}/components/wax/experiments/project_resolution"
+env = { UV_FROZEN = "1", WAX_PR_DB = "/tmp/pr-demo.sqlite" }
+usage = 'arg "[fixture]" default="t05-weak-alias"'
+run = "uv run python cli.py start \"${usage_fixture}\" | jq -C ."
+
+[tasks."lg:show"]
+description = "Read a paused case back from the checkpoint in a new process (default: the t05 demo thread)"
+dir = "{{config_root}}/components/wax/experiments/project_resolution"
+env = { UV_FROZEN = "1", WAX_PR_DB = "/tmp/pr-demo.sqlite" }
+usage = 'arg "[thread_id]" default="wax-pr-v1-t05-weak-alias-287c6498f130-stub"'
+run = "uv run python cli.py show \"${usage_thread_id}\" | jq -C ."
+
+[tasks."lg:resume"]
+description = "Answer a paused case: --accept/--reject ids or --abstain (default: reject pebble-ledger on the t05 demo thread)"
+dir = "{{config_root}}/components/wax/experiments/project_resolution"
+env = { UV_FROZEN = "1", WAX_PR_DB = "/tmp/pr-demo.sqlite" }
+usage = '''
+arg "[thread_id]" default="wax-pr-v1-t05-weak-alias-287c6498f130-stub"
+flag "--accept <ids>" default=""
+flag "--reject <ids>" default=""
+flag "--abstain"
+'''
+run = """
+set -o pipefail
+if [ "${usage_abstain:-false}" = "true" ]; then v="--abstain"
+elif [ -z "${usage_accept}${usage_reject}" ]; then v="--reject pebble-ledger"
+else v=""; [ -n "${usage_accept}" ] && v="--accept=${usage_accept}"; [ -n "${usage_reject}" ] && v="$v --reject=${usage_reject}"; fi
+uv run python cli.py resume "${usage_thread_id}" $v | jq -C .
+"""
+
+[tasks."lg:real"]
+description = "Score a real transcript with live Jev, ignoring its existing tags (default: the 15 Dec pjangler note)"
+dir = "{{config_root}}/components/wax/experiments/project_resolution"
+env = { UV_FROZEN = "1", WAX_PR_DB = "/tmp/pr-demo.sqlite" }
+usage = 'arg "[file]" default="~/code/DeLoDocs/Transcripts/20261215-141617-pjangler-daily-updates-funk-piano-and-career-follow-up.md"'
+run = """
+set -o pipefail
+f="${usage_file}"; case "$f" in "~/"*) f="$HOME/${f#"~/"}";; esac
+uv run python cli.py start --rescore --file "$f" | jq -C .
+"""
+
+[tasks."lg:compare"]
+description = "Before/after on real transcripts (live Jev, one call each): current tags vs old rule vs graph, JSON to stdout"
+dir = "{{config_root}}/components/wax/experiments/project_resolution"
+env = { UV_FROZEN = "1" }
+run = "uv run python compare.py"
+
 # >>> mise-versioning >>>  (managed block — do not edit by hand; re-run init to update)
 [tasks."version"]
 description = "Print the current version (vX.Y.Z)"
