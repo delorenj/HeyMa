@@ -25,6 +25,15 @@ class OomClassifierTest(unittest.TestCase):
         self.assertTrue(gpu.is_cuda_oom("torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 20.00 MiB"))
         self.assertTrue(gpu.is_cuda_oom(OOM_TAIL))  # what the 800-char tail actually kept on 2026-12-17
 
+    def test_oom_while_moving_the_model_to_cuda_counts(self):
+        # HEYMA-40 (2026-11-21, e0a98a3f): the "Torch model-conversion traceback" was an OOM
+        # raised inside module._apply(convert) -> t.to(cuda), not a model bug.
+        tail = ('    return t.to(\n           ^^^^^\ntorch.AcceleratorError: CUDA error: out of memory\n'
+                "Search for `cudaErrorMemoryAllocation' in https://docs.nvidia.com/cuda/cuda-runtime-api/"
+                "group__CUDART__TYPES.html for more information.\n"
+                "For more detailed error information, run with CUDA_LOG_FILE=stderr\n")
+        self.assertTrue(gpu.is_cuda_oom(tail))
+
     def test_other_failures_do_not(self):
         for text in ("", None, "timed ASR source identity mismatch", "Sortformer did not produce CUDA speaker turns",
                      "No space left on device"):

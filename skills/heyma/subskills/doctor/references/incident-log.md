@@ -15,8 +15,14 @@ the code still matches; where the code has since moved, the entry says so.
 
 **Signature.** `diarization_failed` and `voice_id_failed` whose detail starts
 mid-message: `has 52.78 MiB memory in use ... PYTORCH_CUDA_ALLOC_CONF`. The OOM
-text names `Process 1538198 has 10.02 GiB`. This was the only GPU OOM episode in
-30 days of waxd logs: 7 lines, all on 2026-12-17 between 16:00 and 17:00 EST.
+text names `Process 1538198 has 10.02 GiB`. The waxd journal only reaches back to
+this one (7 lines, 16:00-17:00 EST), but the outbox's `task.failed` stderr tails
+hold the history: 37 OOM failures on 23 passes since 2026-10-03 (diarization on
+eight days in October, voice-id on 2026-11-21, then this). A third variant reads
+`torch.AcceleratorError: CUDA error: out of memory` under `module._apply(convert)`:
+the model OOMing on its way to the card, which HEYMA-40 first took for a model
+bug. Every one has since completed, but seven only after their 3-attempt budget
+ran out and someone re-ran them by hand.
 
 **Cause.** PID 1538198 had gone by the 17:38 reboot, but the ComfyUI container's
 log has the episode. A queue of Qwen-Image/WanVAE renders ran from 14:47 to
