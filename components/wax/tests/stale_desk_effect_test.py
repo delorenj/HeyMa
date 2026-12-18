@@ -63,6 +63,14 @@ class StaleDeskEffectTest(GpuBusyRunnerTest):
         self.published(30 * 86400)
         self.assertEqual(passes.run(self.item, "clipboard-copy")["state"], "completed")
 
+    def test_a_plan_frozen_before_the_field_still_honours_the_live_window(self):
+        # The six HEYMA-53 items carry plans minted before stale_after_s existed.
+        frozen = {k: v for k, v in self.registry["clipboard-copy"].items() if k != "stale_after_s"}
+        self.published(5 * 86400)
+        result = passes.run(self.item, "clipboard-copy", definition=frozen)
+        self.assertEqual(result["reason_code"], "stale_desk_effect")
+        self.assertFalse(self.ran.exists())
+
     def test_the_shipped_clipboard_pass_declares_it(self):
         shipped = Path(__file__).resolve().parents[1] / "config/passes.d/clipboard-copy.yaml"
         self.assertEqual(yaml.safe_load(shipped.read_text())["stale_after_s"], STALE)

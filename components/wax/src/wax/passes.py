@@ -1304,15 +1304,17 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
         skip_detail = f"switched off in {operator_settings.path()} (HeyMa settings / `wax ep enable {slug}`)"
     elif ep.get("kind") == "diarization" and os.environ.get("WAX_DIARIZATION", "").lower() in {"0", "false", "no", "off"}:
         skip_reason = "explicitly_disabled"
-    elif ep.get("stale_after_s") and (age := _transcript_age_s(item_id)) is not None \
-            and age > int(ep["stale_after_s"]):
+    elif (stale_after := ep.get("stale_after_s") or (reg.get(slug) or {}).get("stale_after_s")) \
+            and (age := _transcript_age_s(item_id)) is not None and age > int(stale_after):
         # A desk effect (clipboard, chime) is only worth anything while the speaker is
         # still at the desk. Run late it clobbers whatever they copied since, and left
         # failed it holds the item in enrichment_pending forever (HEYMA-53: six items
         # since 2026-11-13). Late is skipped, never failed and never run.
         skip_reason = "stale_desk_effect"
+        # The live registry's window also holds for a plan frozen before the field existed:
+        # it only ever stops a run, so it cannot change what a finished pass produced.
         skip_detail = (f"transcript published {int(age) // 60} min ago; this pass only runs within "
-                       f"{int(ep['stale_after_s'])} s of it")
+                       f"{int(stale_after)} s of it")
     condition = ep.get("skip_when")
     when = ep.get("when")
     if not skip_reason and (condition or when):
