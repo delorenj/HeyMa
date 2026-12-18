@@ -756,7 +756,7 @@ def probe_classification_key(add, *, effective: dict[str, str], yenv: dict[str, 
 
 def probe_jev_pass_key(add, slug: str, *, effective: dict[str, str], yenv: dict[str, tuple[str, str]]) -> None:
     """A Jev pass's own virtual key: classification (heyma-wax-classification) or
-    dictionary-correction (heyma-wax-dictionary), each $0.50/day.
+    dictionary-correction (heyma-wax-dictionary) or domain-extraction (heyma-wax-domain-extraction), each $0.50/day.
 
     probe_project_extraction only ever looked at project-extraction's key. A dead, blocked or
     budget-spent key fails that pass on every new recording, so each gets its own free probe (a key
@@ -1206,6 +1206,7 @@ def probe_all() -> list[dict[str, Any]]:
     probe_project_extraction(add, repo=repo, effective=effective, yenv=yenv)
     probe_classification_key(add, effective=effective, yenv=yenv)
     probe_jev_pass_key(add, "dictionary-correction", effective=effective, yenv=yenv)
+    probe_jev_pass_key(add, "domain-extraction", effective=effective, yenv=yenv)
     probe_dictionary(add)
 
     # -- pass commands and the frontmatter editor --------------------------
@@ -2721,7 +2722,7 @@ def transcripts_command(args, J: bool) -> int:
         try:
             out = transcriptions.search.run(
                 " ".join(args.query), limit=args.limit, since=args.since, until=args.until,
-                classifications=args.classification, tags=args.tag, projects=args.project, origins=args.origin,
+                classifications=args.classification, tags=args.tag, projects=args.project, domains=args.domain, origins=args.origin,
                 min_duration=args.min_duration, max_duration=args.max_duration, min_words=args.min_words,
                 lexical=args.lexical)
         except ValueError as e:
@@ -3511,6 +3512,7 @@ def main() -> int:
     tse.add_argument("--classification", action="append", choices=list(frontmatter.CLASSIFICATIONS))
     tse.add_argument("--tag", action="append")
     tse.add_argument("--project", action="append")
+    tse.add_argument("--domain", action="append", help="registered pjangler domain id (domain-ids)")
     tse.add_argument("--origin", action="append", choices=["wax", "hermes-stt", "legacy"])
     tse.add_argument("--min-duration", type=float, help="seconds")
     tse.add_argument("--max-duration", type=float, help="seconds")

@@ -286,7 +286,8 @@ class TranscriptionsStoreTest(unittest.TestCase):
     def test_01_migrations(self):
         first = migrate.apply()
         self.assertEqual(first["applied"], ["0001_core", "0002_search", "0003_skips_are_history",
-                                            "0004_classification_phone_call", "0005_harvest_links"])
+                                            "0004_classification_phone_call", "0005_harvest_links",
+                                            "0006_domain_ids"])
         second = migrate.apply()
         self.assertEqual(second["applied"], [])
         with tempfile.TemporaryDirectory() as edited:
@@ -820,6 +821,7 @@ class TranscriptionsStoreTest(unittest.TestCase):
         fm = {"captured": "2026-10-29T09:00:00-04:00", "classification": "phone_call", "title": "Pharmacy Callback",
               "classification-detail": None, "classification-confidence": 0.9731,
               "classification-source": "rule:telnyx", "project-ids": ["pilot"], "projects": ["Pilot"],
+              "domain-ids": ["product", "3d-art"], "domains": ["Product", "3D Art"],
               "wax-item-id": "5555555555555555", "audio-duration-seconds": 41.0,
               "wax": {"audio_duration_s": 41.0, "source_audio": "telnyx-call-leg.ogg"}}
         body = "# Transcription: telnyx-call-leg.ogg\n\n**Speaker 1 (00:00):** hi this is the pharmacy calling " \
@@ -833,6 +835,17 @@ class TranscriptionsStoreTest(unittest.TestCase):
                        "JOIN tx.transcript_current c USING (transcript_id) WHERE t.wax_item_id = '5555555555555555'")
         self.assertEqual(row[1], "phone_call")
         cls.phone_tid = row[0]
+        # registered domains (0006): the head lists, the child rows in order, and the search filter
+        self.assertEqual(self.one("SELECT domain_ids, domains FROM tx.transcript_latest WHERE transcript_id = %s",
+                                  (row[0],)), (["product", "3d-art"], ["Product", "3D Art"]))
+        self.assertEqual(self.one("SELECT domain_ids FROM tx.transcript_current WHERE transcript_id = %s",
+                                  (row[0],))[0], ["product", "3d-art"])
+        self.assertEqual(self.all("SELECT ordinal, domain_id, name FROM tx.version_domain d JOIN tx.transcript_current c "
+                                  "USING (version_id) WHERE c.transcript_id = %s ORDER BY ordinal", (row[0],)),
+                         [(0, "product", "Product"), (1, "3d-art", "3D Art")])
+        self.assertEqual({r["transcript_id"] for r in search.run("pharmacy refill", lexical=True,
+                                                                   domains=["3d-art"])["results"]}, {row[0]})
+        self.assertEqual(search.run("pharmacy refill", lexical=True, domains=["marketing"])["results"], [])
         head = self.one("SELECT current_version_id FROM tx.transcript WHERE transcript_id = %s", (row[0],))[0]
         cols = [r[0] for r in self.all(
             "SELECT column_name FROM information_schema.columns WHERE table_schema = 'tx' "
@@ -968,7 +981,7 @@ class TranscriptionsStoreTest(unittest.TestCase):
                 ro.execute("DELETE FROM tx.harvest_run")
         listing = browse.run()
         self.assertEqual(listing["schema"], 1)
-        self.assertEqual(listing["store"], {"state": "ok", "latest_migration": "0005"})
+        self.assertEqual(listing["store"], {"state": "ok", "latest_migration": "0006"})
         self.assertEqual(set(listing["counts"]), set(browse.COUNT_KEYS))
         expected = dict(self.all(
             "SELECT CASE WHEN c.classification IN ('monolog', 'meeting', 'phone_call', 'other') "

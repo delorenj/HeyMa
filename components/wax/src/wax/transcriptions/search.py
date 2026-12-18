@@ -18,7 +18,7 @@ from . import config, db, embed
 
 _PARAMS = {  # python name -> tx.search parameter
     "limit": "p_limit", "since": "p_since", "until": "p_until", "classifications": "p_classifications",
-    "tags": "p_tags_any", "projects": "p_project_ids_any", "origins": "p_origins",
+    "tags": "p_tags_any", "projects": "p_project_ids_any", "domains": "p_domain_ids_any", "origins": "p_origins",
     "min_duration": "p_min_duration_s", "max_duration": "p_max_duration_s", "min_words": "p_min_words",
     "exact_below": "p_exact_below", "k_chunks": "p_k_chunks", "k_docs": "p_k_docs",
 }
@@ -74,7 +74,7 @@ def _jsonable(row: dict[str, Any]) -> dict[str, Any]:
 def run(query: str, *, limit: int = 10, since: Any = None, until: Any = None,
         classifications: Optional[Iterable[str]] = None, tags: Optional[Iterable[str]] = None,
         projects: Optional[Iterable[str]] = None, origins: Optional[Iterable[str]] = None,
-        min_duration: Optional[float] = None, max_duration: Optional[float] = None,
+        domains: Optional[Iterable[str]] = None, min_duration: Optional[float] = None, max_duration: Optional[float] = None,
         min_words: Optional[int] = None, lexical: bool = False, conn: Any = None,
         embedder: Optional[embed.OllamaEmbedder] = None, **tuning: Any) -> dict[str, Any]:
     """Hybrid (or lexical) search over head versions. Returns {mode, query, results, ...}."""
@@ -95,7 +95,7 @@ def run(query: str, *, limit: int = 10, since: Any = None, until: Any = None,
                 out["degraded"] = f"{exc.reason_code}: {exc}"
         args: dict[str, Any] = {"limit": int(limit), "since": parse_when(since), "until": parse_when(until),
                                 "classifications": _list(classifications), "tags": _list(tags),
-                                "projects": _list(projects), "origins": _list(origins),
+                                "projects": _list(projects), "domains": _list(domains), "origins": _list(origins),
                                 "min_duration": min_duration, "max_duration": max_duration,
                                 "min_words": min_words}
         args.update({k: v for k, v in tuning.items() if k in _PARAMS})
@@ -109,7 +109,7 @@ def run(query: str, *, limit: int = 10, since: Any = None, until: Any = None,
                 continue
             cast = {"p_since": "::timestamptz", "p_until": "::timestamptz", "p_min_duration_s": "::numeric",
                     "p_max_duration_s": "::numeric", "p_classifications": "::text[]", "p_tags_any": "::text[]",
-                    "p_project_ids_any": "::text[]", "p_origins": "::text[]"}.get(_PARAMS[name], "::integer")
+                    "p_project_ids_any": "::text[]", "p_domain_ids_any": "::text[]", "p_origins": "::text[]"}.get(_PARAMS[name], "::integer")
             named.append(f"{_PARAMS[name]} => %s{cast}")
             params.append(value)
         rows = conn.execute(f"SELECT * FROM tx.search({', '.join(named)})", params).fetchall()

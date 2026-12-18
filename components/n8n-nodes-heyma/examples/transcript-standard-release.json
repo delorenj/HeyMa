@@ -88,6 +88,17 @@
     },
     {
       "parameters": {},
+      "id": "wax-tr-domains",
+      "name": "Domains",
+      "type": "n8n-nodes-heyma.wax-pass-domain-extraction",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        60
+      ]
+    },
+    {
+      "parameters": {},
       "id": "wax-tr-call-metadata",
       "name": "Call Metadata",
       "type": "n8n-nodes-heyma.wax-pass-call-metadata",
@@ -178,6 +189,17 @@
           },
           {
             "node": "Voice ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Projects": {
+      "main": [
+        [
+          {
+            "node": "Domains",
             "type": "main",
             "index": 0
           }

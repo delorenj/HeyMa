@@ -113,6 +113,9 @@ def fetch_registry(url: Optional[str] = None, *, timeout: float = 5.0, attempts:
         if (not isinstance(data, dict) or data.get("schema_version") != 1
                 or not isinstance(data.get("projects"), dict)):
             raise RegistryError("registry_invalid", f"{endpoint}: unexpected shape or schema_version")
+        # `domains` arrived 2026-12-18; a registry without it simply has none. Present, it must be a map.
+        if "domains" in data and not isinstance(data["domains"], dict):
+            raise RegistryError("registry_invalid", f"{endpoint}: `domains` is not a map")
         return data
     raise last or RegistryError("registry_unavailable", f"{endpoint}: no attempt was made")
 
@@ -128,6 +131,8 @@ def candidates(raw: dict[str, Any], *, include_archived: bool = False) -> list[d
     for pid, record in raw["projects"].items():
         if not isinstance(record, dict) or not ID_RE.match(pid) or record.get("project_id") != pid:
             continue
+        if record.get("kind", "project") != "project":
+            continue  # the service keeps domains out of `projects`; a stray one is not a project
         if (status.get(pid) or {}).get("status", "ok") != "ok":
             continue  # stale or missing manifest
         if record.get("status") == "archived" and not include_archived:
@@ -147,6 +152,59 @@ def candidates(raw: dict[str, Any], *, include_archived: bool = False) -> list[d
         })
     out.sort(key=lambda c: c["project_id"])
     return out
+
+
+def _text_list(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [" ".join(v.split()) for v in value if isinstance(v, str) and v.strip()]
+
+
+def domain_candidates(raw: dict[str, Any], *, include_archived: bool = False) -> list[dict[str, Any]]:
+    """Compact, sorted candidate records for registered DOMAINS (the top-level `domains` map).
+
+    A registry without the map, or with an empty one, has no domain candidates:
+    that is a normal state (no domain repo registered yet), not a failure.
+    Each record is {domain_id, name, about, aliases, specialist, projects, repo_path, status}:
+    `about` is the domain block's own paragraph (the description fills in when it is
+    empty), `projects` the DECLARED edges (pjangler project ids, dangling ones included).
+    Whole records never leave this module.
+    """
+    domains = raw.get("domains")
+    if not isinstance(domains, dict):
+        return []
+    status = raw.get("__registry_status") or {}
+    out = []
+    for did, record in domains.items():
+        if not isinstance(record, dict) or not isinstance(did, str) or not ID_RE.match(did):
+            continue
+        if record.get("project_id", did) != did or record.get("kind", "domain") != "domain":
+            continue
+        if (status.get(did) or {}).get("status", "ok") != "ok":
+            continue  # stale or missing manifest
+        if record.get("status") == "archived" and not include_archived:
+            continue
+        block = record.get("domain") if isinstance(record.get("domain"), dict) else {}
+        specialist = block.get("specialist")
+        about = " ".join(str(block.get("about") or record.get("description") or "").split())
+        out.append({
+            "domain_id": did,
+            "name": str(record.get("name") or record.get("project_name") or did).strip() or did,
+            "about": about,
+            "aliases": _text_list(block.get("aliases")),
+            "specialist": specialist if isinstance(specialist, str) and specialist else None,
+            "projects": [p for p in _text_list(block.get("projects")) if ID_RE.match(p)],
+            "repo_path": str(record.get("repo_path") or ""),
+            "status": str(record.get("status") or ""),
+        })
+    out.sort(key=lambda c: c["domain_id"])
+    return out
+
+
+def declared_domains(domains: list[dict[str, Any]], project_ids: list[str]) -> list[str]:
+    """Ids of the candidate domains whose declared edges name any of `project_ids`, sorted."""
+    wanted = set(project_ids)
+    return sorted(d["domain_id"] for d in domains if wanted & set(d["projects"]))
 
 
 def load_aliases(path: Optional[Path] = None) -> Optional[dict[str, dict[str, Any]]]:

@@ -59,6 +59,7 @@
 			"dist/nodes/WaxPassDiarization/WaxPassDiarization.node.js",
 			"dist/nodes/WaxPassDictionaryCorrection/WaxPassDictionaryCorrection.node.js",
 			"dist/nodes/WaxPassDomainCuration/WaxPassDomainCuration.node.js",
+			"dist/nodes/WaxPassDomainExtraction/WaxPassDomainExtraction.node.js",
 			"dist/nodes/WaxPassFrontmatterStamp/WaxPassFrontmatterStamp.node.js",
 			"dist/nodes/WaxPassMemOps/WaxPassMemOps.node.js",
 			"dist/nodes/WaxPassProjectExtraction/WaxPassProjectExtraction.node.js",

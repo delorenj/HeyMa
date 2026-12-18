@@ -1,0 +1,126 @@
+#!/usr/bin/python3
+"""wax.ep.v1 domain extraction: which registered pjangler DOMAINS a document talks about.
+
+A repo is either a registered project (it has a bound PM) or a registered
+domain (it has a bound portable specialist agent: product, marketing, 3d-art).
+This pass is project-extraction's sibling for the second kind. Candidates are
+the registry's top-level `domains` map (`GET /v1/registry`), each carrying the
+domain block's own `about` paragraph and `aliases`. The decision is the same
+one project-extraction makes: TypeSafe's Jev through the fleet Jev ingress,
+ONE `noul` question per candidate in a single request, accepted at P >= 0.6
+(0.75 above 30K chars), long documents windowed, best window kept. The
+shared core is wax/noul_extraction.py; only the candidates, the wording and
+the frontmatter keys live here.
+
+Writes `domain-ids` (ranked, most probable first) and `domains` (names,
+index-aligned). Never a bare `domain` key: that already means other things.
+
+  * An existing non-empty `domain-ids` (a human's or an earlier run's) is
+    returned unchanged and no decision is requested.
+  * A document with no text is skipped as `empty_document`.
+  * A registry with no domains registered yet (the `domains` map absent or
+    empty) is a no-op: skipped as `no_domains`, never an empty decision.
+  * A registry or Jev failure exits nonzero with a reason code. An empty list
+    is written only when the decision succeeded and accepted nothing.
+
+`evidence.declared_for_projects` is the subset of candidate domains DECLARED
+(through their `domain.projects` edges) for the note's existing `project-ids`.
+It is informational in v1: it never boosts or gates a score. This pass is
+ordered after project-extraction so that list is the final one.
+
+The pass reads one document and prints one declarative result; Wax applies it.
+It never prints document text or provider bodies.
+"""
+
+import sys
+from pathlib import Path
+from typing import Any, Optional
+
+
+COMPONENT_ROOT = next(
+    parent for parent in Path(__file__).resolve().parents
+    if (parent / "pyproject.toml").is_file()
+)
+sys.path.insert(0, str(COMPONENT_ROOT / "src"))
+
+from wax import jev, noul_extraction as core, pjregistry, provider  # noqa: E402
+
+
+MAX_DOMAINS = 8
+CLASSIFIER = "domain-extraction:v1"
+# This pass's own jev-litellm virtual key (alias heyma-wax-domain-extraction); never the ingress master key.
+DEFAULT_KEY_OP = "op://DeLoSecrets/aqgb6di88p49jy7ku86tg9ujd7/credential"
+
+KIND = core.Kind(ids_key="domain-ids", names_key="domains", invalid_reason="invalid_domain_ids",
+                 noun="domain", default_key_op=DEFAULT_KEY_OP,
+                 min_p_env="WAX_DOMAIN_MIN_P", min_p_long_env="WAX_DOMAIN_MIN_P_LONG",
+                 max_items=MAX_DOMAINS)
+
+
+def question(domain: dict[str, Any]) -> dict[str, Any]:
+    """Same measured shape as the project question, worded for a subject area rather than a name."""
+    name, did = domain["name"], domain["domain_id"]
+    aka = f" Also known as: {', '.join(domain['aliases'])}." if domain["aliases"] else ""
+    about = f" What it covers: {domain['about']}" if domain["about"] else ""
+    return jev.noul(
+        f"Does the speaker in `transcript` talk about, work on, or explicitly refer to the subject area "
+        f"\"{name}\" (domain id: {did})?{aka}{about} {core.NAME_NOTE}",
+        true=f"The transcript discusses or refers to the {name} domain ({did}), possibly misspelled or misheard.",
+        false=f"The {name} domain ({did}) is not discussed or referred to.",
+    )
+
+
+def existing_ids(fm: dict[str, Any]) -> Optional[list[str]]:
+    return core.existing_ids(fm, KIND)
+
+
+def _known_names() -> dict[str, str]:
+    return {d["domain_id"]: d["name"]
+            for d in pjregistry.domain_candidates(pjregistry.fetch_registry(attempts=2))}
+
+
+def preserved(fm: dict[str, Any], ids: list[str]) -> dict[str, Any]:
+    result = core.preserved(fm, ids, KIND, _known_names)
+    result["evidence"]["classifier"] = CLASSIFIER
+    return result
+
+
+def note_project_ids(fm: dict[str, Any]) -> list[str]:
+    """The note's own canonical `project-ids`; anything unreadable counts as none (informational use only)."""
+    value = fm.get("project-ids")
+    if not isinstance(value, list):
+        return []
+    return [v for v in value if isinstance(v, str) and pjregistry.ID_RE.match(v)]
+
+
+def build_result(md: Path) -> dict[str, Any]:
+    fm, text = core.read_document(md)
+    if not text:
+        return core.empty_document()
+    ids = existing_ids(fm)
+    if ids is not None:
+        return preserved(fm, ids)
+
+    domains = pjregistry.domain_candidates(pjregistry.fetch_registry())
+    if not domains:
+        # No domain repo is registered (yet): there is nothing to decide, so nothing is recorded.
+        return {"wax_ep_version": 1, "state": "skipped", "reason_code": "no_domains"}
+    questions = {d["domain_id"]: question(d) for d in domains}
+    names = {d["domain_id"]: d["name"] for d in domains}
+
+    accepted, evidence = core.decide(text, questions, names, KIND)
+    evidence["classifier"] = CLASSIFIER
+    evidence["declared_for_projects"] = pjregistry.declared_domains(domains, note_project_ids(fm))
+    return {
+        "wax_ep_version": 1,
+        "frontmatter": {"domain-ids": accepted, "domains": [names[did] for did in accepted]},
+        "evidence": evidence,
+    }
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    return core.main("domain-extraction", build_result, argv)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

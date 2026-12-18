@@ -1,0 +1,23 @@
+slug: domain-extraction
+version: 1
+description: The registered pjangler domains (specialist-backed subject areas) a transcript talks about, decided by Jev over the registry's domains map.
+capabilities: [document]   # reads note text; works on ordinary documents
+enabled: true
+auto: true
+requires: []
+clobber: []
+timeout_s: 120
+env:
+  # Sibling of project-extraction (same shared core, wax/noul_extraction.py), same Jev
+  # ingress and the same measured thresholds. Candidates are the registry's `domains`
+  # map; with none registered the pass skips as `no_domains`. Writes `domain-ids` and
+  # `domains`, never a bare `domain`. Ordered after project-extraction in the pipelines
+  # (pipelines.d), which records `declared_for_projects` against the final project-ids.
+  # Own virtual key (alias heyma-wax-domain-extraction, minted 2026-12-18): $0.50/day, 120 rpm, per-request spend in the
+  # ingress spend log. Never project-extraction's key.
+  WAX_JEV_URL: https://jev.delo.sh/typesafe/v1/systemone
+  WAX_JEV_MODEL: jev-1.13.0
+  WAX_JEV_API_KEY_OP: op://DeLoSecrets/aqgb6di88p49jy7ku86tg9ujd7/credential
+  WAX_DOMAIN_MIN_P: "0.6"
+  WAX_DOMAIN_MIN_P_LONG: "0.75"
+command: ["{component_root}/config/passes.d/bin/domain-extraction", "{md_path}", "{item_id}"]

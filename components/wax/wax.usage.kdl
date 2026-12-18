@@ -365,6 +365,9 @@ cmd transcripts help="Versioned transcript store (Postgres `transcriptions`)" {
         flag --project var=#true help="Restrict projects (repeatable)" {
             arg <PROJECT>
         }
+        flag --domain var=#true help="Restrict registered domains (repeatable)" {
+            arg <DOMAIN>
+        }
         flag --origin var=#true help="Restrict origins (repeatable)" {
             arg <ORIGIN> {
                 choices "wax" "hermes-stt" "legacy"

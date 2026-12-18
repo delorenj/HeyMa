@@ -356,6 +356,7 @@ VERSION_FIELDS: dict[str, tuple[str, str]] = {
     "last_triage_pass": ("last_triage_pass", "text"),
 }
 LIST_FIELDS = {"tags": "tags", "labels": "labels", "project-ids": "project_ids", "projects": "projects",
+               "domain-ids": "domain_ids", "domains": "domains",   # domain-extraction; never the bare `domain` key
                "obsidian-note-status": "obsidian_note_status", "pipeline-status": "pipeline_status"}
 # keys represented elsewhere (identity, pass state, children), so not in vault_extra
 HANDLED_KEYS = set(VERSION_FIELDS) | set(LIST_FIELDS) | {"classification", "wax-item-id", "wax", "ticketable"}
@@ -403,6 +404,7 @@ class Extraction:
     labels: list[str]
     tag_rows: list[tuple[str, int, str]]
     project_rows: list[tuple[int, str, Optional[str], Optional[float]]]
+    domain_rows: list[tuple[int, str, Optional[str], Optional[float]]]
     ticket_rows: list[tuple[int, Optional[str], str, Optional[str]]]
     pass_states: list[dict[str, Any]]
     display_title: str
@@ -647,6 +649,9 @@ def from_note(note_text: str, relpath: str, *, ledger: Optional[dict[str, Any]] 
         probabilities = evidence["probabilities"]
     project_rows = [(i, pid, names[i] if i < len(names) else None, _num(probabilities.get(pid)))
                     for i, pid in enumerate(version["project_ids"])]
+    domain_names = version["domains"]
+    domain_rows = [(i, did, domain_names[i] if i < len(domain_names) else None, _num(probabilities.get(did)))
+                   for i, did in enumerate(version["domain_ids"])]
     ticket_rows = []
     tickets = fm.get("ticketable")
     if isinstance(tickets, list):
@@ -691,7 +696,7 @@ def from_note(note_text: str, relpath: str, *, ledger: Optional[dict[str, Any]] 
         body_sha256=body_sha, meta_sha256=meta_sha, content_sha256=content_sha, origin=origin,
         wax_item_id=wax_item_id, identity=identity, version=version, body_row=body_row,
         speakers=list(speakers.values()), tags=tags, labels=labels, tag_rows=tag_rows,
-        project_rows=project_rows, ticket_rows=ticket_rows, pass_states=pass_states,
+        project_rows=project_rows, domain_rows=domain_rows, ticket_rows=ticket_rows, pass_states=pass_states,
         display_title=display_title, doc_input=doc_input,
         doc_input_sha256=sha256_text(doc_input) if doc_input else None,
         current_tags=current_tags, word_count=word_count, parsed=parsed)

@@ -20,6 +20,7 @@ the pass is in the post-transcription flow, `manual` when it runs only by name
 | `dictionary-correction` | yes | auto | 1 | audio, document | none (after `diarization`) | Jev ingress, `jev-1.13.0`, key alias `heyma-wax-dictionary` | respelled body (`body_replace`) |
 | `title-slug` | yes | auto | 3 | audio, document | none | gateway chain `WAX_TITLE_*` | `title`, `summary`, `title-slug`; renames an audio transcript |
 | `project-extraction` | yes | auto | 1 | document | none | Jev ingress, `jev-1.13.0`, key alias `heyma-wax-project-extraction` | `project-ids`, `projects` |
+| `domain-extraction` | yes | auto | 1 | document | none (pipeline: after `project-extraction`) | Jev ingress, `jev-1.13.0`, key alias `heyma-wax-domain-extraction` | `domain-ids`, `domains` |
 | `clipboard-copy` | yes | auto | 1 | audio | none | none | nothing in the note (desk effect: clipboard and a sound; skipped as `stale_desk_effect` more than 600 s after the transcript) |
 | `voice-id` | yes | auto | 1 | audio | none (pipeline: after `dictionary-correction`) | local TitaNet-large on CUDA; Jev ingress (`jev-1.13.0`, key alias `heyma-wax-voice-id`) only for speakers the voice cannot settle | `voices` (links to `~/d/Voices` notes), named speaker turns (`body_replace`); the voice registry |
 | `call-metadata` | yes | auto | 1 | audio | none | none; Telnyx call-log API | 14 `call-*` keys (direction, outcome, remote number and name, line, forwarding, times, session and leg ids) |
@@ -49,6 +50,7 @@ is at an older one. It is time-sensitive; re-read `wax ep list`.
 | dictionary-correction | 180 | 786 / 0 / 0 |
 | frontmatter-stamp | 60 | 419 / 0 / 0 |
 | project-extraction | 120 | 533 / 0 / 0 |
+| domain-extraction | 120 | new 2026-12-18 |
 | summarize | 510 | 2 / 0 / 0 |
 | title-slug | 510 | 459 / 3 / 69 |
 | voice-id | 900 | new 2026-11-11 |
@@ -63,9 +65,10 @@ deadline (390 s for six until HEYMA-50, 2026-12-03).
 
 **Edges that live in the pipeline, not the registry.** In `transcript-standard`
 v15, `dictionary-correction` runs after `diarization`, and `title-slug`,
-`project-extraction`, `clipboard-copy` and `voice-id` each run after `dictionary-correction`.
+`project-extraction`, `clipboard-copy` and `voice-id` each run after `dictionary-correction`, and
+`domain-extraction` runs after `project-extraction`.
 The registry YAML for `title-slug` has no `after`. `doc-standard` v10 is
-`classification`, `title-slug`, `project-extraction`. See
+`classification`, `title-slug`, `project-extraction`, `domain-extraction` (after `project-extraction`). See
 [pipelines](../pipelines.md).
 
 **`classification` (v2).** Four values: `monolog`, `meeting`, `phone_call`,
@@ -93,6 +96,15 @@ the command runs. It reads `/v1/models` once and skips unlisted chain members.
 (minimum probability 0.6, 0.75 for long notes) and preserves an existing
 non-empty `project-ids`. Enabled 2026-10-29. Codes: `registry_invalid`,
 `jev_too_large`.
+
+**`domain-extraction`.** The registered-domain sibling of `project-extraction`
+(a domain is a repo with a bound specialist agent, not a PM). Candidates are the
+registry's `domains` map; no domains registered means a `no_domains` skip. Shares
+`src/wax/noul_extraction.py` with `project-extraction`. Writes `domain-ids` and
+`domains`, never a bare `domain`. Evidence carries `classifier:
+"domain-extraction:v1"` and `declared_for_projects` (informational). Search a
+domain with `wax transcripts search --domain ID`. Enabled 2026-12-18. Codes:
+`invalid_domain_ids`, `registry_invalid`, `jev_too_large`.
 
 **`summarize`.** Manual only (`auto: false`); transcripts get their summary from
 `title-slug`. Runs in the `untitled-standard` pipeline (summarize, then
@@ -125,7 +137,7 @@ their YAML env and call the ingress at
 `https://jev.delo.sh/typesafe/v1/systemone` (stack
 `~/docker/stacks/ai/jev-litellm`, spend in the LiteLLM `LiteLLM_SpendLogs` table
 of `jev-litellm-postgres`). They never go through the AutomaticAI gateway, which
-has no decisions route. Daily budgets: `heyma-wax-project-extraction` $1, `heyma-wax-voice-id` $0.50,
+has no decisions route. Daily budgets: `heyma-wax-project-extraction` $1, `heyma-wax-domain-extraction` $0.50, `heyma-wax-voice-id` $0.50,
 `heyma-wax-classification` $0.50. Never the ingress master key or the raw TypeSafe
 key.
 
@@ -133,6 +145,7 @@ key.
 |---|---|
 | `heyma-wax-classification` | `lmtarsmlr35gqyydjsw245mvra` |
 | `heyma-wax-project-extraction` | `4y3hlfp2dowbzpi6ncp67kdm5i` |
+| `heyma-wax-domain-extraction` | `aqgb6di88p49jy7ku86tg9ujd7` |
 | `heyma-wax-dictionary` | `sazfdn52xd3a3uyatrbo43hiei` |
 | `heyma-wax-voice-id` | `u4dk64drlzi3fd2q3qzpw3ox24` |
 | `heyma-wax-inference` (gateway token for the chat chain) | `yeurk5dpqkaarspvsn3cjtmkki` (field `heyma-wax-inference`) |

@@ -141,6 +141,13 @@ class FetchRegistryTest(unittest.TestCase):
         self.failure(lambda n: (200, b"<html>", 0), "registry_invalid", requests=1)
         self.failure(lambda n: ok({**REGISTRY, "schema_version": 2}), "registry_invalid", requests=1)
         self.failure(lambda n: ok({"schema_version": 1, "projects": []}), "registry_invalid", requests=1)
+        self.failure(lambda n: ok({**REGISTRY, "domains": []}), "registry_invalid", requests=1)
+
+    def test_a_registry_without_the_domains_map_is_still_valid(self):
+        # `domains` arrived 2026-12-18; a registry that predates it has none, which is not an error.
+        with Server(lambda n: ok()) as server:
+            self.assertNotIn("domains", self.fetch(server))
+        self.assertEqual(pjregistry.domain_candidates(REGISTRY), [])
 
     def test_location_follows_pjangler_precedence(self):
         with patch.dict(os.environ, {"PJ_PROJECT_REGISTRY": "", "PJ_REGISTRY_URL": ""}):
@@ -167,6 +174,51 @@ class CandidatesTest(unittest.TestCase):
         self.assertNotIn("do-not-forward", json.dumps(candidates))
         archived = pjregistry.candidates(REGISTRY, include_archived=True)
         self.assertIn("old", [c["project_id"] for c in archived])
+
+
+DOMAIN_REGISTRY = {**REGISTRY, "domains": {
+    "3d-art": record("3d-art", "3D Art", "ignored when the domain block has an about", kind="domain",
+                     ticket_provider={"type": "none"}, agents={},
+                     domain={"specialist": "bluey", "about": "Blender modelling and Roblox avatars.",
+                             "aliases": ["blender", "3d model", " "], "projects": ["tolt", "greeninbetween", "tolt"]}),
+    "product": record("product", "Product", "Pricing, roadmaps and what to build.", kind="domain",
+                      domain={"specialist": None, "projects": []}),
+    "old-domain": record("old-domain", "Old", kind="domain", status="archived", domain={"about": "x"}),
+    "stale-domain": record("stale-domain", "Stale", kind="domain", domain={"about": "x"}),
+    "Bad_ID": record("Bad_ID", "Bad", kind="domain", domain={}),
+    "wrongkind": record("wrongkind", "Wrong", kind="project"),
+}}
+DOMAIN_REGISTRY["__registry_status"] = {"stale": {"status": "missing"}, "stale-domain": {"status": "missing"}}
+
+
+class DomainCandidatesTest(unittest.TestCase):
+    def test_compact_sorted_projection_of_live_domains(self):
+        domains = pjregistry.domain_candidates(DOMAIN_REGISTRY)
+        self.assertEqual([d["domain_id"] for d in domains], ["3d-art", "product"])
+        art, product = domains
+        self.assertEqual(set(art), {"domain_id", "name", "about", "aliases", "specialist", "projects",
+                                    "repo_path", "status"})
+        self.assertEqual((art["specialist"], art["about"]), ("bluey", "Blender modelling and Roblox avatars."))
+        self.assertEqual(art["aliases"], ["blender", "3d model"])
+        # declared edges are kept verbatim by id, dangling or not; they are never validated against projects
+        self.assertEqual(art["projects"], ["tolt", "greeninbetween", "tolt"])
+        # no domain.about falls back to the record description; no specialist is None
+        self.assertEqual((product["about"], product["specialist"]), ("Pricing, roadmaps and what to build.", None))
+        self.assertEqual([d["domain_id"] for d in pjregistry.domain_candidates(DOMAIN_REGISTRY, include_archived=True)],
+                         ["3d-art", "old-domain", "product"])
+
+    def test_domains_never_leak_into_the_project_candidates(self):
+        stray = {**DOMAIN_REGISTRY, "projects": {**DOMAIN_REGISTRY["projects"],
+                                                 "oops": record("oops", "Oops", kind="domain")}}
+        ids = [c["project_id"] for c in pjregistry.candidates(stray)]
+        self.assertNotIn("oops", ids)
+        self.assertNotIn("3d-art", ids)
+
+    def test_declared_edges_for_a_notes_projects(self):
+        domains = pjregistry.domain_candidates(DOMAIN_REGISTRY)
+        self.assertEqual(pjregistry.declared_domains(domains, ["greeninbetween"]), ["3d-art"])
+        self.assertEqual(pjregistry.declared_domains(domains, ["bb"]), [])
+        self.assertEqual(pjregistry.declared_domains(domains, []), [])
 
 
 class AliasesTest(unittest.TestCase):

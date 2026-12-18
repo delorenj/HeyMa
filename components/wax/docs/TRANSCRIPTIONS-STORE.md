@@ -335,7 +335,7 @@ CREATE TABLE tx.version_tag (
 );
 CREATE INDEX version_tag_tag ON tx.version_tag (tag);
 
-CREATE TABLE tx.version_project (            -- project-extraction (disabled today; same order as `projects`)
+CREATE TABLE tx.version_project (            -- project-extraction (enabled 2026-10-29; same order as `projects`)
     version_id  bigint   NOT NULL REFERENCES tx.transcript_version,
     ordinal     smallint NOT NULL,
     project_id  text     NOT NULL,
@@ -1671,3 +1671,13 @@ Work on HeyMa `main` and commit and push after each step. Step 0 first: claim a 
     is in `HANDLED_KEYS`, so they land in `vault_extra` and `wax transcripts browse` reads them from the version's
     `frontmatter` jsonb. No migration. A reclassification is an ordinary applied pass, so it appends a version and
     `wax transcripts history <item>` shows the change.
+
+## Registered domains (migration 0006, 2026-12-18)
+
+The `domain-extraction` pass writes `domain-ids` / `domains` the way `project-extraction` writes
+`project-ids` / `projects`, and the store mirrors the project plumbing one for one:
+`tx.transcript_version.domain_ids` and `domains`; `tx.version_domain` (same shape as
+`tx.version_project`); `tx.transcript_current.domain_ids` with a GIN index; the last parameter
+`p_domain_ids_any` of `tx.search` (`wax transcripts search --domain ID`); and the two lists appended to
+`tx.transcript_latest`. Never a bare `domain` column: that already holds the vault's own `domain` key.
+Apply `0006` (`wax transcripts migrate`) before restarting waxd on code that projects `domain_ids`.

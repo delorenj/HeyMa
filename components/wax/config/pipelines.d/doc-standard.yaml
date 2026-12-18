@@ -4,7 +4,7 @@ description: >
   Ordinary Markdown document enrichment over the dedicated inbox folder
   ~/d/Inbox/Wax (created empty; a binding never processes history). Enabled
   passes with the document capability only: classification, title-slug and
-  project-extraction (frontmatter proposals; the audio rename contract does
+  project-extraction and domain-extraction (frontmatter proposals; the audio rename contract does
   not apply to documents). Compiled+enabled, the worker scans the binding on its own
   cadence; the first scan of an existing folder seeds files without
   processing them.
@@ -17,3 +17,4 @@ passes:
   - classification
   - title-slug
   - project-extraction
+  - {slug: domain-extraction, after: [project-extraction]}

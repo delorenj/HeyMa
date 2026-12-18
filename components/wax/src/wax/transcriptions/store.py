@@ -284,6 +284,9 @@ def _insert_children(conn: Any, version_id: int, ext: extract.Extraction) -> Non
         if ext.project_rows:
             cur.executemany("INSERT INTO tx.version_project (version_id, ordinal, project_id, name, probability) "
                             "VALUES (%s, %s, %s, %s, %s)", [(version_id, *r) for r in ext.project_rows])
+        if ext.domain_rows:
+            cur.executemany("INSERT INTO tx.version_domain (version_id, ordinal, domain_id, name, probability) "
+                            "VALUES (%s, %s, %s, %s, %s)", [(version_id, *r) for r in ext.domain_rows])
         if ext.ticket_rows:
             cur.executemany("INSERT INTO tx.version_ticket (version_id, ordinal, project_id, description, "
                             "transcript_excerpt) VALUES (%s, %s, %s, %s, %s)",
@@ -307,6 +310,7 @@ def _upsert_current(conn: Any, transcript_id: int, version_id: int, version_no: 
         "title_slug": ext.version.get("title_slug"), "summary": ext.version.get("summary"),
         "classification": ext.version.get("classification"), "tags": ext.current_tags,
         "tags_text": " ".join(ext.current_tags), "project_ids": ext.version.get("project_ids") or [],
+        "domain_ids": ext.version.get("domain_ids") or [],
         "diarized": ext.version.get("diarized"), "speaker_count": ext.body_row["speaker_count"],
         "word_count": ext.word_count, "doc_input": ext.doc_input, "doc_input_sha256": ext.doc_input_sha256,
     }
