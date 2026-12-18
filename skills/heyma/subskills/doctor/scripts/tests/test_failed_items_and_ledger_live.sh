@@ -80,7 +80,8 @@ mkdb() {
   sqlite3 "$LEDGER" "
     CREATE TABLE items(item_id TEXT PRIMARY KEY, path TEXT, state TEXT, first_seen TEXT, updated_at TEXT,
       duplicate_of_call_session_id TEXT, twin_of_recording_key TEXT);
-    CREATE TABLE transitions(seq INTEGER PRIMARY KEY AUTOINCREMENT, machine TEXT, subject TEXT, cause_code TEXT);
+    CREATE TABLE transitions(seq INTEGER PRIMARY KEY AUTOINCREMENT, machine TEXT, subject TEXT, cause_code TEXT,
+      to_state TEXT, at TEXT);
     CREATE TABLE transcripts(item_id TEXT PRIMARY KEY);
     CREATE TABLE backups(item_id TEXT, verified_at TEXT);"
 }
@@ -89,7 +90,8 @@ add_item() { # add_item <id> <state> <minutes-ago> <has-transcript 0|1> [cause] 
   [ "$file" = 1 ] && : > "$path"
   sqlite3 "$LEDGER" "INSERT INTO items(item_id,path,state,first_seen,updated_at)
     VALUES('$id','$path','$st',strftime('%Y-%m-%dT%H:%M:%SZ','now','-$ago minutes'),strftime('%Y-%m-%dT%H:%M:%SZ','now','-$ago minutes'));"
-  [ -n "$cause" ] && sqlite3 "$LEDGER" "INSERT INTO transitions(machine,subject,cause_code) VALUES('item','$id','$cause');"
+  [ -n "$cause" ] && sqlite3 "$LEDGER" "INSERT INTO transitions(machine,subject,cause_code,to_state,at)
+    VALUES('item','$id','$cause','$st',strftime('%Y-%m-%dT%H:%M:%SZ','now','-$ago minutes'));"
   [ "$tx" = 1 ] && sqlite3 "$LEDGER" "INSERT INTO transcripts VALUES('$id');"
   return 0
 }
@@ -157,10 +159,24 @@ runchk chk_no_phantom_items >/dev/null; rc=$?
 mkdb; add_item sm2 source_missing 5 0 source_in_s3_only 0
 sqlite3 "$LEDGER" "INSERT INTO backups VALUES('sm2','2026-10-14T00:00:00Z');"
 runchk chk_no_phantom_items >/dev/null; rc=$?
-[ "$rc" = 0 ] && ok "a source_missing row with a verified S3 copy is not a loss" || bad "backed source_missing rc=$rc (want 0)"
+[ "$rc" = 2 ] && ok "a source_missing row with a verified S3 copy warns (restorable), as wax doctor does" || bad "backed source_missing rc=$rc (want 2)"
 mkdb; add_item sm3 source_missing $((100*60)) 0 source_missing 0
 runchk chk_no_phantom_items >/dev/null; rc=$?
 [ "$rc" = 2 ] && ok "an old source_missing loss warns" || bad "old source_missing rc=$rc (want 2)"
+# Freshness is the age of the source_missing TRANSITION: a later touch of the row (path re-point,
+# any updated_at write) must not turn a months-old loss into a fresh FAIL.
+mkdb; add_item sm4 source_missing $((100*60)) 0 source_missing 0
+sqlite3 "$LEDGER" "UPDATE items SET updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE item_id='sm4';"
+runchk chk_no_phantom_items >/dev/null; rc=$?
+[ "$rc" = 2 ] && ok "a touched old source_missing row stays a WARN (age comes from the transition)" || bad "touched old source_missing rc=$rc (want 2)"
+# A failed row with no verified backup whose audio is gone is a loss waiting for the sweep; a backed one is history.
+mkdb; add_item fl1 failed 500 0 archive_failed 0
+runchk chk_no_phantom_items >/dev/null; rc=$?
+[ "$rc" = 2 ] && ok "a failed row with no backup and no audio warns (the sweep will write it off)" || bad "unbacked gone failed rc=$rc (want 2)"
+mkdb; add_item fl2 failed 500 0 transcribe_failed 0
+sqlite3 "$LEDGER" "INSERT INTO backups VALUES('fl2','2026-10-14T00:00:00Z');"
+runchk chk_no_phantom_items >/dev/null; rc=$?
+[ "$rc" = 0 ] && ok "a failed row with a verified backup and no audio is history" || bad "backed gone failed rc=$rc (want 0)"
 
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

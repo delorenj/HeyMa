@@ -117,6 +117,7 @@ cmd items help="Item states for audio still on disk (--all: every row ever minte
         arg <ITEM_ID>
     }
     flag --all help="Count every row ever minted, including rows whose audio is gone from disk (safe in S3, or source_missing)"
+    flag --missing help="List every item whose audio is gone from disk (source_missing, plus rows not written off yet), uncapped: id, name, cause, size"
 }
 cmd queue help="Inbox work: needs attention, waiting, active; finished rows with --all (what the tray menu shows)" {
     flag --json help="Machine-readable output"

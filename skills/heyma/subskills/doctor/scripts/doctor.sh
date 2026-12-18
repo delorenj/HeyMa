@@ -311,21 +311,34 @@ chk_inbox_no_subdir_blindspot() {
 }
 chk_no_phantom_items() {
   # Work rows whose audio is gone are phantoms until waxd's sweep writes them source_missing (HEYMA-54).
-  # source_missing rows: FAIL when a loss with no verified S3 copy is under 72 h old, else WARN.
-  local n lost fresh
-  n="$(SQ "SELECT path FROM items WHERE state IN ('pending','archived','transcribed');" |
+  # Same verdicts as `wax doctor`'s `source missing` probe: FAIL when a loss with no verified S3 copy is
+  # under 72 h old (measured from the source_missing TRANSITION, not items.updated_at, which any later
+  # row touch moves); WARN for an older loss, a restorable one (a verified S3 copy exists) or an unswept row.
+  # The sweep covers pending/archived/transcribed plus failed/suspect rows with no verified backup.
+  local n lost fresh restorable
+  n="$(SQ "SELECT i.path FROM items i WHERE i.state IN ('pending','archived','transcribed')
+             OR (i.state IN ('failed','suspect') AND NOT EXISTS
+                 (SELECT 1 FROM backups b WHERE b.item_id=i.item_id AND b.verified_at IS NOT NULL));" |
        while IFS= read -r p; do [ -e "$p" ] || echo x; done | wc -l)"
   lost="$(SQ "SELECT count(*) FROM items i WHERE i.state='source_missing' AND NOT EXISTS
                 (SELECT 1 FROM backups b WHERE b.item_id=i.item_id AND b.verified_at IS NOT NULL);" 2>/dev/null)"
+  restorable="$(SQ "SELECT count(*) FROM items i WHERE i.state='source_missing' AND EXISTS
+                (SELECT 1 FROM backups b WHERE b.item_id=i.item_id AND b.verified_at IS NOT NULL);" 2>/dev/null)"
   fresh="$(SQ "SELECT count(*) FROM items i WHERE i.state='source_missing'
-                AND i.updated_at > strftime('%Y-%m-%dT%H:%M:%SZ','now','-72 hours')
-                AND NOT EXISTS (SELECT 1 FROM backups b WHERE b.item_id=i.item_id AND b.verified_at IS NOT NULL);" 2>/dev/null)"
+                AND NOT EXISTS (SELECT 1 FROM backups b WHERE b.item_id=i.item_id AND b.verified_at IS NOT NULL)
+                AND COALESCE((SELECT t.at FROM transitions t WHERE t.machine='item' AND t.subject=i.item_id
+                              AND t.to_state='source_missing' ORDER BY t.seq DESC LIMIT 1), i.updated_at)
+                    > strftime('%Y-%m-%dT%H:%M:%SZ','now','-72 hours');" 2>/dev/null)"
   if [ "${fresh:-0}" -gt 0 ]; then
-    echo "${fresh} item(s) lost their audio in the last 72 h with NO verified S3 copy (source_missing). Put the same file back in inbox/ to revive the row, or 'wax skip <id>' to acknowledge. See 'wax doctor' and 'wax items --all'."
+    echo "${fresh} item(s) lost their audio in the last 72 h with NO verified S3 copy (source_missing). Put the same file back in inbox/ to revive the row, or 'wax skip <id>' to acknowledge. See 'wax doctor' and 'wax items --missing'."
     return 1
   fi
   if [ "${lost:-0}" -gt 0 ]; then
-    echo "${lost} source_missing item(s) with no verified S3 copy (older than 72 h). Restore the audio into inbox/ or 'wax skip <id>' to acknowledge."
+    echo "${lost} source_missing item(s) with no verified S3 copy (older than 72 h). Restore the audio into inbox/ or 'wax skip <id>' to acknowledge. 'wax items --missing' lists them all."
+    return 2
+  fi
+  if [ "${restorable:-0}" -gt 0 ]; then
+    echo "${restorable} source_missing item(s) have no audio on disk but a verified S3 copy (restorable). Restore into inbox/ if you want them transcribed, or 'wax skip <id>' to acknowledge. 'wax items --missing' lists them."
     return 2
   fi
   if [ "${n:-0}" -gt 0 ]; then

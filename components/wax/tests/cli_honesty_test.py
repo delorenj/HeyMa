@@ -334,6 +334,50 @@ class CliVerbsTest(unittest.TestCase):
         self.assertNotIn("lives only in S3", allout)
         self.assertTrue(safe)
 
+    def test_items_does_not_call_an_acknowledged_loss_waiting_to_be_swept(self):
+        # `wax skip` on a source_missing row makes it `skipped`: never swept again. Counting it as
+        # "waxd writes them source_missing on its next sweeps" printed a permanent false line.
+        lost = self.r.item("lost.m4a", "pending")
+        (self.r.root / "inbox" / "lost.m4a").unlink()
+        self.r.py(f"from wax import ledger; ledger.set_item_state({lost!r}, 'source_missing', "
+                  "cause='source_missing', evidence='x')")
+        self.assertEqual(self.r.wax("skip", lost).returncode, 0)
+        out = self.r.wax("items").stdout
+        self.assertNotIn("next sweeps", out)
+        self.assertNotIn("SOURCE_MISSING", out)
+        self.assertIn("plus 1 row(s) whose loss was acknowledged (wax skip)", out)
+
+    def test_items_missing_lists_every_lost_item_not_just_doctors_ten(self):
+        ids = []
+        for n in range(12):
+            ids.append(self.r.item(f"gone{n:02d}.m4a", "pending"))
+            (self.r.root / "inbox" / f"gone{n:02d}.m4a").unlink()
+        safe = self.r.item("kept.m4a", "archived", s3=True)
+        (self.r.root / "inbox" / "kept.m4a").unlink()
+        for item, cause in [(i, "source_missing") for i in ids[:11]] + [(safe, "source_in_s3_only")]:
+            self.r.py(f"from wax import ledger; ledger.set_item_state({item!r}, 'source_missing', cause={cause!r}, "
+                      "evidence='path=x bytes=10 verified_backup=no previous_state=pending')")
+        # ids[11] is gone but not written off yet
+        out = self.r.wax("items", "--missing").stdout
+        for item in ids + [safe]:
+            self.assertIn(item, out)
+        self.assertIn("12 source_missing item(s), 11 with NO verified S3 copy", out)
+        self.assertIn("1 restorable from S3", out)
+        self.assertIn("1 more gone but not written off yet", out)
+        self.assertIn("file gone (unswept)", out)
+        data = json.loads(self.r.wax("--json", "items", "--missing").stdout)
+        self.assertEqual({r["item_id"] for r in data["source_missing"]}, set(ids[:11]) | {safe})
+        self.assertEqual([r["item_id"] for r in data["unswept"]], [ids[11]])
+        # the pointer doctor prints must lead here
+        self.assertEqual(self.r.wax("items", "--missing", "--all").returncode, 2)
+
+    def test_items_missing_on_a_clean_ledger_says_none(self):
+        self.r.item("fine.m4a", "pending")
+        out = self.r.wax("items", "--missing").stdout
+        self.assertIn("none", out)
+        self.assertEqual(json.loads(self.r.wax("--json", "items", "--missing").stdout),
+                         {"source_missing": [], "unswept": []})
+
     def test_status_items_line_shows_source_missing_and_only_fresh_loss_is_unhealthy(self):
         fresh = self.r.item("fresh.m4a", "pending")
         old = self.r.item("old.m4a", "pending")

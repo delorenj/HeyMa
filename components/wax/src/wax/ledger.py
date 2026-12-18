@@ -56,6 +56,10 @@ WORK_STATES = ("pending", "archived", "transcribed")
 # and the way out of the state is `source_restored` (the same bytes came back under
 # inbox/) or `source_missing_acknowledged` (`wax skip <id>`: a known, accepted loss).
 SOURCE_MISSING = "source_missing"
+# A failed or suspect item with NO verified backup (archive_failed, s3_reverify_failed) holds the
+# only copy of its recording on disk, exactly like a pending one: when that file vanishes the
+# loss is the same, so the sweep covers these states too (when no backup row exists).
+SWEEP_TERMINAL_STATES = ("failed", "suspect")
 SOURCE_MISSING_CAUSE_LOST = "source_missing"
 SOURCE_MISSING_CAUSE_IN_S3 = "source_in_s3_only"
 SOURCE_RESTORED_CAUSE = "source_restored"
@@ -463,7 +467,12 @@ def upsert_item(path: Path, *, origin: str = "manual") -> Optional[str]:
         # content-addressing prevents. Only re-point `path` when the recorded
         # one is GONE: with two copies present, "track the newest path" makes
         # them fight and rewrites the row on every tick forever.
-        if existing["path"] != str(path) and not Path(existing["path"]).exists():
+        # A source_missing row is the exception (HEYMA-54): a copy in archive/ (found by
+        # `reconcile --rebuild`) is not something the worker can process, so re-pointing
+        # would leave the row a loss that "has audio on disk": doctor would still say
+        # "NO audio" and `wax skip` would refuse it. Only the inbox revives it, above.
+        if (existing["path"] != str(path) and not Path(existing["path"]).exists()
+                and existing["state"] != SOURCE_MISSING):
             conn.execute("UPDATE items SET path=?, updated_at=? WHERE item_id=?", (str(path), now, item_id))
         return item_id
 
@@ -487,6 +496,30 @@ def _under_inbox(path: Path) -> bool:
         return True
     except (OSError, ValueError):
         return False
+
+
+def path_holds_other_item(path: str, item_id: str) -> bool:
+    """True when the file at `path` is KNOWN to be a different recording than `item_id`.
+
+    A recorded path that exists proves nothing when a new file reused the name
+    (`New Recording.m4a`): the ledger then holds two rows for one path, the worker
+    reaches only the new one (identify() resolves the path to the new bytes), and
+    the old row would stay `pending` unseen, the HEYMA-54 failure one level down.
+    Cache-only by design: files_seen says which item the bytes at (path, size,
+    mtime_ns) were hashed to, and that id must be ANOTHER row in `items`. No hit,
+    or a stale cache entry, is "unknown", never "other": this never hashes a file
+    (the sweep runs inside waxd's tick) and never guesses.
+    """
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    conn = connect()
+    seen = conn.execute("SELECT item_id FROM files_seen WHERE path=? AND size=? AND mtime_ns=?",
+                        (str(path), st.st_size, st.st_mtime_ns)).fetchone()
+    if not seen or not seen["item_id"] or seen["item_id"] == item_id:
+        return False
+    return conn.execute("SELECT 1 FROM items WHERE item_id=?", (seen["item_id"],)).fetchone() is not None
 
 
 def _restore_state(conn: sqlite3.Connection, item_id: str, state: str) -> Optional[str]:
@@ -761,14 +794,19 @@ def gone_breakdown() -> dict[str, int]:
     `in_s3`: a verified S3 backup exists (the normal end state of an archived
     recording). `source_missing`: the sweep wrote the row off (see
     SOURCE_MISSING; `source_missing_rows()` says which of those have a backup).
-    `no_copy`: gone and no verified backup, but not written off yet (the sweep
-    needs two looks and a grace) or a terminal row such as a failed one. One
-    stat() per row, like counts(live_only=True).
+    `no_copy`: gone, no verified backup, and a state the sweep WILL write off
+    (WORK_STATES, or failed/suspect with no copy) but has not yet (it needs two
+    looks and a grace). `acknowledged`: a loss `wax skip` accepted (state
+    `skipped`, cause source_missing_acknowledged): never swept again, so it must
+    not read as "waiting to be swept". `other`: gone with no verified backup in a
+    state the sweep does not track at all. One stat() per row, like
+    counts(live_only=True).
     """
     conn = connect()
     backed = {r["item_id"] for r in
               conn.execute("SELECT DISTINCT item_id FROM backups WHERE verified_at IS NOT NULL")}
-    out = {"in_s3": 0, "source_missing": 0, "no_copy": 0}
+    out = {"in_s3": 0, "source_missing": 0, "no_copy": 0, "acknowledged": 0, "other": 0}
+    sweepable = WORK_STATES + SWEEP_TERMINAL_STATES
     for row in conn.execute("SELECT item_id, state, path FROM items"):
         if os.path.exists(row["path"]):
             continue
@@ -776,9 +814,19 @@ def gone_breakdown() -> dict[str, int]:
             out["source_missing"] += 1
         elif row["item_id"] in backed:
             out["in_s3"] += 1
-        else:
+        elif row["state"] in sweepable:
             out["no_copy"] += 1
+        elif row["state"] == "skipped" and _last_cause(conn, row["item_id"]) == SOURCE_ACKNOWLEDGED_CAUSE:
+            out["acknowledged"] += 1
+        else:
+            out["other"] += 1
     return out
+
+
+def _last_cause(conn: sqlite3.Connection, item_id: str) -> Optional[str]:
+    row = conn.execute("SELECT cause_code FROM transitions WHERE machine='item' AND subject=? "
+                       "ORDER BY seq DESC LIMIT 1", (item_id,)).fetchone()
+    return row["cause_code"] if row else None
 
 
 def source_missing_rows() -> list[dict[str, Any]]:

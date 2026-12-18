@@ -179,9 +179,18 @@ class SourceMissingProbeTest(unittest.TestCase):
         self.assertIn("1 work item(s) whose file is already gone, not yet written off", row["detail"])
         self.assertIn("file gone (unswept)", "\n".join(row["lines"]))
 
-    def test_a_failed_row_whose_file_is_gone_is_not_this_probes_business(self):
-        self.lose("failed.m4a", state="failed", written_off=False)
+    def test_a_failed_row_with_a_verified_backup_whose_file_is_gone_is_history(self):
+        self.lose("failed.m4a", state="failed", s3=True, written_off=False)
         self.assertEqual(self.probe()["status"], "pass")
+
+    def test_a_failed_row_with_no_verified_backup_whose_file_is_gone_is_a_loss(self):
+        # archive_failed / s3_reverify_failed hold the only copy on disk: gone is not "history"
+        item = self.lose("failed.m4a", state="failed", cause="archive_failed", written_off=False)
+        row = self.probe()
+        self.assertEqual(row["status"], "warn")
+        self.assertIn("not yet written off", row["detail"])
+        self.assertTrue(any(line.startswith(item) and "failed, file gone (unswept)" in line
+                            for line in row["lines"]))
 
     def test_detail_lines_are_capped(self):
         for n in range(12):
@@ -189,6 +198,7 @@ class SourceMissingProbeTest(unittest.TestCase):
         row = self.probe()
         self.assertEqual(len([line for line in row["lines"] if not line.startswith(" ")]), 10)
         self.assertIn("+2 more", row["lines"][-1])
+        self.assertIn("wax items --missing", row["lines"][-1], "the pointer must lead to a command that lists them all")
 
     def test_the_invariant_every_item_past_pending_has_a_verified_backup(self):
         self.r.item("backed.m4a", "complete", s3=True)

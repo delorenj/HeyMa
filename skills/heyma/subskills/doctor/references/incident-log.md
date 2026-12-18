@@ -42,7 +42,7 @@ has a verified backup; `wax status` shows the count and goes unhealthy on a fres
 loss. The same bytes back in `inbox/` revive the row (`source_restored`);
 `wax skip <id>` acknowledges a loss. Nothing is moved or deleted.
 
-**Check next time.** `wax doctor`'s `source missing` row, then `wax items --all`.
+**Check next time.** `wax doctor`'s `source missing` row, then `wax items --missing` for every id (doctor names ten).
 
 ## 2026-12-17 · diarization and voice-id OOMed for an afternoon · *the shared 3090 was full of ComfyUI*
 

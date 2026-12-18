@@ -127,13 +127,74 @@ class SweepTest(Env):
 
     def test_every_work_state_is_covered_and_other_states_are_left_alone(self):
         ids = {}
-        for state_ in ("pending", "archived", "transcribed", "complete", "failed", "skipped", "enrichment_pending"):
+        for state_ in ("pending", "archived", "transcribed", "complete", "skipped", "enrichment_pending"):
             ids[state_], path = self.drop(f"{state_}.ogg", state_=state_)
             path.unlink()
+        # failed/suspect are covered only when no verified backup exists (see the test below)
+        ids["failed"], path = self.drop("failed.ogg", state_="failed", backed=True)
+        path.unlink()
         self.sweep_twice()
         for state_, item in ids.items():
             want = "source_missing" if state_ in worker.WORK_STATES else state_
             self.assertEqual(self.state_of(item), want, state_)
+
+    def test_a_failed_or_suspect_row_with_no_verified_backup_is_a_loss_too(self):
+        # archive_failed / s3_reverify_failed: the file on disk was the ONLY copy. An `rm -rf` of
+        # inbox/ + recovered/ (2026-10-14) leaves exactly this behind, and "failed + gone" read as history.
+        lost_failed, lf = self.drop("lostfailed.ogg", state_="failed")
+        lost_suspect, ls = self.drop("lostsuspect.ogg", state_="suspect")
+        safe_failed, sf = self.drop("safefailed.ogg", state_="failed", backed=True)
+        for p in (lf, ls, sf):
+            p.unlink()
+        self.assertEqual({r["item_id"] for r in worker.vanished_work_items()}, {lost_failed, lost_suspect},
+                         "doctor sees them before the sweep has run")
+        out = self.sweep_twice()
+        self.assertEqual({m["item_id"] for m in out["marked"]}, {lost_failed, lost_suspect})
+        self.assertEqual(self.state_of(lost_failed), "source_missing")
+        self.assertEqual(self.state_of(lost_suspect), "source_missing")
+        self.assertEqual(self.state_of(safe_failed), "failed", "a backed-up failed row is history, as before")
+        row = self.last(lost_failed)
+        self.assertEqual((row["from_state"], row["cause_code"]), ("failed", "source_missing"))
+        self.assertIn("previous_state=failed", row["evidence"])
+
+    def test_a_failed_row_that_gains_a_backup_before_the_writeoff_is_left_alone(self):
+        item, path = self.drop("late.ogg", state_="failed")
+        path.unlink()
+        self.assertIsNotNone(worker._write_off_missing_source(item, worker.source_roots(), dry_run=True))
+        self.backup(item)
+        self.assertIsNone(worker._write_off_missing_source(item, worker.source_roots(), dry_run=False),
+                          "re-checked under the lock: backed-up failed rows are history")
+        self.assertEqual(self.state_of(item), "failed")
+
+    def test_a_row_whose_path_was_reused_by_another_recording_is_not_hidden(self):
+        # `New Recording.m4a` again: the old bytes are gone, a different file sits at the same path.
+        # The worker reaches only the newcomer (identify() resolves the path to its bytes), so the old
+        # row was invisible: the recorded path exists, so "file_absent" said nothing.
+        old, path = self.drop("New Recording.m4a", body=b"the first recording" * 3)
+        path.write_bytes(b"a different recording" * 3)
+        new = ledger.upsert_item(path)
+        self.assertNotEqual(old, new)
+        out = self.sweep_twice()
+        self.assertEqual([m["item_id"] for m in out["marked"]], [old])
+        self.assertEqual((self.state_of(old), self.state_of(new)), ("source_missing", "pending"))
+        self.assertIn("path_reused=yes", self.last(old)["evidence"])
+        self.assertTrue(path.exists(), "nothing is deleted or moved")
+
+    def test_an_unhashed_newcomer_at_the_path_is_unknown_not_other(self):
+        # No files_seen entry for the new bytes yet (reconcile has not run): never hash inside the sweep.
+        item, path = self.drop("unhashed.ogg")
+        path.write_bytes(b"swapped in after the last reconcile")
+        os.utime(path, ns=(1, 1))
+        with patch.object(ledger, "sha256_file", side_effect=AssertionError("the sweep must not hash")):
+            out = self.sweep_twice()
+        self.assertEqual((out["absent"], out["marked"]), (0, []))
+        self.assertEqual(self.state_of(item), "pending")
+
+    def test_the_items_own_file_is_never_taken_for_another_item(self):
+        item, path = self.drop("mine.ogg")
+        ledger.identify(path)
+        self.assertFalse(ledger.path_holds_other_item(str(path), item))
+        self.assertFalse(ledger.path_holds_other_item(str(self.root / "inbox" / "absent.ogg"), item))
 
     def test_present_files_are_never_flagged(self):
         item, _ = self.drop("here.ogg")
@@ -334,12 +395,35 @@ class RevivalTest(Env):
                 back.unlink()
                 ledger.connect().execute("UPDATE items SET state='complete' WHERE item_id=?", (item,))
 
+    def test_a_lost_failed_row_revives_to_pending_like_a_retry(self):
+        item, body = self.lose("failedback.ogg", state_="failed")
+        self.assertEqual(self.last(item)["from_state"], "failed")
+        (self.root / "inbox" / "failedback.ogg").write_bytes(body)
+        ledger.reconcile_inbox()
+        self.assertEqual(self.state_of(item), "pending", "re-archived and re-transcribed from scratch")
+        self.assertEqual(self.last(item)["cause_code"], "source_restored")
+
     def test_a_copy_outside_the_inbox_does_not_revive(self):
         item, body = self.lose("away.ogg")
         parked = self.root / "skipped" / "away.ogg"
         parked.write_bytes(body)
         ledger.upsert_item(parked, origin="archive")
         self.assertEqual(self.state_of(item), "source_missing")
+
+    def test_a_copy_outside_the_inbox_does_not_repoint_the_row(self):
+        # `reconcile --rebuild` registers archive/ too. Re-pointing a source_missing row at a copy
+        # there left it "NO audio on disk" for doctor while `wax skip` refused ("on disk again"):
+        # a row nobody could clear. The row keeps the path where the loss happened.
+        item, body = self.lose("stuck.ogg")
+        lost_path = ledger.connect().execute("SELECT path FROM items WHERE item_id=?", (item,)).fetchone()["path"]
+        archived = self.root / "archive" / "stuck.ogg"
+        archived.write_bytes(body)
+        ledger.upsert_item(archived, origin="archive")
+        self.assertEqual(ledger.connect().execute("SELECT path FROM items WHERE item_id=?",
+                                                  (item,)).fetchone()["path"], lost_path)
+        self.assertEqual([r["item_id"] for r in ledger.source_missing_rows()], [item])
+        res = worker.skip_item(item)    # still acknowledgeable
+        self.assertTrue(res["acknowledged"])
 
     def test_a_fenced_item_is_not_revived(self):
         item, body = self.lose("fenced.ogg")
@@ -398,6 +482,17 @@ class AcknowledgeTest(Env):
         with self.assertRaisesRegex(RuntimeError, "on disk again"):
             worker.skip_item(item)
         self.assertEqual(self.state_of(item), "source_missing")
+
+    def test_skip_acknowledges_a_loss_whose_path_now_holds_another_recording(self):
+        item, path = self.drop("reuse.ogg", body=b"original bytes" * 3)
+        path.write_bytes(b"someone else's bytes" * 3)
+        other = ledger.upsert_item(path)
+        self.sweep_twice()
+        self.assertEqual(self.state_of(item), "source_missing")
+        res = worker.skip_item(item)
+        self.assertTrue(res["acknowledged"])
+        self.assertEqual((self.state_of(item), self.state_of(other)), ("skipped", "pending"))
+        self.assertTrue(path.exists(), "the other recording is untouched")
 
     def test_an_acknowledgement_is_reversible_when_the_bytes_come_back(self):
         item, body = self.lose("undo.ogg", state_="archived", backed=True)
@@ -460,7 +555,27 @@ class SummaryTest(Env):
             p.unlink()
         # only `lost` was swept: the other two keep their state
         ledger.set_item_state(lost, "source_missing", cause="source_missing")
-        self.assertEqual(ledger.gone_breakdown(), {"in_s3": 1, "source_missing": 1, "no_copy": 1})
+        self.assertEqual(ledger.gone_breakdown(),
+                         {"in_s3": 1, "source_missing": 1, "no_copy": 1, "acknowledged": 0, "other": 0})
+
+    def test_an_acknowledged_loss_is_not_counted_as_waiting_to_be_swept(self):
+        # `wax skip` turns the row into `skipped`; the sweep never looks at it again, so it must not
+        # read as "waxd writes them source_missing on its next sweeps" in `wax items` (214 false lines).
+        item, path = self.drop("ack.ogg")
+        path.unlink()
+        self.sweep_twice()
+        worker.skip_item(item)
+        self.assertEqual(ledger.gone_breakdown(),
+                         {"in_s3": 0, "source_missing": 0, "no_copy": 0, "acknowledged": 1, "other": 0})
+
+    def test_gone_rows_the_sweep_does_not_track_are_not_called_unswept(self):
+        # a skipped row with no backup whose file is gone is not `waiting` for anything
+        item, path = self.drop("parked.ogg", state_="skipped")
+        path.unlink()
+        failed, fpath = self.drop("failed.ogg", state_="failed")   # failed + no backup IS swept
+        fpath.unlink()
+        self.assertEqual(ledger.gone_breakdown(),
+                         {"in_s3": 0, "source_missing": 0, "no_copy": 1, "acknowledged": 0, "other": 1})
 
     def test_next_step_for_both_causes_names_restore_and_acknowledge(self):
         for cause in ("source_missing", "source_in_s3_only"):

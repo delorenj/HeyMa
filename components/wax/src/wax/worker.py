@@ -991,7 +991,7 @@ def _acknowledge_source_missing(conn, item_id: str, row) -> dict[str, Any]:
     which keeps the original source_missing transition.
     """
     source = Path(row["path"])
-    if os.path.lexists(source):
+    if os.path.lexists(source) and not ledger.path_holds_other_item(str(source), item_id):
         raise RuntimeError(
             f"item {item_id} ({row['state']}): its audio is on disk again at {source}; put it in "
             "inbox/ and the row revives, there is no loss to acknowledge")
@@ -1408,23 +1408,49 @@ def source_roots() -> list[str]:
     return out
 
 
+def _sweep_candidates(conn) -> list[Any]:
+    """The rows the sweep may write off: WORK_STATES, plus failed/suspect rows with NO verified backup.
+
+    A failed item whose archive never finished (`archive_failed`, `s3_reverify_failed`)
+    holds the only copy of its recording on disk, so when that file vanishes the loss is
+    the same as a pending one's; one that is backed up is history, as before.
+    """
+    marks = ",".join("?" for _ in WORK_STATES)
+    terminal = ",".join("?" for _ in ledger.SWEEP_TERMINAL_STATES)
+    return conn.execute(
+        f"SELECT i.item_id, i.orig_name, i.path, i.bytes, i.state FROM items i "
+        f"WHERE i.state IN ({marks}) OR (i.state IN ({terminal}) AND NOT EXISTS "
+        "(SELECT 1 FROM backups b WHERE b.item_id=i.item_id AND b.verified_at IS NOT NULL))",
+        WORK_STATES + ledger.SWEEP_TERMINAL_STATES).fetchall()
+
+
+def _audio_gone(path: str, item_id: str, roots: list[str]) -> bool:
+    """Whether the recording is provably not at its recorded path.
+
+    Either nothing is there (documents.file_absent: ENOENT, absolute, under an existing
+    root) or the file there is already known to be a DIFFERENT item (a reused name).
+    Anything uncertain, an unreadable stat, a relative path, an unhashed newcomer, is
+    "not gone": unknown is never absent.
+    """
+    if documents.file_absent(path, roots):
+        return True
+    return os.path.isabs(path) and ledger.path_holds_other_item(path, item_id)
+
+
 def vanished_work_items(roots: Optional[list[str]] = None) -> list[dict[str, Any]]:
-    """Work-state rows whose audio is provably gone and which are NOT source_missing yet.
+    """Sweepable rows whose audio is provably gone and which are NOT source_missing yet.
 
     The read behind `wax doctor`'s "source missing" probe: the sweep needs two looks
     and a grace, and only runs while the pipeline is enabled, so doctor reports the
     gap itself instead of waiting for waxd to write the state. Same predicate as the
-    sweep (documents.file_absent under an existing root), nothing written.
+    sweep (`_audio_gone` over `_sweep_candidates`), nothing written.
     """
     roots = source_roots() if roots is None else roots
     if not roots:
         return []
-    marks = ",".join("?" for _ in WORK_STATES)
     out = []
-    for row in ledger.connect().execute(
-            f"SELECT item_id, orig_name, path, bytes, state FROM items WHERE state IN ({marks})",
-            WORK_STATES).fetchall():
-        if documents.file_absent(row["path"], roots):
+    for row in _sweep_candidates(ledger.connect()):
+        if _audio_gone(row["path"], row["item_id"], roots):
             out.append({"item_id": row["item_id"], "orig_name": row["orig_name"] or Path(row["path"]).name,
                         "path": row["path"], "bytes": row["bytes"] or 0, "state": row["state"]})
     return out
@@ -1454,11 +1480,14 @@ def _write_off_missing_source(item_id: str, roots: list[str], *, dry_run: bool) 
         conn = ledger.connect()
         row = conn.execute("SELECT path,state,bytes,first_seen,orig_name FROM items WHERE item_id=?",
                            (item_id,)).fetchone()
-        if row is None or row["state"] not in WORK_STATES:
-            return None
-        if not documents.file_absent(row["path"], roots):
+        if row is None:
             return None
         backed_up = _has_verified_backup(conn, item_id)
+        if row["state"] not in WORK_STATES and not (
+                row["state"] in ledger.SWEEP_TERMINAL_STATES and not backed_up):
+            return None
+        if not _audio_gone(row["path"], item_id, roots):
+            return None
         cause = ledger.SOURCE_MISSING_CAUSE_IN_S3 if backed_up else ledger.SOURCE_MISSING_CAUSE_LOST
         entry = {"item_id": item_id, "name": row["orig_name"] or Path(row["path"]).name,
                  "path": row["path"], "bytes": row["bytes"] or 0, "cause_code": cause,
@@ -1468,7 +1497,8 @@ def _write_off_missing_source(item_id: str, roots: list[str], *, dry_run: bool) 
                        evidence=(f"path={row['path']} bytes={row['bytes'] or 0} "
                                  f"first_seen={row['first_seen']} "
                                  f"verified_backup={'yes' if backed_up else 'no'} "
-                                 f"previous_state={row['state']}"),
+                                 f"previous_state={row['state']}"
+                                 + (" path_reused=yes" if os.path.lexists(row["path"]) else "")),
                        subject=entry["name"])
         return entry
 
@@ -1497,10 +1527,13 @@ def sweep_missing_sources(*, dry_run: bool = False, now: Optional[float] = None,
                           roots: Optional[list[str]] = None) -> dict[str, Any]:
     """Write off work-state items whose audio is PROVABLY gone from disk.
 
-    Careful, because a wrong guess hides a live recording behind a terminal-looking
-    state (copied from hygiene._write_off_vanished and documents.mark_gone):
-    - absent only when documents.file_absent says so: an absolute path, lstat says
-      ENOENT, and it lies under a root that exists (an unmounted tree flags nothing);
+    Work-state means WORK_STATES plus failed/suspect rows with no verified backup
+    (`_sweep_candidates`). Careful, because a wrong guess hides a live recording
+    behind a terminal-looking state (copied from hygiene._write_off_vanished and
+    documents.mark_gone):
+    - absent only when `_audio_gone` says so: documents.file_absent (an absolute
+      path, lstat says ENOENT, under a root that exists, so an unmounted tree flags
+      nothing), or a file at that path the ledger already knows is another item;
     - missing on two sweeps AND for at least WAX_SOURCE_MISSING_GRACE_S, tracked in
       ledger.meta, so a Syncthing rename, a mid-move file or a blink gets one pass;
     - never the item holding the claim, never a fenced one, and every candidate is
@@ -1523,14 +1556,12 @@ def sweep_missing_sources(*, dry_run: bool = False, now: Optional[float] = None,
     claimed = claim.get("item") if claim else None
     seen: dict[str, float] = {}
     conn = ledger.connect()
-    marks = ",".join("?" for _ in WORK_STATES)
-    for row in conn.execute(f"SELECT item_id, path FROM items WHERE state IN ({marks})",
-                            WORK_STATES).fetchall():
+    for row in _sweep_candidates(conn):
         out["checked"] += 1
         item_id = row["item_id"]
         if item_id == claimed or ledger.fence_of(item_id) is not None:
             continue  # being worked or halted: unknown, and unknown is never absent
-        if not documents.file_absent(row["path"], roots):
+        if not _audio_gone(row["path"], item_id, roots):
             continue
         out["absent"] += 1
         first = previous.get(item_id)

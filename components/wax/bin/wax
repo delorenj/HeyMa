@@ -1665,7 +1665,7 @@ def probe_source_missing(add, now: Optional[float] = None) -> None:
                 lines.append(f"{row['item_id']}  {row['orig_name']}  {row['state']}, file gone (unswept)")
             shown = len(lines)
             if len(rows) + len(unswept) > shown:
-                lines.append(f"   +{len(rows) + len(unswept) - shown} more   -> wax items --all")
+                lines.append(f"   +{len(rows) + len(unswept) - shown} more   -> wax items --missing")
             probe = _probe(name, FAIL if fresh else WARN, "; ".join(parts),
                            "put the same file back in inbox/ to revive; or wax skip <id> to acknowledge the loss")
             probe["lines"] = lines
@@ -2068,8 +2068,10 @@ def render_items(live: dict[str, int], all_total: int, show_all: bool,
     `gone` is ledger.gone_breakdown(): rows whose file is gone are NOT all history.
     `in_s3` ones are safe (a verified backup exists); `source_missing` ones are audio
     the sweep proved gone, many with no copy at all; `no_copy` ones are gone with no
-    verified backup and not written off yet. Lumping them is how 212 lost recordings
-    read as "historical" for two months (HEYMA-54).
+    verified backup and not written off yet; `acknowledged` ones are losses `wax skip`
+    accepted (never swept again); `other` ones are gone with no backup in a state the
+    sweep does not track. Lumping them is how 212 lost recordings read as "historical"
+    for two months (HEYMA-54).
     """
     breakdown = " · ".join(f"{k} {v}" for k, v in sorted(live.items()) if k != "total")
     scope = ("every row ever minted, including rows whose audio is gone from disk (safe in S3, or source_missing)"
@@ -2077,17 +2079,49 @@ def render_items(live: dict[str, int], all_total: int, show_all: bool,
     print(f"  {'items':<12} {live.get('total', 0)} ({scope})" + (f"   {breakdown}" if breakdown else ""))
     if not show_all:
         if gone is None:
-            gone = {"in_s3": max(0, all_total - live.get("total", 0)), "source_missing": 0, "no_copy": 0}
+            gone = {"in_s3": max(0, all_total - live.get("total", 0)), "source_missing": 0, "no_copy": 0,
+                    "acknowledged": 0, "other": 0}
         if gone.get("in_s3"):
             print(f"  {'':<12} plus {gone['in_s3']} row(s) whose file is gone, safe in S3 (wax items --all)")
         if gone.get("source_missing"):
             print(f"  {'':<12} plus {gone['source_missing']} row(s) SOURCE_MISSING: audio gone from disk, "
-                  "see which have no S3 copy   -> wax doctor")
+                  "see which have no S3 copy   -> wax items --missing")
         if gone.get("no_copy"):
             print(f"  {'':<12} plus {gone['no_copy']} row(s) whose file is gone with NO verified S3 copy "
-                  "(waxd writes them source_missing on its next sweeps)   -> wax doctor")
+                  "(waxd writes them source_missing on its next sweeps)   -> wax items --missing")
+        if gone.get("acknowledged"):
+            print(f"  {'':<12} plus {gone['acknowledged']} row(s) whose loss was acknowledged (wax skip): "
+                  "audio gone, no S3 copy; the same file back in inbox/ revives the row")
+        if gone.get("other"):
+            print(f"  {'':<12} plus {gone['other']} row(s) whose file is gone with NO verified S3 copy "
+                  "in a state the sweep does not track (not pending, archived, transcribed, failed or "
+                  "suspect)   -> wax history --machine item")
     if live.get("failed") or live.get("suspect"):
         print(f"  {'':<12} failed/suspect items need you   -> wax queue")
+
+
+def render_missing(rows: list[dict[str, Any]], unswept: list[dict[str, Any]]) -> None:
+    """`wax items --missing`: EVERY item whose audio is gone from disk, uncapped (doctor shows ten).
+
+    `rows` is ledger.source_missing_rows() (written off by the sweep, newest first),
+    `unswept` is worker.vanished_work_items() (gone, not written off yet).
+    """
+    lost = [r for r in rows if r["cause_code"] != ledger.SOURCE_MISSING_CAUSE_IN_S3]
+    restorable = len(rows) - len(lost)
+    if not rows and not unswept:
+        print(f"  {'missing':<12} none: no pending, archived, transcribed or unbacked failed item has lost its audio")
+        return
+    print(f"  {'missing':<12} {len(rows)} source_missing item(s)"
+          + (f", {len(lost)} with NO verified S3 copy ({_gb(sum(r['bytes'] for r in lost))})" if lost else "")
+          + (f", {restorable} restorable from S3" if restorable else "")
+          + (f"; {len(unswept)} more gone but not written off yet" if unswept else ""))
+    for row in rows:
+        print(f"  {row['item_id']}  {row['orig_name']}  {row['cause_code']}  {_gb(row['bytes'])}  "
+              f"since {str(row['at'])[:10]}")
+    for row in unswept:
+        print(f"  {row['item_id']}  {row['orig_name']}  {row['state']}, file gone (unswept)")
+    print(f"  {'next':<12} put the same file back in inbox/ and the row revives; `wax skip <id>` acknowledges "
+          "one loss (for many: `wax --json items --missing`, then one `wax skip` per item_id)")
 
 
 def render_item(status: dict[str, Any]) -> None:
@@ -3300,6 +3334,8 @@ def main() -> int:
                      help="one item: state, why it failed (error), enrichment_complete, completion, exhausted and pass rows")
     its.add_argument("--all", action="store_true",
                      help="count every row ever minted, including rows whose audio is gone from disk (safe in S3, or source_missing)")
+    its.add_argument("--missing", action="store_true",
+                     help="list every item whose audio is gone from disk (source_missing, plus rows not written off yet), uncapped: id, name, cause, size")
     text = ("inbox work: needs attention (failed or suspect, with the cause and the next command), "
             "waiting, active; finished rows with --all (what the tray menu shows)")
     qu = sub.add_parser("queue", help=text, description=text, parents=[common])
@@ -3805,6 +3841,16 @@ def main() -> int:
         return 0
 
     if args.cmd == "items":
+        if args.missing:
+            if args.item_id is not None or args.all:
+                print("wax items: --missing lists lost audio on its own; drop --id and --all", file=sys.stderr)
+                return 2
+            rows, unswept = ledger.source_missing_rows(), worker.vanished_work_items()
+            if J:
+                _emit({"source_missing": rows, "unswept": unswept}, True)
+            else:
+                render_missing(rows, unswept)
+            return 0
         if args.item_id is None:
             live = ledger.counts(live_only=not args.all)
             if J:
