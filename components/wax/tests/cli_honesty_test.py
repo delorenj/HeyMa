@@ -309,11 +309,76 @@ class CliVerbsTest(unittest.TestCase):
         (self.r.root / "inbox" / "ghost.m4a").unlink()
         plain = self.r.wax("items")
         self.assertIn("1 (audio still on disk)", plain.stdout)
-        self.assertIn("plus 1 historical row(s) whose file is gone (wax items --all)", plain.stdout)
+        # gone and never backed up is NOT history (HEYMA-54): the line says so, and points at doctor
+        self.assertIn("plus 1 row(s) whose file is gone with NO verified S3 copy", plain.stdout)
+        self.assertNotIn("historical", plain.stdout)
         self.assertEqual(json.loads(self.r.wax("--json", "items").stdout)["total"], 1)
         self.assertEqual(json.loads(self.r.wax("--json", "items", "--all").stdout)["total"], 2)
         self.assertIn("2 (every row ever minted", self.r.wax("items", "--all").stdout)
         self.assertTrue(ghost)
+
+    def test_items_splits_gone_rows_into_safe_in_s3_and_source_missing(self):
+        safe = self.r.item("safe.m4a", "complete", s3=True)
+        lost = self.r.item("lost.m4a", "pending")
+        self.r.item("live.m4a", "pending")
+        for name in ("safe.m4a", "lost.m4a"):
+            (self.r.root / "inbox" / name).unlink()
+        self.r.py(f"from wax import ledger; ledger.set_item_state({lost!r}, 'source_missing', "
+                  "cause='source_missing', evidence='path=x verified_backup=no previous_state=pending')")
+        out = self.r.wax("items").stdout
+        self.assertIn("plus 1 row(s) whose file is gone, safe in S3 (wax items --all)", out)
+        self.assertIn("plus 1 row(s) SOURCE_MISSING: audio gone from disk", out)
+        self.assertNotIn("NO verified S3 copy (waxd", out)
+        allout = self.r.wax("items", "--all").stdout
+        self.assertIn("source_missing 1", allout)
+        self.assertNotIn("lives only in S3", allout)
+        self.assertTrue(safe)
+
+    def test_status_items_line_shows_source_missing_and_only_fresh_loss_is_unhealthy(self):
+        fresh = self.r.item("fresh.m4a", "pending")
+        old = self.r.item("old.m4a", "pending")
+        safe = self.r.item("safe.m4a", "archived", s3=True)
+        for name in ("fresh.m4a", "old.m4a", "safe.m4a"):
+            (self.r.root / "inbox" / name).unlink()
+        for item, cause in ((fresh, "source_missing"), (old, "source_missing"), (safe, "source_in_s3_only")):
+            self.r.py(f"from wax import ledger; ledger.set_item_state({item!r}, 'source_missing', cause={cause!r}, "
+                      "evidence='path=x bytes=10 verified_backup=no previous_state=pending')")
+        self.r.py(f"from wax import ledger; ledger.connect().execute(\"UPDATE transitions SET at='2026-01-01T00:00:00.000Z' "
+                  f"WHERE subject={old!r} AND to_state='source_missing'\")")
+        snap = self.r.snap()
+        cli = load_cli()
+        self.assertEqual({k: snap["source_missing"][k] for k in ("count", "lost", "restorable", "fresh")},
+                         {"count": 3, "lost": 2, "restorable": 1, "fresh": 1})
+        self.assertEqual(snap["items"]["source_missing"], 3)
+        self.assertIn("audio missing from disk (1 item(s), no verified S3 copy)",
+                      cli.status_unhealthy_terms(snap))
+        # the same loss, seen and old: loud in the items line, but not an exit-2 term forever
+        snap["source_missing"]["fresh"] = 0
+        self.assertEqual([t for t in cli.status_unhealthy_terms(snap) if "audio missing" in t], [])
+        import contextlib, io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cli.render_status(snap)
+        text = buf.getvalue()
+        self.assertIn("source_missing 3", text)
+        self.assertIn("SOURCE MISSING  2 item(s)", text)
+        self.assertIn("NO verified S3 copy", text)
+        self.assertIn("1 item(s) gone from disk but safe in S3", text)
+
+    def test_skip_acknowledges_a_source_missing_item_and_says_nothing_moved(self):
+        lost = self.r.item("lost.m4a", "pending")
+        (self.r.root / "inbox" / "lost.m4a").unlink()
+        self.r.py(f"from wax import ledger; ledger.set_item_state({lost!r}, 'source_missing', "
+                  "cause='source_missing', evidence='x')")
+        res = self.r.wax("skip", lost)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn(f"acknowledged {lost}", res.stdout)
+        self.assertIn("nothing moved or deleted", res.stdout)
+        self.assertIn("no audio on disk and no verified S3 copy", res.stderr)
+        self.assertEqual(json.loads(self.r.wax("--json", "items", "--id", lost).stdout)["state"], "skipped")
+        again = self.r.wax("skip", lost)
+        self.assertNotEqual(again.returncode, 0)
+        self.assertIn("acknowledged", again.stderr)
 
     def test_items_id_explains_a_failed_item(self):
         i = self.r.item("bad.m4a", "failed", "transcribe_failed", "EMPTY TRANSCRIPT from 4748s")

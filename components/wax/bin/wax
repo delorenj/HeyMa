@@ -1263,7 +1263,8 @@ def probe_all() -> list[dict[str, Any]]:
         ]
         add(_probe("every live item has a verified S3 backup",
                    PASS if not unbacked else FAIL,
-                   "all live items verified in S3" if not unbacked else
+                   "all live items verified in S3 (audio already gone from disk is `source missing` below)"
+                   if not unbacked else
                    f"{len(unbacked)} live item(s) with NO verified backup: "
                    + ", ".join(Path(p).name for _, p in unbacked[:5])
                    + (" …" if len(unbacked) > 5 else ""),
@@ -1273,6 +1274,8 @@ def probe_all() -> list[dict[str, Any]]:
         add(_probe("every live item has a verified S3 backup", FAIL,
                    f"ledger unreadable: {type(e).__name__}: {e}"))
     probe_failed_items(add)
+    probe_source_missing(add)
+    probe_past_pending_backed(add)
     probe_waxd_fds(add, pid)
 
     # -- bus ---------------------------------------------------------------
@@ -1605,6 +1608,90 @@ def probe_failed_items(add, now: Optional[float] = None) -> None:
                    "wax queue   # what failed and why; then `wax retry <id>` or `wax skip <id>` per item")
     probe["lines"] = lines
     add(probe)
+
+
+SOURCE_MISSING_FRESH_S = ledger.SOURCE_MISSING_FRESH_S   # a loss this young FAILS doctor; older WARNs
+PAST_PENDING_STATES = ("archived", "transcribed", "enrichment_pending", "complete")
+
+
+def _gb(n: Any) -> str:
+    return f"{float(n or 0) / 1e9:.1f} GB"
+
+
+def probe_source_missing(add, now: Optional[float] = None) -> None:
+    """Work items whose audio is gone from disk, and the invariant that nothing past `pending` is unbacked.
+
+    The disk drives the queue, so a ledger row whose file vanished is unreachable by
+    construction: on 2026-10-14 an `rm -rf inbox/` left 212 never-backed-up rows
+    `pending` for two months behind a green doctor (HEYMA-54). The waxd sweep writes
+    them `source_missing` (cause `source_missing` = no verified backup, `source_in_s3_only`
+    = restorable); this probe reads that state, and also work-state rows whose file is
+    already absent but not yet swept, so it is accurate before the sweep has run.
+
+    FAIL when a loss with no verified copy is younger than 72 h (someone should look now);
+    WARN for an older one, a restorable one, or an unswept vanished row (it stays visible
+    until the file is put back in inbox/, or `wax skip <id>` accepts the loss).
+    """
+    name = "source missing"
+    try:
+        rows = ledger.source_missing_rows()
+        unswept = worker.vanished_work_items()
+    except Exception as e:  # noqa: BLE001 - a ledger fault must still be reported
+        add(_probe(name, FAIL, f"ledger unreadable: {type(e).__name__}: {e}"))
+    else:
+        if not rows and not unswept:
+            add(_probe(name, PASS, "no pending, archived or transcribed item has lost its audio"))
+        else:
+            clock = time.time() if now is None else now
+            lost = [r for r in rows if r["cause_code"] != ledger.SOURCE_MISSING_CAUSE_IN_S3]
+            restorable = [r for r in rows if r["cause_code"] == ledger.SOURCE_MISSING_CAUSE_IN_S3]
+            fresh = [r for r in lost if (stamp := ledger._utc_epoch(r["at"])) is not None
+                     and clock - stamp < SOURCE_MISSING_FRESH_S]
+            parts = []
+            if lost:
+                parts.append(f"{len(lost)} item(s), {_gb(sum(r['bytes'] for r in lost))}: NO audio on disk and "
+                             "NO verified S3 copy; the only copy, if any, is outside Wax"
+                             + (f" ({len(fresh)} lost within {int(SOURCE_MISSING_FRESH_S // 3600)} h)" if fresh else ""))
+            if restorable:
+                parts.append(f"{len(restorable)} item(s) with the audio gone but a verified S3 copy (restorable)")
+            if unswept:
+                parts.append(f"{len(unswept)} work item(s) whose file is already gone, not yet written off "
+                             "(waxd sweeps every 15 min while the pipeline is enabled)")
+            lines = []
+            for row in (lost + restorable)[:FAILED_ITEM_LINES]:
+                lines.append(f"{row['item_id']}  {row['orig_name']}  {row['cause_code']}  "
+                             f"{_gb(row['bytes'])}  since {str(row['at'])[:10]}")
+            for row in unswept[:max(0, FAILED_ITEM_LINES - len(lines))]:
+                lines.append(f"{row['item_id']}  {row['orig_name']}  {row['state']}, file gone (unswept)")
+            shown = len(lines)
+            if len(rows) + len(unswept) > shown:
+                lines.append(f"   +{len(rows) + len(unswept) - shown} more   -> wax items --all")
+            probe = _probe(name, FAIL if fresh else WARN, "; ".join(parts),
+                           "put the same file back in inbox/ to revive; or wax skip <id> to acknowledge the loss")
+            probe["lines"] = lines
+            add(probe)
+
+
+def probe_past_pending_backed(add) -> None:
+    """The invariant behind `source missing`: archive precedes transcribe, so nothing past `pending` is unbacked."""
+    try:
+        unbacked = ledger.connect().execute(
+            "SELECT i.item_id, i.orig_name, i.state FROM items i "
+            "LEFT JOIN backups b ON b.item_id=i.item_id AND b.verified_at IS NOT NULL "
+            f"WHERE i.state IN ({','.join('?' for _ in PAST_PENDING_STATES)}) AND b.item_id IS NULL",
+            PAST_PENDING_STATES).fetchall()
+    except Exception as e:  # noqa: BLE001
+        add(_probe("every item past pending has a verified backup", FAIL,
+                   f"ledger unreadable: {type(e).__name__}: {e}"))
+        return
+    # An item that left `pending` without a verified backup row is a bug or a lost S3 object,
+    # whether or not its file is still on disk.
+    add(_probe("every item past pending has a verified backup", PASS if not unbacked else FAIL,
+               f"all {'/'.join(PAST_PENDING_STATES)} items have a verified S3 backup row" if not unbacked else
+               f"{len(unbacked)} item(s) past pending with NO verified backup: "
+               + ", ".join(f"{r['item_id']} ({r['state']})" for r in unbacked[:5])
+               + (" ..." if len(unbacked) > 5 else ""),
+               "" if not unbacked else "wax archive <file>   # the audio is the irreplaceable artifact"))
 
 
 def probe_transcription_health(add) -> None:
@@ -1974,15 +2061,31 @@ def _failed_line(row: dict[str, Any], width: int = 110) -> str:
             f"-> {ledger.next_step(row['item_id'], row.get('cause_code'))}")
 
 
-def render_items(live: dict[str, int], all_total: int, show_all: bool) -> None:
-    """`wax items`: item states, for audio still on disk unless --all."""
+def render_items(live: dict[str, int], all_total: int, show_all: bool,
+                 gone: Optional[dict[str, int]] = None) -> None:
+    """`wax items`: item states, for audio still on disk unless --all.
+
+    `gone` is ledger.gone_breakdown(): rows whose file is gone are NOT all history.
+    `in_s3` ones are safe (a verified backup exists); `source_missing` ones are audio
+    the sweep proved gone, many with no copy at all; `no_copy` ones are gone with no
+    verified backup and not written off yet. Lumping them is how 212 lost recordings
+    read as "historical" for two months (HEYMA-54).
+    """
     breakdown = " · ".join(f"{k} {v}" for k, v in sorted(live.items()) if k != "total")
-    scope = "every row ever minted, including audio that now lives only in S3" if show_all \
-        else "audio still on disk"
+    scope = ("every row ever minted, including rows whose audio is gone from disk (safe in S3, or source_missing)"
+             if show_all else "audio still on disk")
     print(f"  {'items':<12} {live.get('total', 0)} ({scope})" + (f"   {breakdown}" if breakdown else ""))
-    gone = all_total - live.get("total", 0)
-    if not show_all and gone > 0:
-        print(f"  {'':<12} plus {gone} historical row(s) whose file is gone (wax items --all)")
+    if not show_all:
+        if gone is None:
+            gone = {"in_s3": max(0, all_total - live.get("total", 0)), "source_missing": 0, "no_copy": 0}
+        if gone.get("in_s3"):
+            print(f"  {'':<12} plus {gone['in_s3']} row(s) whose file is gone, safe in S3 (wax items --all)")
+        if gone.get("source_missing"):
+            print(f"  {'':<12} plus {gone['source_missing']} row(s) SOURCE_MISSING: audio gone from disk, "
+                  "see which have no S3 copy   -> wax doctor")
+        if gone.get("no_copy"):
+            print(f"  {'':<12} plus {gone['no_copy']} row(s) whose file is gone with NO verified S3 copy "
+                  "(waxd writes them source_missing on its next sweeps)   -> wax doctor")
     if live.get("failed") or live.get("suspect"):
         print(f"  {'':<12} failed/suspect items need you   -> wax queue")
 
@@ -2105,6 +2208,11 @@ def status_unhealthy_terms(snap: dict[str, Any]) -> list[str]:
     # says (inside the 60 s arrival grace it still reads "queued").
     if (snap.get("queue") or {}).get("failed"):
         terms.append(f"failed items in the inbox ({snap['queue']['failed']})")
+    # Audio that vanished from disk with no verified copy (HEYMA-54). Only a FRESH loss holds
+    # status unhealthy: an old one stays loud in `wax doctor` and in the items line, but a loss
+    # that has been seen must not hold exit 2 for the rest of the ledger's life.
+    if (snap.get("source_missing") or {}).get("fresh"):
+        terms.append(f"audio missing from disk ({snap['source_missing']['fresh']} item(s), no verified S3 copy)")
     if (snap.get("transcription") or {}).get("degraded"):
         terms.append("transcription degraded")
     if (snap.get("diarization") or {}).get("degraded"):
@@ -2169,8 +2277,19 @@ def render_status(snap: dict[str, Any]) -> None:
     live = snap.get("items_live") or {}
     items = snap.get("items") or {}
     breakdown = " · ".join(f"{k} {v}" for k, v in sorted(live.items()) if k != "total")
+    lost_n = items.get("source_missing", 0)
     print(f"  {'items':<12} {live.get('total', 0)} live of {items.get('total', 0)} recorded"
-          + (f"  ({breakdown})" if breakdown else ""))
+          + (f"  ({breakdown})" if breakdown else "")
+          + (f"  · source_missing {lost_n}" if lost_n else ""))
+    sm = snap.get("source_missing") or {}
+    if sm.get("count"):
+        # A gone row is not automatically safe: say which kind these are, loudly when they are lost.
+        if sm.get("lost"):
+            print(f"  {'':<12} SOURCE MISSING  {sm['lost']} item(s), {_gb(sm.get('lost_bytes'))}: no audio on disk "
+                  f"and NO verified S3 copy" + (f" ({sm['fresh']} within 72 h)" if sm.get("fresh") else "")
+                  + "   -> wax doctor")
+        if sm.get("restorable"):
+            print(f"  {'':<12} source missing  {sm['restorable']} item(s) gone from disk but safe in S3   -> wax doctor")
 
     # The two blocks that no human-facing surface could represent during either
     # outage. They print whether or not they are bad, so "no news" is evidence
@@ -3180,7 +3299,7 @@ def main() -> int:
     its.add_argument("--id", dest="item_id", default=None,
                      help="one item: state, why it failed (error), enrichment_complete, completion, exhausted and pass rows")
     its.add_argument("--all", action="store_true",
-                     help="count every row ever minted, including audio that now lives only in S3")
+                     help="count every row ever minted, including rows whose audio is gone from disk (safe in S3, or source_missing)")
     text = ("inbox work: needs attention (failed or suspect, with the cause and the next command), "
             "waiting, active; finished rows with --all (what the tray menu shows)")
     qu = sub.add_parser("queue", help=text, description=text, parents=[common])
@@ -3188,7 +3307,9 @@ def main() -> int:
                     help="dismiss finished rows from the tray list (nothing is deleted)")
     qu.add_argument("--all", action="store_true", help="also list finished rows")
     text = ("park a waiting, failed or suspect inbox item in skipped/ (audio is moved, never deleted); "
-            "warns when the item has no verified S3 backup")
+            "warns when the item has no verified S3 backup. On a source_missing item (its audio is gone "
+            "from disk) nothing moves: it acknowledges the loss, and the row revives if the same file "
+            "is put back in inbox/")
     sk = sub.add_parser("skip", help=text, description=text, parents=[common])
     sk.add_argument("item_id")
     text = ("requeue a failed or suspect inbox item (id), or all of them (--all); a bare `wax retry` "
@@ -3689,7 +3810,8 @@ def main() -> int:
             if J:
                 _emit(live, True)
             else:
-                render_items(live, ledger.counts()["total"], args.all)
+                render_items(live, ledger.counts()["total"], args.all,
+                             None if args.all else ledger.gone_breakdown())
             return 0
         # Read-only status of one item; the pilot harvest worker polls it before `px harvest`.
         status = ledger.item_enrichment(args.item_id)
@@ -3723,8 +3845,14 @@ def main() -> int:
         else:
             shown = str(res["path"]).replace(str(paths.AUDIO), "~/HeyMa")
             was = f" (was {res['previous_cause']})" if res.get("previous_cause") else ""
-            print(f"skipped {res['item_id']} ({res.get('name') or Path(res['path']).name}){was}: "
-                  f"audio preserved at {shown}")
+            if res.get("acknowledged"):
+                print(f"acknowledged {res['item_id']} ({res.get('name') or Path(res['path']).name}){was}: "
+                      "no audio on disk, nothing moved or deleted; the row is skipped")
+                if res.get("note"):
+                    print(res["note"])
+            else:
+                print(f"skipped {res['item_id']} ({res.get('name') or Path(res['path']).name}){was}: "
+                      f"audio preserved at {shown}")
             if res.get("warning"):
                 print(f"WARNING: {res['warning']}", file=sys.stderr)
         return 0

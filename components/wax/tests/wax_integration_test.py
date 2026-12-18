@@ -225,6 +225,33 @@ class WaxIntegrationTest(unittest.TestCase):
             self.assertFalse(audio.exists())
             self.assertEqual(skipped.read_bytes(), b"preserve these bytes")
 
+    def test_skip_acknowledges_and_retry_explains_a_source_missing_item(self):
+        with tempfile.TemporaryDirectory() as runtime_root:
+            root = Path(runtime_root)
+            inbox = root / "inbox"
+            inbox.mkdir()
+            audio = inbox / "vanished.ogg"
+            audio.write_bytes(b"audio that will vanish")
+            env = {**os.environ, "WAX_ROOT": runtime_root, "PYTHONPATH": str(COMPONENT_ROOT / "src")}
+            item = subprocess.run(
+                ["python3", "-c",
+                 "from wax import ledger; from pathlib import Path; "
+                 f"i=ledger.upsert_item(Path(r'{audio}')); "
+                 "ledger.set_item_state(i,'source_missing',cause='source_missing'); print(i)"],
+                cwd=REPO_ROOT, env=env, capture_output=True, text=True, check=True).stdout.strip()
+            audio.unlink()
+            retry = subprocess.run([str(REPO_ROOT / "bin" / "wax"), "retry", item], cwd=REPO_ROOT, env=env,
+                                   capture_output=True, text=True)
+            self.assertNotEqual(retry.returncode, 0)
+            self.assertIn("nothing to retry", retry.stderr)
+            self.assertIn(f"wax skip {item}", retry.stderr)
+            skip = subprocess.run([str(REPO_ROOT / "bin" / "wax"), "skip", item, "--json"], cwd=REPO_ROOT,
+                                  env=env, capture_output=True, text=True, check=True)
+            payload = json.loads(skip.stdout)
+            self.assertEqual((payload["state"], payload["acknowledged"]), ("skipped", True))
+            self.assertFalse((root / "skipped").exists() and any((root / "skipped").iterdir()),
+                             "nothing is moved: there was no file")
+
     def test_failed_item_stays_visible_without_blocking_next_pending_item(self):
         with tempfile.TemporaryDirectory() as runtime_root:
             root = Path(runtime_root)

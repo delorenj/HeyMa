@@ -52,7 +52,7 @@ Both are derived from disk by a cold process, so a SIGKILL loses nothing. `wax s
 - **Stream** (capture): `recording`, `finalizing`/`not-ready`, `error-partial`, `error` (orphan partial only), `ready`. `error-partial` comes from `uninstructed_exit`, a failed finalize recorded in `fin.json`, `finalizer_died`, or `finalize_deadline_expired` (deadline 180 s in `sentinel.py`; older docs say 45 s).
 - **Inbox**: `ready-and-waiting`, `ready-and-active`, `error`, `stopped`. Syncthing private directories are excluded. Queue grace is 60 s.
 
-Item states in the ledger: `pending`, `archived`, `transcribed`, `enrichment_pending`, `complete`, `failed`, `suspect`, `skipped`. Transitions are written by `worker.py`:
+Item states in the ledger: `pending`, `archived`, `transcribed`, `enrichment_pending`, `complete`, `failed`, `suspect`, `skipped`, `source_missing`. Transitions are written by `worker.py`:
 
 | To | Reason |
 |---|---|
@@ -62,6 +62,7 @@ Item states in the ledger: `pending`, `archived`, `transcribed`, `enrichment_pen
 | `skipped` | `operator_skip`, `junk_voicemail`/`junk_empty`/`junk_too_short`/`junk_call_noise`/`junk_no_content`/`junk_silent` (the junk gate; `junk_silent` is measured silence, parked in `skipped/silent/`; `junk_redropped` journals a re-dropped copy), `split` (`wax split` halted the item; the ledger then refuses any later state change for it: table `item_fences`) |
 | `transcribed`, `suspect` | set by the transcribe adapter (a note the junk gate refuses gets neither: it is `skipped`) |
 | `complete` | set by finalize, once every planned pass is done |
+| `source_missing` | `source_missing` (no verified S3 copy), `source_in_s3_only` (verified copy exists): written by waxd's sweep (`worker.sweep_missing_sources`, on the `SWEEP_INTERVAL_S` beat) for a `pending`, `archived` or `transcribed` item whose file is provably gone (ENOENT, absolute path under an existing runtime root, missing on two sweeps at least `WAX_SOURCE_MISSING_GRACE_S` apart, not claimed, not fenced). Back to the previous state with `source_restored` when the same bytes reappear in `inbox/`. `wax skip <id>` moves it to `skipped` with `source_missing_acknowledged`. Terminal for `reconcile`. Nothing is ever moved or deleted |
 
 ## Tray colors
 

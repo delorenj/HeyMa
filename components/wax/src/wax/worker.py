@@ -266,7 +266,7 @@ def _announce_done(name: str, results: list[dict[str, Any]]) -> None:
 
 
 # States that still need pipeline work, and where each resumes.
-WORK_STATES = ("pending", "archived", "transcribed")
+WORK_STATES = ("pending", "archived", "transcribed")  # literal: prune_test parses it; ledger.WORK_STATES must match
 
 
 def next_item() -> Optional[tuple[str, Path, str]]:
@@ -911,6 +911,10 @@ def _not_skippable(conn, item_id: str, row) -> str:
     """The refusal for an item `wax skip` cannot take, naming what to do instead."""
     st = row["state"]
     if st == "skipped":
+        last = _last_cause(conn, item_id)
+        if last and last.get("cause_code") == ledger.SOURCE_ACKNOWLEDGED_CAUSE:
+            return (f"item {item_id} is already skipped: its missing audio was acknowledged; the "
+                    "row revives if the same file is put back in inbox/")
         if _is_junk_rejected(conn, item_id):
             return (f"item {item_id} is already parked (skipped, junk gate): audio is in "
                     f"skipped/; `wax retry {item_id}` releases it back to the inbox")
@@ -941,6 +945,8 @@ def skip_item(item_id: str) -> dict[str, Any]:
         ).fetchone()
         if not row:
             raise RuntimeError(f"no item with id {item_id} (see wax queue)")
+        if row["state"] == ledger.SOURCE_MISSING:
+            return _acknowledge_source_missing(conn, item_id, row)
         if row["state"] not in SKIPPABLE_STATES:
             raise RuntimeError(_not_skippable(conn, item_id, row))
         source = Path(row["path"])
@@ -973,6 +979,39 @@ def skip_item(item_id: str) -> dict[str, Any]:
             out["warning"] = (f"no verified S3 backup for this item: {shown} is the only copy "
                               "(it was moved, not deleted)")
         return out
+
+
+def _acknowledge_source_missing(conn, item_id: str, row) -> dict[str, Any]:
+    """`wax skip` on a source_missing item: record that the loss was seen and accepted.
+
+    There is no file to move, so nothing moves and nothing is deleted. The row goes
+    to `skipped` with cause `source_missing_acknowledged`, so a known loss stops
+    holding doctor at a warning. It is reversible: the same bytes back under
+    inbox/ revive the row (ledger.upsert_item), and so does `wax history`'s record,
+    which keeps the original source_missing transition.
+    """
+    source = Path(row["path"])
+    if os.path.lexists(source):
+        raise RuntimeError(
+            f"item {item_id} ({row['state']}): its audio is on disk again at {source}; put it in "
+            "inbox/ and the row revives, there is no loss to acknowledge")
+    last = _last_cause(conn, item_id)
+    previous_cause = (last or {}).get("cause_code") or ledger.SOURCE_MISSING_CAUSE_LOST
+    backed_up = _has_verified_backup(conn, item_id)
+    evidence = (f"previous_cause={previous_cause} path={row['path']} "
+                f"verified_backup={'yes' if backed_up else 'no'}")
+    _set_state(item_id, "skipped", cause=ledger.SOURCE_ACKNOWLEDGED_CAUSE, evidence=evidence,
+               subject=row["orig_name"] or source.name)
+    out: dict[str, Any] = {"item_id": item_id, "state": "skipped", "path": str(source),
+                           "name": row["orig_name"] or source.name,
+                           "previous_state": row["state"], "previous_cause": previous_cause,
+                           "acknowledged": True}
+    if backed_up:
+        out["note"] = "a verified S3 copy exists (wax archive --audit lists it); nothing was lost"
+    else:
+        out["warning"] = ("no audio on disk and no verified S3 copy: Wax holds nothing of this "
+                          "recording. Putting the same file back in inbox/ revives it")
+    return out
 
 
 def _is_junk_rejected(conn, item_id: str) -> bool:
@@ -1034,6 +1073,10 @@ def retry_item(item_id: str) -> dict[str, Any]:
         source = Path(row["path"])
         if row["state"] == "skipped" and _is_junk_rejected(conn, item_id):
             return _release_junk(conn, item_id, source, row["orig_name"])
+        if row["state"] == ledger.SOURCE_MISSING:
+            raise RuntimeError(
+                f"item {item_id} is source_missing: its audio is gone from disk ({source.name}), so "
+                f"there is nothing to retry. {ledger.source_missing_next_step(item_id)}")
         if row["state"] not in ("failed", "suspect"):
             hint = ("it is already waiting for the worker" if row["state"] in WORK_STATES
                     else "only a failed or suspect inbox item can be retried (see wax queue)")
@@ -1334,6 +1377,185 @@ def _sweep_documents(doc_targets: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return results
 
 
+# ---------------------------------------------------------- source missing ----
+#
+# The disk drives the queue (next_item walks the inbox), so a ledger row whose file
+# is gone is unreachable by construction and nothing ever looked at it. On
+# 2026-10-14 an `rm -rf inbox/` left 212 never-backed-up rows `pending` for two
+# months behind a green `wax doctor` (HEYMA-54). This sweep is the one place that
+# notices, and it only ever WRITES A STATE: it never deletes, moves or re-fetches.
+
+SOURCE_MISSING_GRACE_S = float(os.environ.get("WAX_SOURCE_MISSING_GRACE_S", "900"))
+META_SOURCE_MISSING_PENDING = "source_missing_pending"
+
+
+def source_roots() -> list[str]:
+    """Real paths of the runtime roots a missing file may be judged against.
+
+    Only roots that EXIST count (documents.file_absent): an unmounted or renamed
+    tree makes every file under it unknown, never absent. The second root is the
+    retired ~/audio, which still holds two July rows.
+    """
+    out: list[str] = []
+    for root in (paths.AUDIO, paths.HOME / "audio"):
+        try:
+            if root.is_dir():
+                real = os.path.realpath(root)
+                if real not in out:
+                    out.append(real)
+        except OSError:
+            continue
+    return out
+
+
+def vanished_work_items(roots: Optional[list[str]] = None) -> list[dict[str, Any]]:
+    """Work-state rows whose audio is provably gone and which are NOT source_missing yet.
+
+    The read behind `wax doctor`'s "source missing" probe: the sweep needs two looks
+    and a grace, and only runs while the pipeline is enabled, so doctor reports the
+    gap itself instead of waiting for waxd to write the state. Same predicate as the
+    sweep (documents.file_absent under an existing root), nothing written.
+    """
+    roots = source_roots() if roots is None else roots
+    if not roots:
+        return []
+    marks = ",".join("?" for _ in WORK_STATES)
+    out = []
+    for row in ledger.connect().execute(
+            f"SELECT item_id, orig_name, path, bytes, state FROM items WHERE state IN ({marks})",
+            WORK_STATES).fetchall():
+        if documents.file_absent(row["path"], roots):
+            out.append({"item_id": row["item_id"], "orig_name": row["orig_name"] or Path(row["path"]).name,
+                        "path": row["path"], "bytes": row["bytes"] or 0, "state": row["state"]})
+    return out
+
+
+def _load_missing_pending() -> dict[str, float]:
+    try:
+        raw = json.loads(ledger.meta_get(META_SOURCE_MISSING_PENDING) or "{}")
+        return {str(k): float(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
+    except (ValueError, TypeError, AttributeError):
+        return {}
+
+
+def _write_off_missing_source(item_id: str, roots: list[str], *, dry_run: bool) -> Optional[dict[str, Any]]:
+    """Move one vanished work item to source_missing, or return None when it should stay.
+
+    Re-reads everything under the selection lock, like skip_item: the sweep's
+    snapshot may be seconds old, and an item claimed, fenced, moved or restored
+    since then must not be written off on stale evidence.
+    """
+    with _SELECTION_LOCK:
+        claim = state._active_claim()
+        if claim and claim.get("item") == item_id:
+            return None
+        if ledger.fence_of(item_id) is not None:
+            return None
+        conn = ledger.connect()
+        row = conn.execute("SELECT path,state,bytes,first_seen,orig_name FROM items WHERE item_id=?",
+                           (item_id,)).fetchone()
+        if row is None or row["state"] not in WORK_STATES:
+            return None
+        if not documents.file_absent(row["path"], roots):
+            return None
+        backed_up = _has_verified_backup(conn, item_id)
+        cause = ledger.SOURCE_MISSING_CAUSE_IN_S3 if backed_up else ledger.SOURCE_MISSING_CAUSE_LOST
+        entry = {"item_id": item_id, "name": row["orig_name"] or Path(row["path"]).name,
+                 "path": row["path"], "bytes": row["bytes"] or 0, "cause_code": cause,
+                 "previous_state": row["state"], "verified_backup": backed_up}
+        if not dry_run:
+            _set_state(item_id, ledger.SOURCE_MISSING, cause=cause,
+                       evidence=(f"path={row['path']} bytes={row['bytes'] or 0} "
+                                 f"first_seen={row['first_seen']} "
+                                 f"verified_backup={'yes' if backed_up else 'no'} "
+                                 f"previous_state={row['state']}"),
+                       subject=entry["name"])
+        return entry
+
+
+def _announce_missing_sources(marked: list[dict[str, Any]]) -> None:
+    """ONE desktop notification for the whole sweep, never one per item.
+
+    212 vanished rows must not mean 212 popups: that is how a loss gets dismissed
+    unread. Critical only when something has no verified copy.
+    """
+    lost = [m for m in marked if m["cause_code"] == ledger.SOURCE_MISSING_CAUSE_LOST]
+    restorable = len(marked) - len(lost)
+    size = sum(int(m["bytes"]) for m in lost)
+    desktop.notify(
+        f"Wax: {len(marked)} recording(s) vanished from disk",
+        (f"{len(lost)} with NO verified S3 copy ({size / 1e9:.1f} GB): the only copy, if any, is outside Wax. "
+         if lost else "")
+        + (f"{restorable} restorable from S3. " if restorable else "")
+        + "Put the same files back in inbox/ to revive them, or `wax skip <id>` to acknowledge. "
+          "`wax doctor` lists them.",
+        urgency="critical" if lost else "normal")
+
+
+def sweep_missing_sources(*, dry_run: bool = False, now: Optional[float] = None,
+                          grace_s: Optional[float] = None,
+                          roots: Optional[list[str]] = None) -> dict[str, Any]:
+    """Write off work-state items whose audio is PROVABLY gone from disk.
+
+    Careful, because a wrong guess hides a live recording behind a terminal-looking
+    state (copied from hygiene._write_off_vanished and documents.mark_gone):
+    - absent only when documents.file_absent says so: an absolute path, lstat says
+      ENOENT, and it lies under a root that exists (an unmounted tree flags nothing);
+    - missing on two sweeps AND for at least WAX_SOURCE_MISSING_GRACE_S, tracked in
+      ledger.meta, so a Syncthing rename, a mid-move file or a blink gets one pass;
+    - never the item holding the claim, never a fenced one, and every candidate is
+      re-checked under the selection lock before it is written.
+
+    A row with a verified S3 backup becomes `source_missing`/`source_in_s3_only`
+    (restorable), one without becomes `source_missing`/`source_missing` (data at
+    risk). Nothing is deleted or moved. A dry run writes nothing, not even the
+    sighting map.
+    """
+    clock = time.time() if now is None else now
+    grace = SOURCE_MISSING_GRACE_S if grace_s is None else grace_s
+    roots = source_roots() if roots is None else roots
+    out: dict[str, Any] = {"dry_run": dry_run, "checked": 0, "absent": 0, "pending": 0,
+                           "marked": [], "roots": list(roots)}
+    if not roots:
+        return out  # nothing can be judged; keep the sightings as they were
+    previous = _load_missing_pending()
+    claim = state._active_claim()
+    claimed = claim.get("item") if claim else None
+    seen: dict[str, float] = {}
+    conn = ledger.connect()
+    marks = ",".join("?" for _ in WORK_STATES)
+    for row in conn.execute(f"SELECT item_id, path FROM items WHERE state IN ({marks})",
+                            WORK_STATES).fetchall():
+        out["checked"] += 1
+        item_id = row["item_id"]
+        if item_id == claimed or ledger.fence_of(item_id) is not None:
+            continue  # being worked or halted: unknown, and unknown is never absent
+        if not documents.file_absent(row["path"], roots):
+            continue
+        out["absent"] += 1
+        first = previous.get(item_id)
+        if first is not None and clock - first >= grace:
+            entry = _write_off_missing_source(item_id, roots, dry_run=dry_run)
+            if entry is not None:
+                out["marked"].append(entry)
+            # None here means the re-check under the lock saved it (claimed, fenced, moved or
+            # restored since the snapshot): the sighting resets, so it is judged afresh.
+        else:
+            seen[item_id] = first if first is not None else clock
+    out["pending"] = len(seen)
+    if not dry_run:
+        ledger.meta_set(META_SOURCE_MISSING_PENDING, json.dumps(seen, sort_keys=True))
+        if out["marked"]:
+            log.error("source-missing sweep: %d item(s) have no audio on disk (%d without a verified "
+                      "S3 copy)", len(out["marked"]),
+                      sum(1 for m in out["marked"] if m["cause_code"] == ledger.SOURCE_MISSING_CAUSE_LOST))
+            try:
+                _announce_missing_sources(out["marked"])
+            except Exception as exc:  # noqa: BLE001 - the notification is best effort
+                log.warning("source-missing notification failed: %s: %s", type(exc).__name__, exc)
+    return out
+
+
 def _iso_epoch(epoch: float) -> str:
     from datetime import datetime, timezone
     return (datetime.fromtimestamp(epoch, timezone.utc)
@@ -1418,6 +1640,12 @@ class Worker(threading.Thread):
             self._last_sweep = now
             self._set_busy("sweep")
             try:
+                # First, and on its own guard: a broken pass sweep must not blind the
+                # one thing that notices a recording vanished from disk (HEYMA-54).
+                try:
+                    sweep_missing_sources()
+                except Exception as exc:  # noqa: BLE001 - the sweep never takes the worker down
+                    log.exception("source-missing sweep failed: %s", exc)
                 swept = sweep_failed_passes(min_age_s=SWEEP_INTERVAL_S)
                 if swept.get("candidates") or swept.get("exhausted"):
                     log.info("scheduled sweep: %s candidate(s), %d exhaustion notice(s)",

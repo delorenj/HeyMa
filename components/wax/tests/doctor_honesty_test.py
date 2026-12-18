@@ -125,6 +125,87 @@ class FailedItemsProbeTest(unittest.TestCase):
         self.assertEqual(self.r.failed_items()["status"], "warn")
 
 
+class SourceMissingProbeTest(unittest.TestCase):
+    """HEYMA-54: `wax doctor` names audio that vanished from disk, however the rows got there."""
+
+    def setUp(self):
+        self.r = Doctor()
+        self.addCleanup(self.r.close)
+
+    def lose(self, name: str, state: str = "pending", cause: str = "source_missing", s3: bool = False,
+             written_off: bool = True) -> str:
+        item = self.r.item(name, state, s3=s3)
+        (self.r.root / "inbox" / name).unlink()
+        if written_off:
+            self.r.py(f"from wax import ledger; ledger.set_item_state({item!r}, 'source_missing', cause={cause!r}, "
+                      "evidence='path=x bytes=5000000 verified_backup=no previous_state=pending')")
+        return item
+
+    def probe(self, name: str = "source_missing") -> dict:
+        (row,) = self.r.probes(f"cli.probe_{name}(rows.append)")
+        return row
+
+    def test_clean_ledger_passes(self):
+        self.r.item("fine.m4a", "pending")
+        self.assertEqual(self.probe()["status"], "pass")
+
+    def test_a_fresh_loss_with_no_verified_copy_fails_and_says_what_to_do(self):
+        item = self.lose("lost.m4a")
+        row = self.probe()
+        self.assertEqual(row["status"], "fail")
+        self.assertIn("1 item(s)", row["detail"])
+        self.assertIn("NO audio on disk and NO verified S3 copy", row["detail"])
+        self.assertIn("the only copy, if any, is outside Wax", row["detail"])
+        self.assertIn("put the same file back in inbox/ to revive; or wax skip <id> to acknowledge the loss",
+                      row["fix"])
+        self.assertTrue(any(line.startswith(item) and "lost.m4a" in line for line in row["lines"]))
+
+    def test_an_old_loss_warns(self):
+        item = self.lose("old.m4a")
+        self.r.age(item, 600)
+        self.assertEqual(self.probe()["status"], "warn")
+
+    def test_a_restorable_loss_warns_even_when_fresh(self):
+        self.lose("kept.m4a", state="archived", cause="source_in_s3_only", s3=True)
+        row = self.probe()
+        self.assertEqual(row["status"], "warn")
+        self.assertIn("verified S3 copy (restorable)", row["detail"])
+        self.assertNotIn("NO verified", row["detail"])
+
+    def test_a_vanished_row_the_sweep_has_not_written_off_yet_warns(self):
+        self.lose("unswept.m4a", written_off=False)
+        row = self.probe()
+        self.assertEqual(row["status"], "warn")
+        self.assertIn("1 work item(s) whose file is already gone, not yet written off", row["detail"])
+        self.assertIn("file gone (unswept)", "\n".join(row["lines"]))
+
+    def test_a_failed_row_whose_file_is_gone_is_not_this_probes_business(self):
+        self.lose("failed.m4a", state="failed", written_off=False)
+        self.assertEqual(self.probe()["status"], "pass")
+
+    def test_detail_lines_are_capped(self):
+        for n in range(12):
+            self.lose(f"f{n:02d}.m4a")
+        row = self.probe()
+        self.assertEqual(len([line for line in row["lines"] if not line.startswith(" ")]), 10)
+        self.assertIn("+2 more", row["lines"][-1])
+
+    def test_the_invariant_every_item_past_pending_has_a_verified_backup(self):
+        self.r.item("backed.m4a", "complete", s3=True)
+        self.r.item("waiting.m4a", "pending")           # pending is allowed to be unbacked
+        self.r.item("parked.m4a", "skipped")            # a human decision, not a durability fact
+        self.assertEqual(self.probe("past_pending_backed")["status"], "pass")
+        bad = self.r.item("unbacked.m4a", "archived")
+        row = self.probe("past_pending_backed")
+        self.assertEqual(row["status"], "fail")
+        self.assertIn(f"{bad} (archived)", row["detail"])
+
+    def test_doctor_counts_a_fresh_loss_through_the_status_snapshot_term(self):
+        self.lose("lost.m4a")
+        snap = self.r.snap()
+        self.assertTrue(load_cli().status_unhealthy_terms(snap))
+
+
 class ParityTest(unittest.TestCase):
     """doctor must never be greener than status, and must agree with `wax failures` on which items."""
 

@@ -43,6 +43,27 @@ DIARIZATION_SAMPLE = 5
 # because transcribe_adapter imports this module.
 _DIARIZATION_OFF = {"0", "false", "no", "off"}
 
+# States that still need pipeline work, and where each resumes (process() re-archives
+# from the file in all three). worker.WORK_STATES is this tuple.
+WORK_STATES = ("pending", "archived", "transcribed")
+
+# `source_missing` (HEYMA-54): a WORK_STATES item whose audio is PROVABLY gone from
+# disk, written by the waxd sweep (worker.sweep_missing_sources). Not `failed`:
+# `wax retry` cannot help a file that is not there, and `failed` hides behind the
+# "audio gone, so history" filters. The cause says what is left of the recording:
+#   source_missing      no verified backup: the only copy, if any, is outside Wax
+#   source_in_s3_only   a verified S3 backup exists, so it is restorable
+# and the way out of the state is `source_restored` (the same bytes came back under
+# inbox/) or `source_missing_acknowledged` (`wax skip <id>`: a known, accepted loss).
+SOURCE_MISSING = "source_missing"
+SOURCE_MISSING_CAUSE_LOST = "source_missing"
+SOURCE_MISSING_CAUSE_IN_S3 = "source_in_s3_only"
+SOURCE_RESTORED_CAUSE = "source_restored"
+SOURCE_ACKNOWLEDGED_CAUSE = "source_missing_acknowledged"
+# A loss younger than this still FAILS doctor and holds `wax status` unhealthy; an
+# older one is a WARN, so a loss that was seen and accepted does not hold exit 2 forever.
+SOURCE_MISSING_FRESH_S = 72 * 3600.0
+
 SCHEMA = """
 PRAGMA journal_mode=WAL;
 PRAGMA synchronous=NORMAL;
@@ -433,8 +454,10 @@ def upsert_item(path: Path, *, origin: str = "manual") -> Optional[str]:
         return None
     now = sentinel.utcnow()
     conn = connect()
-    existing = conn.execute("SELECT item_id, path FROM items WHERE item_id=?", (item_id,)).fetchone()
+    existing = conn.execute("SELECT item_id, path, state FROM items WHERE item_id=?", (item_id,)).fetchone()
     if existing:
+        if _revive_source(conn, existing, path, now):
+            return item_id
         # Same content seen at another path (moved, or a duplicate copy). Keep
         # the original state — reprocessing identical bytes is exactly what
         # content-addressing prevents. Only re-point `path` when the recorded
@@ -456,6 +479,58 @@ def upsert_item(path: Path, *, origin: str = "manual") -> Optional[str]:
         "origin": origin, "path": str(path),
     }, ordering_key=item_id)
     return item_id
+
+
+def _under_inbox(path: Path) -> bool:
+    try:
+        Path(path).resolve().relative_to(paths.INBOX.resolve())
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def _restore_state(conn: sqlite3.Connection, item_id: str, state: str) -> Optional[str]:
+    """Where a source-lost item resumes when its audio is back, or None if it was not lost.
+
+    The state it left (`from_state` of its newest `source_missing` transition) is
+    where it goes back to: a `pending` row restarts at archive, an `archived` or
+    `transcribed` one resumes where process() would have. Also covers an
+    acknowledged loss (`wax skip` on a source_missing row): the acknowledgement is
+    reversible, so the bytes coming back must not leave it parked as `skipped`.
+    """
+    if state == SOURCE_MISSING:
+        pass
+    elif state == "skipped":
+        last = conn.execute("SELECT cause_code FROM transitions WHERE machine='item' AND subject=? "
+                            "ORDER BY seq DESC LIMIT 1", (item_id,)).fetchone()
+        if not last or last["cause_code"] != SOURCE_ACKNOWLEDGED_CAUSE:
+            return None
+    else:
+        return None
+    row = conn.execute("SELECT from_state FROM transitions WHERE machine='item' AND subject=? "
+                       "AND to_state=? ORDER BY seq DESC LIMIT 1", (item_id, SOURCE_MISSING)).fetchone()
+    frm = row["from_state"] if row else None
+    return frm if frm in WORK_STATES else "pending"
+
+
+def _revive_source(conn: sqlite3.Connection, existing: sqlite3.Row, path: Path, now: str) -> bool:
+    """The same bytes are back under inbox/: bring a source_missing row back to work.
+
+    `reconcile_inbox` calls upsert_item for every inbox file every second, so
+    putting the audio back is all an operator has to do. Only the inbox counts (a
+    copy in archive/ or skipped/ is not something the worker can process), and a
+    fenced item stays where `wax split` put it.
+    """
+    if existing["state"] not in (SOURCE_MISSING, "skipped") or not _under_inbox(path):
+        return False
+    restore = _restore_state(conn, existing["item_id"], existing["state"])
+    if restore is None or fence_of(existing["item_id"]) is not None:
+        return False
+    conn.execute("UPDATE items SET path=?, updated_at=? WHERE item_id=?",
+                 (str(path), now, existing["item_id"]))
+    set_item_state(existing["item_id"], restore, cause=SOURCE_RESTORED_CAUSE,
+                   evidence=f"path={path} was={existing['state']}")
+    return True
 
 
 def _full_sha(path: Path, item_id: str) -> str:
@@ -653,7 +728,10 @@ def counts(live_only: bool = False) -> dict[str, int]:
     Both views are legitimate and they answer different questions, so callers
     must pick deliberately. The unfiltered view is the HISTORICAL record — it
     includes items whose audio now exists only in S3, which is the normal end
-    state for an archived recording and must not read as data loss. The live
+    state for an archived recording and must not read as data loss. It ALSO
+    includes `source_missing` rows (HEYMA-54): audio that is gone and, for the
+    ones with no verified backup, nowhere else Wax can see. A gone row is not
+    automatically safe; gone_breakdown() says which kind each one is. The live
     view is the only one comparable to inbox/queue counts, which are derived
     from disk: 3 rows still pointing under the retired /home/delorenj/audio/
     root pinned items.pending at 2 forever while inbox.pending and queue.total
@@ -674,6 +752,93 @@ def counts(live_only: bool = False) -> dict[str, int]:
                 continue
             out[row["state"]] = out.get(row["state"], 0) + 1
     out["total"] = sum(out.values())
+    return out
+
+
+def gone_breakdown() -> dict[str, int]:
+    """Rows whose file is gone, by what is left of the recording.
+
+    `in_s3`: a verified S3 backup exists (the normal end state of an archived
+    recording). `source_missing`: the sweep wrote the row off (see
+    SOURCE_MISSING; `source_missing_rows()` says which of those have a backup).
+    `no_copy`: gone and no verified backup, but not written off yet (the sweep
+    needs two looks and a grace) or a terminal row such as a failed one. One
+    stat() per row, like counts(live_only=True).
+    """
+    conn = connect()
+    backed = {r["item_id"] for r in
+              conn.execute("SELECT DISTINCT item_id FROM backups WHERE verified_at IS NOT NULL")}
+    out = {"in_s3": 0, "source_missing": 0, "no_copy": 0}
+    for row in conn.execute("SELECT item_id, state, path FROM items"):
+        if os.path.exists(row["path"]):
+            continue
+        if row["state"] == SOURCE_MISSING:
+            out["source_missing"] += 1
+        elif row["item_id"] in backed:
+            out["in_s3"] += 1
+        else:
+            out["no_copy"] += 1
+    return out
+
+
+def source_missing_rows() -> list[dict[str, Any]]:
+    """Every `source_missing` item with the facts of the transition that wrote it off.
+
+    Each row: item_id, orig_name, path, bytes, cause_code (source_missing = no
+    verified backup, source_in_s3_only = restorable), evidence, previous_state
+    (where it resumes when the audio is back), at. Newest write-off first.
+    """
+    conn = connect()
+    items = conn.execute("SELECT item_id, orig_name, path, bytes, updated_at FROM items "
+                         "WHERE state=?", (SOURCE_MISSING,)).fetchall()
+    if not items:
+        return []
+    last: dict[str, sqlite3.Row] = {}
+    for t in conn.execute("SELECT subject, cause_code, evidence, from_state, at FROM transitions "
+                          "WHERE machine='item' AND to_state=? ORDER BY seq", (SOURCE_MISSING,)):
+        last[t["subject"]] = t
+    out = []
+    for r in items:
+        t = last.get(r["item_id"])
+        out.append({
+            "item_id": r["item_id"],
+            "orig_name": r["orig_name"] or Path(r["path"]).name,
+            "path": r["path"],
+            "bytes": r["bytes"] or 0,
+            "cause_code": (t["cause_code"] if t else None) or SOURCE_MISSING_CAUSE_LOST,
+            "evidence": (t["evidence"] if t else None) or "",
+            "previous_state": (t["from_state"] if t else None) or "pending",
+            "at": (t["at"] if t else None) or r["updated_at"],
+        })
+    out.sort(key=lambda r: (str(r["at"] or ""), r["item_id"]), reverse=True)
+    return out
+
+
+def source_missing_summary(now: Optional[float] = None) -> dict[str, Any]:
+    """The status/doctor tally of source_missing rows.
+
+    `lost`: no verified backup (data at risk); `restorable`: a verified S3 copy
+    exists. `fresh`: lost rows written off less than SOURCE_MISSING_FRESH_S ago;
+    only those hold `wax status` unhealthy. Cheap when there are none (one
+    indexed COUNT), because enrich() runs on waxd's 1 Hz tick.
+    """
+    out = {"count": 0, "lost": 0, "restorable": 0, "fresh": 0, "lost_bytes": 0, "newest_at": None}
+    conn = connect()
+    if not conn.execute("SELECT 1 FROM items WHERE state=? LIMIT 1", (SOURCE_MISSING,)).fetchone():
+        return out
+    clock = time.time() if now is None else now
+    for r in source_missing_rows():
+        out["count"] += 1
+        if r["cause_code"] == SOURCE_MISSING_CAUSE_IN_S3:
+            out["restorable"] += 1
+            continue
+        out["lost"] += 1
+        out["lost_bytes"] += int(r["bytes"] or 0)
+        stamp = _utc_epoch(r["at"])
+        if stamp is not None and clock - stamp < SOURCE_MISSING_FRESH_S:
+            out["fresh"] += 1
+        if out["newest_at"] is None or str(r["at"]) > str(out["newest_at"]):
+            out["newest_at"] = r["at"]
     return out
 
 
@@ -776,9 +941,17 @@ def next_step(item_id: Optional[str], cause: Optional[str] = None) -> str:
     queue, drain, items --id, doctor, the notification and the ledger evidence."""
     if not item_id:
         return "wax queue"
+    if cause in (SOURCE_MISSING_CAUSE_LOST, SOURCE_MISSING_CAUSE_IN_S3):
+        return source_missing_next_step(item_id)
     if cause in DURABILITY_CAUSES:
         return f"wax retry {item_id} (re-archives: no verified backup yet, so do not skip it)"
     return f"wax retry {item_id} | wax skip {item_id}"
+
+
+def source_missing_next_step(item_id: str) -> str:
+    """What an operator can do about a source_missing item: one wording for every surface."""
+    return (f"put the same file back in inbox/ to revive {item_id}; "
+            f"or wax skip {item_id} to acknowledge the loss")
 
 
 def first_line(text: Any, width: int = 160) -> str:
@@ -1344,6 +1517,10 @@ def enrich(snap: dict[str, Any]) -> dict[str, Any]:
         # to `inbox`/`queue`, which are derived from disk — see counts().
         snap["items"] = counts()
         snap["items_live"] = counts(live_only=True)
+        # Audio the waxd sweep proved gone (HEYMA-54). `items` counts it, `items_live`
+        # cannot (its file is gone), and `inbox`/`queue` read the disk: without this
+        # block nothing in `wax status` could tell "safe in S3" from "lost".
+        snap["source_missing"] = source_missing_summary()
         # Sub-stage health. enrich() runs on the 1 Hz waxd tick, so neither block
         # may raise: a broken pass registry must degrade to "nothing to report"
         # in the snapshot and shout in the journal, never take the tray down.

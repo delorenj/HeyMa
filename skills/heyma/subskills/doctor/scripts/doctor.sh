@@ -310,12 +310,29 @@ chk_inbox_no_subdir_blindspot() {
   return 1
 }
 chk_no_phantom_items() {
-  local n
+  # Work rows whose audio is gone are phantoms until waxd's sweep writes them source_missing (HEYMA-54).
+  # source_missing rows: FAIL when a loss with no verified S3 copy is under 72 h old, else WARN.
+  local n lost fresh
   n="$(SQ "SELECT path FROM items WHERE state IN ('pending','archived','transcribed');" |
        while IFS= read -r p; do [ -e "$p" ] || echo x; done | wc -l)"
-  [ "${n:-0}" -eq 0 ] && return 0
-  echo "$n ledger row(s) point at audio that no longer exists — they inflate items.pending forever while queue.total stays 0."
-  return 2
+  lost="$(SQ "SELECT count(*) FROM items i WHERE i.state='source_missing' AND NOT EXISTS
+                (SELECT 1 FROM backups b WHERE b.item_id=i.item_id AND b.verified_at IS NOT NULL);" 2>/dev/null)"
+  fresh="$(SQ "SELECT count(*) FROM items i WHERE i.state='source_missing'
+                AND i.updated_at > strftime('%Y-%m-%dT%H:%M:%SZ','now','-72 hours')
+                AND NOT EXISTS (SELECT 1 FROM backups b WHERE b.item_id=i.item_id AND b.verified_at IS NOT NULL);" 2>/dev/null)"
+  if [ "${fresh:-0}" -gt 0 ]; then
+    echo "${fresh} item(s) lost their audio in the last 72 h with NO verified S3 copy (source_missing). Put the same file back in inbox/ to revive the row, or 'wax skip <id>' to acknowledge. See 'wax doctor' and 'wax items --all'."
+    return 1
+  fi
+  if [ "${lost:-0}" -gt 0 ]; then
+    echo "${lost} source_missing item(s) with no verified S3 copy (older than 72 h). Restore the audio into inbox/ or 'wax skip <id>' to acknowledge."
+    return 2
+  fi
+  if [ "${n:-0}" -gt 0 ]; then
+    echo "$n work row(s) point at audio that no longer exists; waxd writes them source_missing on its next sweeps (grace WAX_SOURCE_MISSING_GRACE_S). If this persists, waxd's sweep is not running."
+    return 2
+  fi
+  return 0
 }
 
 # Items parked failed/suspect with the audio still in the inbox: nothing retries them (the worker
@@ -853,7 +870,7 @@ layer queue
 check scheduler-enabled  "inbox scheduler enabled"              "operator-paused"
 check inbox-not-stranded "inbox machine not error/stopped"      "stranded work"
 check inbox-no-subdir-blindspot "no audio hidden in subdirs"    "invisible backlog"
-check no-phantom-items   "every actionable item's audio exists" "phantom rows"
+check no-phantom-items   "every actionable item's audio exists" "audio missing from disk"
 check no-failed-items-in-inbox "no failed item waits in the inbox"    "failed items need you"
 
 banner "Stage outcomes — what the product itself will not tell you"

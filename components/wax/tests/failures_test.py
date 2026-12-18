@@ -398,6 +398,48 @@ class CollectorTest(_Ledger):
         self.assertLessEqual(len(row["detail"]), failures.DETAIL_CHARS)
 
 
+class SourceMissingTest(_Ledger):
+    """HEYMA-54: audio the sweep proved gone is a ticket-worthy item state with its own re-run."""
+
+    def seed(self):
+        self.item("cccc000000000001", state="source_missing", name="lost.ogg", path=paths.INBOX / "lost.ogg")
+        self.transition("item", "cccc000000000001", "source_missing", "source_missing", ago(7200),
+                        "path=/x/inbox/lost.ogg bytes=1 verified_backup=no previous_state=pending")
+        self.item("cccc000000000002", state="source_missing", name="safe.ogg", path=paths.INBOX / "safe.ogg")
+        self.transition("item", "cccc000000000002", "source_missing", "source_in_s3_only", ago(7200),
+                        "verified_backup=yes previous_state=archived")
+
+    def test_source_missing_items_are_collected_final_with_a_restore_or_acknowledge_rerun(self):
+        self.seed()
+        rows = [r for r in failures.collect() if r["kind"] == "item"]
+        got = {(r["slug"], r["reason_code"]): r for r in rows}
+        self.assertEqual(set(got), {("source_missing", "source_missing"), ("source_missing", "source_in_s3_only")})
+        row = got[("source_missing", "source_missing")]
+        self.assertTrue(row["final"])
+        self.assertEqual(row["ref"], "cccc000000000001")
+        rerun = failures._rerun(row)
+        self.assertIn("put the same file back in inbox/", rerun)
+        self.assertIn("`wax skip cccc000000000001`", rerun)
+        self.assertNotIn("wax retry", rerun)
+
+    def test_the_ticket_says_how_to_restore_and_acknowledge_not_retry(self):
+        self.seed()
+        sigs = [s for s in failures.group(failures.collect()) if s["slug"] == "source_missing"]
+        self.assertEqual(len(sigs), 2)
+        for sig in sigs:
+            text = failures.body(sig, generation=1, marker_text=failures.marker(sig["fp"], 1))
+            self.assertIn("put the same file back in inbox/", text)
+            self.assertIn("wax skip <item_id>", text)
+            self.assertNotIn("`wax retry <item_id>`, after which", text)
+
+    def test_an_acknowledged_loss_leaves_the_collector(self):
+        self.seed()
+        self.transition("item", "cccc000000000001", "skipped", "source_missing_acknowledged", ago(60), "ack")
+        self.conn.execute("UPDATE items SET state='skipped' WHERE item_id='cccc000000000001'")
+        subjects = {r["subject"] for r in failures.collect() if r["kind"] == "item"}
+        self.assertNotIn("cccc000000000001", subjects)
+
+
 class GroupingTest(_Ledger):
     def test_one_signature_per_kind_slug_reason_newest_first(self):
         self.seed_world()

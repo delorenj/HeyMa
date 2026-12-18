@@ -292,12 +292,16 @@ def _in_inbox(path: Any) -> bool:
 
 
 def _collect_items(conn, tables, *, cutoff, now, since_s, grace_s) -> list[dict[str, Any]]:
-    """failed/suspect items: final by design (the worker never auto-retries them)."""
+    """failed/suspect/source_missing items: final by design (the worker never auto-retries them).
+
+    source_missing (HEYMA-54) is audio the waxd sweep proved gone from disk. `wax retry` cannot
+    help it, so its re-run is "put the file back in inbox/", or `wax skip <id>` to accept the loss
+    (which leaves this list: the row becomes skipped)."""
     if "items" not in tables:
         return []
     out = []
     for r in conn.execute("SELECT item_id, state, orig_name, path, updated_at FROM items "
-                          "WHERE state IN ('failed','suspect')").fetchall():
+                          "WHERE state IN ('failed','suspect','source_missing')").fetchall():
         cause = conn.execute(
             "SELECT cause_code, evidence, at FROM transitions WHERE machine='item' AND subject=? "
             "AND to_state=? ORDER BY seq DESC LIMIT 1", (r["item_id"], r["state"])).fetchone()
@@ -581,6 +585,9 @@ def _rerun(r: dict[str, Any]) -> Optional[str]:
             return f"`wax documents retry {h['pipeline']} --doc {h['doc_id']}`, then `wax documents scan {h['pipeline']}`"
         return _document_run(h)
     if kind == "item":
+        if r.get("slug") == ledger.SOURCE_MISSING:
+            return (f"put the same file back in inbox/ (the row revives), or `wax skip {r['ref']}` "
+                    "to acknowledge the loss")
         return f"`wax retry {r['ref']}`" if h.get("in_inbox") else None
     return None
 
@@ -646,7 +653,14 @@ _RERUN_RULE = {
 }
 
 
+_RERUN_RULE_SOURCE_MISSING = (
+    "the same file put back in inbox/ (the row revives and the worker carries it to `complete`), or "
+    "`wax skip <item_id>` to acknowledge a loss nobody can undo (`wax doctor` no longer lists it)")
+
+
 def _rerun_rule(sig: dict[str, Any]) -> str:
+    if sig["kind"] == "item" and sig["slug"] == ledger.SOURCE_MISSING:
+        return _RERUN_RULE_SOURCE_MISSING
     if sig["kind"] != "pass":
         return _RERUN_RULE[sig["kind"]].format(slug=sig["slug"])
     shapes = sorted({"document" if (r.get("hints") or {}).get("document") else "audio" for r in sig["subjects"]})

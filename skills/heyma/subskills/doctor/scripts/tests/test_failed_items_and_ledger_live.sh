@@ -33,6 +33,7 @@ FUNCS="$TMP/funcs.sh"
   extract_fn chk_ledger_live
   extract_fn chk_no_failed_items_in_inbox
   extract_fn chk_recent_recordings_transcribed
+  extract_fn chk_no_phantom_items
 } > "$FUNCS"
 grep -q '^chk_ledger_live() {' "$FUNCS" || { echo "could not extract chk_ledger_live"; exit 2; }
 grep -q '^chk_recent_recordings_transcribed() {' "$FUNCS" || { echo "could not extract the new checks"; exit 2; }
@@ -80,7 +81,8 @@ mkdb() {
     CREATE TABLE items(item_id TEXT PRIMARY KEY, path TEXT, state TEXT, first_seen TEXT, updated_at TEXT,
       duplicate_of_call_session_id TEXT, twin_of_recording_key TEXT);
     CREATE TABLE transitions(seq INTEGER PRIMARY KEY AUTOINCREMENT, machine TEXT, subject TEXT, cause_code TEXT);
-    CREATE TABLE transcripts(item_id TEXT PRIMARY KEY);"
+    CREATE TABLE transcripts(item_id TEXT PRIMARY KEY);
+    CREATE TABLE backups(item_id TEXT, verified_at TEXT);"
 }
 add_item() { # add_item <id> <state> <minutes-ago> <has-transcript 0|1> [cause] [file 0|1]
   local id="$1" st="$2" ago="$3" tx="$4" cause="${5:-}" file="${6:-1}" path="$TMP/inbox-$1.m4a"
@@ -143,6 +145,22 @@ mkdb; for n in $(seq 1 6); do add_item "ok$n" complete $((n*30+10)) 1; done
 add_item p1 pending 1 0; add_item p2 pending 1 0; add_item s1 skipped 1 0; add_item s2 skipped 1 0; add_item s3 skipped 1 0
 runchk chk_recent_recordings_transcribed >/dev/null; rc=$?
 [ "$rc" = 0 ] && ok "pending and skipped items are not counted as missing transcripts" || bad "in-flight counted: rc=$rc"
+
+# HEYMA-54: gone audio. An unswept work row warns; a fresh source_missing row with no backup fails;
+# one with a verified backup only warns... never a pass.
+mkdb; add_item ph1 pending 5 0 "" 0
+runchk chk_no_phantom_items >/dev/null; rc=$?
+[ "$rc" = 2 ] && ok "a work row whose audio is gone warns (waxd has not swept it yet)" || bad "phantom work row rc=$rc (want 2)"
+mkdb; add_item sm1 source_missing 5 0 source_missing 0
+runchk chk_no_phantom_items >/dev/null; rc=$?
+[ "$rc" = 1 ] && ok "a fresh source_missing row with no verified backup FAILs" || bad "fresh source_missing rc=$rc (want 1)"
+mkdb; add_item sm2 source_missing 5 0 source_in_s3_only 0
+sqlite3 "$LEDGER" "INSERT INTO backups VALUES('sm2','2026-10-14T00:00:00Z');"
+runchk chk_no_phantom_items >/dev/null; rc=$?
+[ "$rc" = 0 ] && ok "a source_missing row with a verified S3 copy is not a loss" || bad "backed source_missing rc=$rc (want 0)"
+mkdb; add_item sm3 source_missing $((100*60)) 0 source_missing 0
+runchk chk_no_phantom_items >/dev/null; rc=$?
+[ "$rc" = 2 ] && ok "an old source_missing loss warns" || bad "old source_missing rc=$rc (want 2)"
 
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

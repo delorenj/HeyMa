@@ -11,6 +11,39 @@ the code still matches; where the code has since moved, the entry says so.
 
 ---
 
+## 2026-10-14 (found 2026-11-05, closed 2026-12-18) · 212 items stuck pending for two months · *shape 3: the disk drove the queue and nothing watched the ledger*
+
+**Signature.** `wax items` showed 214 `pending` rows beside an empty `wax queue`
+and `wax status` green. `doctor.sh` warned "ledger rows point at missing audio"
+and the 2026-11-05 note called them history. They were not.
+
+**Cause.** An opencode session (`ses_ec48c0960ffe8TrwDthsXcs2Qj`) ran `rm -rf`
+over `inbox/`, `archive/` and `recovered/` at 17:45:14Z on 2026-10-14, on the
+operator's instruction and under the false premise that the files were in S3.
+212 of the rows had never been backed up, so deleting the files deleted the only
+copies, and the ledger rows stayed `pending`. `worker.next_item` walks the inbox,
+so a row without a file is invisible: nothing retried it, nothing marked it, and
+nothing told anyone. This is the one case where "the source is never deleted"
+was broken by something other than Wax.
+
+**Recovery.** Most of the audio survives elsewhere: `gdrive:ObsidianVault/.transcription-queue`,
+`~/fireflies-archive`, `~/archive/carries-macbook-air` and 12 legacy MinIO keys.
+18 files were not found, among them six waxd stream captures named
+`20261014-*-rec.ogg`. Restoring a file into `inbox/` revives its row.
+
+**Fix (HEYMA-54).** New item state `source_missing`. waxd's sweep
+(`worker.sweep_missing_sources`) writes it once the file is provably gone (ENOENT
+on an absolute path under a runtime root, on two sweeps at least
+`WAX_SOURCE_MISSING_GRACE_S` apart, not claimed, not fenced), with cause
+`source_missing` (no verified backup) or `source_in_s3_only`. One desktop
+notification per sweep. `wax doctor` has a `source missing` probe (FAIL for 72 h
+on a loss with no verified copy) and an invariant that every item past `pending`
+has a verified backup; `wax status` shows the count and goes unhealthy on a fresh
+loss. The same bytes back in `inbox/` revive the row (`source_restored`);
+`wax skip <id>` acknowledges a loss. Nothing is moved or deleted.
+
+**Check next time.** `wax doctor`'s `source missing` row, then `wax items --all`.
+
 ## 2026-12-17 · diarization and voice-id OOMed for an afternoon · *the shared 3090 was full of ComfyUI*
 
 **Signature.** `diarization_failed` and `voice_id_failed` whose detail starts
@@ -612,7 +645,7 @@ the board still checks them (`no-stale-mirror`, `no-root-passes-d`,
 | `systemctl status` memory | misleading | Counts reclaimable page cache from transcription children. Use `/proc/<pid>/status`. |
 | Green tray | not evidence | See "Wax fails silently by construction" in [the doctor procedure](../SUBSKILL.md). On 2026-11-05 the board itself caught it: `tray-colour-honest` failed with the tray GREEN while two `title-slug` failures sat in the 7-day window. |
 | MinIO is one drive | true | `s3.delo.sh` is MinIO on the same NVMe partition as the original audio. It protects against deletion and corruption, not against losing that disk. Offsite is the R2 bucket `delonet-backups`; see [archive](../../../references/archive.md). |
-| Ledger rows pointing at missing audio | 214 on 2026-11-05 (`doctor.sh` warns) | They inflate `items.pending` forever while `queue.total` stays 0. Local `archive/2026/02-09` is missing for about 284 items whose S3 copies verified (2026-10-18 note, unexplained). |
+| Ledger rows pointing at missing audio | 214 on 2026-11-05; now `source_missing` rows (HEYMA-54) | Not history: 212 were never backed up (see the 2026-10-14 entry). Local `archive/2026/02-09` is missing for about 284 items whose S3 copies verified (2026-10-18 note, unexplained); those are `source_in_s3_only`. |
 
 ## The pattern behind all of it
 

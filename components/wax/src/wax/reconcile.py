@@ -29,7 +29,11 @@ log = logging.getLogger("wax." + __name__.rsplit(".", 1)[-1])
 # correct it, it erases it. `reconcile --rebuild` is the documented
 # disaster-recovery command; it must never be the thing that resurrects the
 # items an operator deliberately parked (5 of them are in `skipped` today).
-TERMINAL_STATES = ("skipped", "failed", "suspect", "parked-duplicate")
+# `source_missing` (HEYMA-54) is the sweep's verdict that the audio is gone: with no
+# backup row and no transcript infer_states() would read it as `pending` again, a
+# queued item whose file is not there. It leaves the state only when the bytes
+# return (ledger.upsert_item, source_restored) or an operator acknowledges it.
+TERMINAL_STATES = ("skipped", "failed", "suspect", "parked-duplicate", "source_missing")
 
 
 def scan_local() -> dict[str, int]:

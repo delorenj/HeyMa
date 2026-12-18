@@ -116,14 +116,14 @@ cmd items help="Item states for audio still on disk (--all: every row ever minte
     flag --id help="One item: state, why it failed, enrichment_complete, completion, exhausted and pass rows" {
         arg <ITEM_ID>
     }
-    flag --all help="Count every row ever minted, including audio that now lives only in S3"
+    flag --all help="Count every row ever minted, including rows whose audio is gone from disk (safe in S3, or source_missing)"
 }
 cmd queue help="Inbox work: needs attention, waiting, active; finished rows with --all (what the tray menu shows)" {
     flag --json help="Machine-readable output"
     flag --clear-completed help="Dismiss finished rows from the tray list (nothing is deleted)"
     flag --all help="Also list finished rows"
 }
-cmd skip help="Park a waiting, failed or suspect inbox item in skipped/ (audio is moved, never deleted)" {
+cmd skip help="Park a waiting, failed or suspect inbox item in skipped/ (audio is moved, never deleted); on a source_missing item (audio gone from disk) acknowledge the loss, nothing moves" {
     flag --json help="Machine-readable output"
     arg <ITEM_ID> help="Item id"
 }

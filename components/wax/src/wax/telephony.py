@@ -173,7 +173,10 @@ def _processing(conn: sqlite3.Connection, session: str) -> tuple[dict[str, Any],
         state = "error" if any(rec["fetch_error"] for rec in recordings) else "awaiting_audio"
         if recordings:
             warnings.append("recording_not_in_wax_ledger")
-    elif any(item["state"] in ("failed", "suspect") or item["failed_passes"] for item in items):
+    elif any(item["state"] in ("failed", "suspect", "source_missing") or item["failed_passes"]
+             for item in items):
+        # source_missing: the recording's audio vanished from disk (HEYMA-54). It is not
+        # queued, not skipped and not done, so without this branch the call read `unknown`.
         state = "error"
     elif any(item["state"] == "skipped" for item in items):
         state = "skipped"

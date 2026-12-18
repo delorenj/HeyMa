@@ -198,6 +198,17 @@ class ProjectionTest(unittest.TestCase):
                           "VALUES(?,?,?,?,?,?)", ("one", "plan", "receipt", 2, "hash", stamp()))
         self.assertEqual(self.snapshot()["processing"]["state"], "complete")
 
+    def test_an_item_whose_audio_vanished_is_an_error_not_unknown(self):
+        """HEYMA-54: source_missing is neither queued nor skipped nor done; the call must say so."""
+        filename = f"telnyx-2026-11-07-{LEG}-1794000000.mp3"
+        self.conn.execute("INSERT INTO call_recordings(recording_key,kind,call_leg_id,call_session_id,raw,updated_at,file_name) "
+                          "VALUES(?,?,?,?,?,?,?)", ("rec", "trunk", LEG, SESSION, "{}", stamp(), filename))
+        self.conn.execute("INSERT INTO items(item_id,sha256,path,orig_name,state,first_seen,updated_at) "
+                          "VALUES(?,?,?,?,?,?,?)",
+                          ("gone1", "hash", str(Path(self.tmp.name) / filename), filename,
+                           "source_missing", stamp(), stamp()))
+        self.assertEqual(self.snapshot()["processing"]["state"], "error")
+
     def test_receipt_without_provider_time_remains_unassessed(self):
         receipt = {"session_id": SESSION, "observed_at": stamp(), "decision": "would_block",
                    "mode": "shadow", "enforced": False}

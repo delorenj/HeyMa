@@ -13,7 +13,7 @@ on 2026-11-05.
 | Backup before transcription | `worker.process` calls `archive.archive` first. Nothing transcribes until the backup is verified. |
 | A failed archive stops the item | After 3 failed verifications the source is copied to `recovered/unbacked/`, the item becomes `failed` with cause `archive_failed`, and **transcription does not run**. (An older doc said transcription "proceeds anyway"; that is wrong.) The original stays in the inbox. |
 | Verification is never `mc cp`'s exit code | `verify_remote` re-reads the remote object's size and ETag. |
-| The source is never deleted | S3 success or not. It is parked only after a live re-verify. |
+| The source is never deleted | S3 success or not. It is parked only after a live re-verify. (Something else can delete it: a row whose audio vanished is written `source_missing`, and `wax doctor` says whether a verified S3 copy exists. See [intake](intake.md).) |
 | Content-addressed keys | A real sha256 names the object, so re-archiving identical bytes is idempotent. |
 
 Bucket `recordings` on the mc alias `delo` (`s3.delo.sh`, `/usr/local/bin/mc`).
