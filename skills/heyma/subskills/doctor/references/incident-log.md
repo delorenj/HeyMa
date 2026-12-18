@@ -37,7 +37,7 @@ an interrupted cascade is picked up by the sweep. `run_auto` reads each row
 fresh, so a cascade can't reuse an attempt's command_id. The two recoveries
 below used the first cut, which also trusted the newest body-changing snapshot
 for older rows. That was dropped, because snapshots don't record the body a
-pass started from. Both items were confirmed by hand from their snapshot chains. The log line now
+pass started from. `62aee421`'s snapshot chain shows nothing but pass edits. `bc81421c` was judged from its snapshots alone, and its earlier versions are still in the transcriptions store if a hand edit turns up missing. The log line now
 says `skipped (reason)` and never `completed`. To recover an item:
 `wax ep run diarization <item>`. A plan that predates the cascade's ordering
 may also need `wax ep run dictionary-correction|voice-id <item>`.
