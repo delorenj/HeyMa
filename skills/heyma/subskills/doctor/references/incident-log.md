@@ -25,8 +25,12 @@ bug. Every one has since completed, but seven only after their 3-attempt budget
 ran out and someone re-ran them by hand.
 
 **Cause.** PID 1538198 had gone by the 17:38 reboot, but the ComfyUI container's
-log has the episode. A queue of Qwen-Image/WanVAE renders ran from 14:47 to
-17:40 EST, one every 5-6 minutes. Each loaded about 8 GB (`loaded partially;
+log has the episode. A queue of 18 Qwen-Image-Edit renders ran from 14:47 to
+16:39 EST, one every 5-6 minutes (the 17:40 log lines are the post-reboot
+restart). They were TOLT-530, Tower of Lost Things cast art (Controllerina,
+Mr. Coolplate, Monsignor Fronty), drawn locally by `lost-things-forge`'s
+`skills/ltf-art/scripts/make_asset.py` into `ComfyUI/output/ltf/`; the PNGs'
+embedded `prompt` names the inputs. Each loaded about 8 GB (`loaded partially;
 8202 MB usable, 8022 MB loaded`) on top of buffers, and ComfyUI sizes each load
 to whatever VRAM is free. Ollama (5.3 GiB embedder), Vinyl (2x ~740 MiB) and the
 TTS engine took the rest, so Sortformer (~3 GB) and TitaNet couldn't load. The
