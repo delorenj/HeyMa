@@ -1,0 +1,307 @@
+{
+  "items": [
+    {
+      "item_id": "c13fff428cf94caf",
+      "sha256": "c13fff428cf94cafda82098952c7d53515cc40a2ffb34b145e87f802fd515005",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/fixtures/meeting_overrun_quiet.ogg",
+      "orig_name": "meeting_overrun_quiet.ogg",
+      "bytes": 7454754,
+      "duration_s": null,
+      "origin": "acceptance_fixture",
+      "state": "complete",
+      "first_seen": "2026-11-14T12:51:01.055Z",
+      "updated_at": "2026-11-14T12:51:01.059Z"
+    },
+    {
+      "item_id": "c8cbdbae79e11e1a",
+      "sha256": "c8cbdbae79e11e1ad80b5eb6ebcd1e1472a6ef0a8c15b3d0d01aa75a0faade1c",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/fixtures/continuous_activity.ogg",
+      "orig_name": "continuous_activity.ogg",
+      "bytes": 7473131,
+      "duration_s": null,
+      "origin": "acceptance_fixture",
+      "state": "complete",
+      "first_seen": "2026-11-14T12:51:06.260Z",
+      "updated_at": "2026-11-14T12:51:06.266Z"
+    },
+    {
+      "item_id": "1419d7f096abdca8",
+      "sha256": "1419d7f096abdca857074d209776124bfe6db5f220cb1b92ab3962dbc9ac9524",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/fixtures/all_quiet.ogg",
+      "orig_name": "all_quiet.ogg",
+      "bytes": 6319575,
+      "duration_s": null,
+      "origin": "acceptance_fixture",
+      "state": "complete",
+      "first_seen": "2026-11-14T12:51:09.602Z",
+      "updated_at": "2026-11-14T12:51:09.606Z"
+    },
+    {
+      "item_id": "8f2de1bafde717c8",
+      "sha256": "8f2de1bafde717c89f52a5b0bd994708d670ee432116dfa4524f8bdc06d0c130",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/fixtures/meeting_with_pauses.ogg",
+      "orig_name": "meeting_with_pauses.ogg",
+      "bytes": 2661358,
+      "duration_s": null,
+      "origin": "acceptance_fixture",
+      "state": "complete",
+      "first_seen": "2026-11-14T12:51:11.642Z",
+      "updated_at": "2026-11-14T12:51:11.645Z"
+    },
+    {
+      "item_id": "146b99553791e958",
+      "sha256": "146b99553791e9580654d390a4a629182a0507f369c3948bdb0eb3e53c801703",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-125120-146b9955/slow-meeting.ogg",
+      "orig_name": "slow-meeting.ogg",
+      "bytes": 7454774,
+      "duration_s": 2135.0065,
+      "origin": "inbox",
+      "state": "skipped",
+      "first_seen": "2026-11-14T12:51:14.199Z",
+      "updated_at": "2026-11-14T12:51:21.811Z"
+    },
+    {
+      "item_id": "48092d94266deb4a",
+      "sha256": "48092d94266deb4af619790ed9500b8c5f331392ce35d13cdf8264c0559a5dd4",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/archive/2026/11/unrelated-talk.ogg",
+      "orig_name": "unrelated-talk.ogg",
+      "bytes": 7473156,
+      "duration_s": 1800.0065,
+      "origin": "inbox",
+      "state": "complete",
+      "first_seen": "2026-11-14T12:51:19.263Z",
+      "updated_at": "2026-11-14T12:51:26.151Z"
+    },
+    {
+      "item_id": "8d5758af7d3690f0",
+      "sha256": "8d5758af7d3690f0301ff213cfcfab8f71c9a5cd64609833bc5b29ce84de103f",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-125133-8d5758af/stubborn-meeting.ogg",
+      "orig_name": "stubborn-meeting.ogg",
+      "bytes": 7454778,
+      "duration_s": 2135.0065,
+      "origin": "inbox",
+      "state": "skipped",
+      "first_seen": "2026-11-14T12:51:27.480Z",
+      "updated_at": "2026-11-14T12:51:35.827Z"
+    },
+    {
+      "item_id": "68ed25e37b65ae17",
+      "sha256": "68ed25e37b65ae1755fc85554e31e92961ae8d30e9166b7163970fa041bf68ad",
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-125145-68ed25e3/passslow-meeting.ogg",
+      "orig_name": "passslow-meeting.ogg",
+      "bytes": 7454778,
+      "duration_s": 2135.0065,
+      "origin": "inbox",
+      "state": "skipped",
+      "first_seen": "2026-11-14T12:51:36.630Z",
+      "updated_at": "2026-11-14T12:51:46.378Z"
+    }
+  ],
+  "fences": [
+    {
+      "item_id": "146b99553791e958",
+      "split_id": "20261114-125120-146b9955",
+      "reason": "split",
+      "created_at": "2026-11-14T12:51:20.955Z"
+    },
+    {
+      "item_id": "8d5758af7d3690f0",
+      "split_id": "20261114-125133-8d5758af",
+      "reason": "split",
+      "created_at": "2026-11-14T12:51:33.150Z"
+    },
+    {
+      "item_id": "68ed25e37b65ae17",
+      "split_id": "20261114-125145-68ed25e3",
+      "reason": "split",
+      "created_at": "2026-11-14T12:51:45.627Z"
+    }
+  ],
+  "segments": [
+    {
+      "split_id": "20261114-125105-c13fff42",
+      "idx": 1,
+      "item_id": "6920faabd782df32",
+      "source_item_id": "c13fff428cf94caf",
+      "source_sha256": "c13fff428cf94cafda82098952c7d53515cc40a2ffb34b145e87f802fd515005",
+      "source_path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/fixtures/meeting_overrun_quiet.ogg",
+      "start_s": 0.0,
+      "end_s": 640.0,
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-125105-c13fff42/meeting_overrun_quiet-part1of2.ogg",
+      "sha256": "6920faabd782df3271815e6af7cf760954551bd065c57e09f6c9794f21de2d33",
+      "state": "held",
+      "submitted_as": null,
+      "created_at": "2026-11-14T12:51:06.101Z"
+    },
+    {
+      "split_id": "20261114-125105-c13fff42",
+      "idx": 2,
+      "item_id": "2c4194df1a0952fd",
+      "source_item_id": "c13fff428cf94caf",
+      "source_sha256": "c13fff428cf94cafda82098952c7d53515cc40a2ffb34b145e87f802fd515005",
+      "source_path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/fixtures/meeting_overrun_quiet.ogg",
+      "start_s": 640.0,
+      "end_s": 2135.0,
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-125105-c13fff42/meeting_overrun_quiet-part2of2.ogg",
+      "sha256": "2c4194df1a0952fd294f50d16d1b61ed18de061d63d280a95679350a18db479f",
+      "state": "held",
+      "submitted_as": null,
+      "created_at": "2026-11-14T12:51:06.101Z"
+    },
+    {
+      "split_id": "20261114-125120-146b9955",
+      "idx": 1,
+      "item_id": "4a4a5caf50a83b0f",
+      "source_item_id": "146b99553791e958",
+      "source_sha256": "146b99553791e9580654d390a4a629182a0507f369c3948bdb0eb3e53c801703",
+      "source_path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/inbox/slow-meeting.ogg",
+      "start_s": 0.0,
+      "end_s": 640.0,
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-125120-146b9955/slow-meeting-part1of2.ogg",
+      "sha256": "4a4a5caf50a83b0f87eb445a9b1402d7fa06eebd1ae37c19f71e8897a1f871b8",
+      "state": "held",
+      "submitted_as": null,
+      "created_at": "2026-11-14T12:51:21.807Z"
+    },
+    {
+      "split_id": "20261114-125120-146b9955",
+      "idx": 2,
+      "item_id": "5395d5fedf95fa10",
+      "source_item_id": "146b99553791e958",
+      "source_sha256": "146b99553791e9580654d390a4a629182a0507f369c3948bdb0eb3e53c801703",
+      "source_path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/inbox/slow-meeting.ogg",
+      "start_s": 640.0,
+      "end_s": 2135.0,
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-125120-146b9955/slow-meeting-part2of2.ogg",
+      "sha256": "5395d5fedf95fa102777f5021c8e0e1a7f1eda1cf14b3a77851b8638070a1005",
+      "state": "held",
+      "submitted_as": null,
+      "created_at": "2026-11-14T12:51:21.807Z"
+    },
+    {
+      "split_id": "20261114-125133-8d5758af",
+      "idx": 1,
+      "item_id": "a2470793656df8bf",
+      "source_item_id": "8d5758af7d3690f0",
+      "source_sha256": "8d5758af7d3690f0301ff213cfcfab8f71c9a5cd64609833bc5b29ce84de103f",
+      "source_path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/inbox/stubborn-meeting.ogg",
+      "start_s": 0.0,
+      "end_s": 640.0,
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-125133-8d5758af/stubborn-meeting-part1of2.ogg",
+      "sha256": "a2470793656df8bfaa4bebfefc2fa54ccccdacd336ccd601c1f5335ffefc5811",
+      "state": "held",
+      "submitted_as": null,
+      "created_at": "2026-11-14T12:51:35.822Z"
+    },
+    {
+      "split_id": "20261114-125133-8d5758af",
+      "idx": 2,
+      "item_id": "0e5d46edb483b062",
+      "source_item_id": "8d5758af7d3690f0",
+      "source_sha256": "8d5758af7d3690f0301ff213cfcfab8f71c9a5cd64609833bc5b29ce84de103f",
+      "source_path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/inbox/stubborn-meeting.ogg",
+      "start_s": 640.0,
+      "end_s": 2135.0,
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-125133-8d5758af/stubborn-meeting-part2of2.ogg",
+      "sha256": "0e5d46edb483b06234ab78c8dc8582950251851ed82e16ab8e20acda428ab37a",
+      "state": "held",
+      "submitted_as": null,
+      "created_at": "2026-11-14T12:51:35.822Z"
+    },
+    {
+      "split_id": "20261114-125145-68ed25e3",
+      "idx": 1,
+      "item_id": "57cf1f935e02ccb1",
+      "source_item_id": "68ed25e37b65ae17",
+      "source_sha256": "68ed25e37b65ae1755fc85554e31e92961ae8d30e9166b7163970fa041bf68ad",
+      "source_path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/inbox/passslow-meeting.ogg",
+      "start_s": 0.0,
+      "end_s": 640.0,
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-125145-68ed25e3/passslow-meeting-part1of2.ogg",
+      "sha256": "57cf1f935e02ccb184b4e8dc34fab5f05bc03a107fab0ebba79075389e2abf62",
+      "state": "held",
+      "submitted_as": null,
+      "created_at": "2026-11-14T12:51:46.373Z"
+    },
+    {
+      "split_id": "20261114-125145-68ed25e3",
+      "idx": 2,
+      "item_id": "0836a271bc9b2ab7",
+      "source_item_id": "68ed25e37b65ae17",
+      "source_sha256": "68ed25e37b65ae1755fc85554e31e92961ae8d30e9166b7163970fa041bf68ad",
+      "source_path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/inbox/passslow-meeting.ogg",
+      "start_s": 640.0,
+      "end_s": 2135.0,
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-125145-68ed25e3/passslow-meeting-part2of2.ogg",
+      "sha256": "0836a271bc9b2ab723b8eca6394f38f9dd773a890088dfbb079cac142c427d06",
+      "state": "held",
+      "submitted_as": null,
+      "created_at": "2026-11-14T12:51:46.373Z"
+    },
+    {
+      "split_id": "20261114-075146-e2efc9",
+      "idx": 1,
+      "item_id": "46fc4b28b684feb0",
+      "source_item_id": null,
+      "source_sha256": "a5d74ae998e137ec0cb642b17fff792cf32681d1f04d8daad36ce8aa7db5a26d",
+      "source_path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-075146-e2efc9/20261114-075146-acceptance-live.ogg",
+      "start_s": 0.0,
+      "end_s": 640.0,
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-075146-e2efc9/20261114-075146-acceptance-live-part1of2.ogg",
+      "sha256": "46fc4b28b684feb0ec14013b7a8cc8c4fcd98d32724b614bea567132bf3967f1",
+      "state": "held",
+      "submitted_as": null,
+      "created_at": "2026-11-14T12:53:23.839Z"
+    },
+    {
+      "split_id": "20261114-075146-e2efc9",
+      "idx": 2,
+      "item_id": "50129f43c000a878",
+      "source_item_id": null,
+      "source_sha256": "a5d74ae998e137ec0cb642b17fff792cf32681d1f04d8daad36ce8aa7db5a26d",
+      "source_path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-075146-e2efc9/20261114-075146-acceptance-live.ogg",
+      "start_s": 640.0,
+      "end_s": 1682.353,
+      "path": "/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/f18nDtY/integration/root/skipped/split/20261114-075146-e2efc9/20261114-075146-acceptance-live-part2of2.ogg",
+      "sha256": "50129f43c000a8789d7c183f9ae6ada9f0e55dee681c038e63a5beb2704f71a9",
+      "state": "held",
+      "submitted_as": null,
+      "created_at": "2026-11-14T12:53:23.839Z"
+    }
+  ],
+  "backups": [
+    {
+      "item_id": "146b99553791e958",
+      "s3_key": "2026-11-14/146b99553791-slow-meeting.ogg",
+      "bucket": "recordings",
+      "bytes": 7454774,
+      "verified_at": "2026-11-14T12:51:18.273Z",
+      "method": "verified-attempt-1/size+md5"
+    },
+    {
+      "item_id": "48092d94266deb4a",
+      "s3_key": "2026-11-14/48092d94266d-unrelated-talk.ogg",
+      "bucket": "recordings",
+      "bytes": 7473156,
+      "verified_at": "2026-11-14T12:51:21.104Z",
+      "method": "verified-attempt-1/size+md5"
+    },
+    {
+      "item_id": "8d5758af7d3690f0",
+      "s3_key": "2026-11-14/8d5758af7d36-stubborn-meeting.ogg",
+      "bucket": "recordings",
+      "bytes": 7454778,
+      "verified_at": "2026-11-14T12:51:31.311Z",
+      "method": "verified-attempt-1/size+md5"
+    },
+    {
+      "item_id": "68ed25e37b65ae17",
+      "s3_key": "2026-11-14/68ed25e37b65-passslow-meeting.ogg",
+      "bucket": "recordings",
+      "bytes": 7454778,
+      "verified_at": "2026-11-14T12:51:40.360Z",
+      "method": "verified-attempt-1/size+md5"
+    }
+  ],
+  "children": []
+}

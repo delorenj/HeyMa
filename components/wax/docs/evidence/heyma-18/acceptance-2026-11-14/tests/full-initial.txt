@@ -1,0 +1,2232 @@
+................................................................ [  5%]
+..........EEEEEEEEE...EEEEE...................... [  9%]
+.................................................................................................................... [ 18%]
+.................................................................... [ 23%]
+................................................................................. [ 30%]
+............................................................... [ 35%]
+............................................. [ 38%]
+.................F..FFFFFFFFF.FFFFFF.F....FF..... [ 42%]
+....F.......................FF....................... [ 46%]
+...................FF.FFFFF...............F........F..........F............................. [ 54%]
+....................................................................F..F [ 59%]
+FFF..FF.F..FF.............................................. [ 64%]
+.............................................................. [ 69%]
+...F..F................................................... [ 74%]
+..............F..FFF.FFF......................... [ 78%]
+......ssssssssssssssssssssss............................................................................................................ [ 88%]
+........................................................................ [ 94%]
+..................................................................     [100%]
+==================================== ERRORS ====================================
+_ ERROR at setup of TruncatedResponseTest.test_a_chain_of_short_bodies_fails_with_reason_code_first _
+
+cls = <class 'chat_chain_deadline_test.TruncatedResponseTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_ ERROR at setup of TruncatedResponseTest.test_the_shared_provider_maps_a_short_body_too _
+
+cls = <class 'chat_chain_deadline_test.TruncatedResponseTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_ ERROR at setup of TruncatedResponseTest.test_title_slug_falls_through_a_short_body_and_the_glm_route_serves _
+
+cls = <class 'chat_chain_deadline_test.TruncatedResponseTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_ ERROR at setup of TruncatedResponseTest.test_title_slug_maps_a_garbled_status_line_to_a_reason_code _
+
+cls = <class 'chat_chain_deadline_test.TruncatedResponseTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_ ERROR at setup of TruncatedResponseTest.test_title_slug_maps_a_short_body_to_a_reason_code _
+
+cls = <class 'chat_chain_deadline_test.TruncatedResponseTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_ ERROR at setup of DeadlineTest.test_a_trickle_is_cut_off_by_the_deadline_and_the_next_member_serves _
+
+cls = <class 'chat_chain_deadline_test.DeadlineTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_ ERROR at setup of DeadlineTest.test_an_exhausted_budget_skips_members_and_still_reports_every_one _
+
+cls = <class 'chat_chain_deadline_test.DeadlineTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_ ERROR at setup of DeadlineTest.test_request_timeouts_shrink_to_what_is_left __
+
+cls = <class 'chat_chain_deadline_test.DeadlineTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+____ ERROR at setup of DeadlineTest.test_the_runner_timeout_sets_the_budget ____
+
+cls = <class 'chat_chain_deadline_test.DeadlineTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_ ERROR at setup of AnthropicServedTest.test_an_anthropic_served_by_fails_closed_without_falling_through _
+
+cls = <class 'chat_chain_deadline_test.AnthropicServedTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_ ERROR at setup of AnthropicServedTest.test_provenance_reads_the_gateway_headers _
+
+cls = <class 'chat_chain_deadline_test.AnthropicServedTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_ ERROR at setup of AnthropicServedTest.test_run_chain_refuses_an_anthropic_answer_and_an_anthropic_member _
+
+cls = <class 'chat_chain_deadline_test.AnthropicServedTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+__ ERROR at setup of AnthropicServedTest.test_the_shared_chat_json_refuses_it __
+
+cls = <class 'chat_chain_deadline_test.AnthropicServedTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_ ERROR at setup of TicketableProvenanceTest.test_ticketable_records_served_by_and_falls_through_a_short_body _
+
+cls = <class 'chat_chain_deadline_test.TicketableProvenanceTest'>
+
+    @classmethod
+    def setUpClass(cls):
+>       cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/chat_chain_deadline_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+=================================== FAILURES ===================================
+_ EventValidationTest.test_events_on_a_reported_skip_are_recorded_but_never_published _
+
+self = <pass_events_test.EventValidationTest testMethod=test_events_on_a_reported_skip_are_recorded_but_never_published>
+
+    def test_events_on_a_reported_skip_are_recorded_but_never_published(self):
+        self.add_pass("emitter", {"state": "skipped", "reason_code": "no_project",
+                                  "events": [self.ticket("Ship it")]}, emits=["intake.detected"])
+>       self.assertEqual(passes.run(self.item, "emitter")["state"], "skipped")
+E       AssertionError: 'failed' != 'skipped'
+E       - failed
+E       + skipped
+
+tests/pass_events_test.py:239: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ EventValidationTest.test_valid_events_are_recorded_verbatim_with_the_result __
+
+self = <pass_events_test.EventValidationTest testMethod=test_valid_events_are_recorded_verbatim_with_the_result>
+
+    def test_valid_events_are_recorded_verbatim_with_the_result(self):
+        declared = [self.ticket("First", 1, 2), self.ticket("Second", 2, 2)]
+        self.add_emitter(declared, requires=[])
+        outcome = passes.run(self.item, "emitter")
+>       self.assertEqual(outcome["state"], "completed")
+E       AssertionError: 'failed' != 'completed'
+E       - failed
+E       + completed
+
+tests/pass_events_test.py:232: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+__ PublicationTest.test_a_new_key_from_a_rerun_publishes_only_the_new_ticket ___
+
+self = <pass_events_test.PublicationTest testMethod=test_a_new_key_from_a_rerun_publishes_only_the_new_ticket>
+
+    def test_a_new_key_from_a_rerun_publishes_only_the_new_ticket(self):
+>       self.finalize_new()
+
+tests/pass_events_test.py:321: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pass_events_test.py:253: in finalize_new
+    self.assertEqual([o["state"] for o in outcomes], ["completed", "completed"], outcomes)
+E   AssertionError: Lists differ: ['completed', 'failed'] != ['completed', 'completed']
+E   
+E   First differing element 1:
+E   'failed'
+E   'completed'
+E   
+E   - ['completed', 'failed']
+E   ?                ^^^
+E   
+E   + ['completed', 'completed']
+E   ?                ^^^^ ++
+E    : [{'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'renamer', 'version': 1, 'state': 'completed', 'command_id': '7f7719aa-ccd9-517a-84fb-b66d470addc3', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpjmtvid_u/vault/20261008-101411-final-title.md', 'changed_fields': ['frontmatter.title-slug', 'transcript.filename']}, {'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'emitter', 'version': 1, 'state': 'failed', 'command_id': '47b5b791-b952-50e4-8c75-48409241a587', 'duration_s': 0.0, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpjmtvid_u/vault/20261008-101411-final-title.md', 'changed_fields': [], 'error': "events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)", 'reason_code': 'result_apply_failed'}]
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ PublicationTest.test_a_non_list_events_value_in_the_ledger_never_blocks_a_completion _
+
+self = <pass_events_test.PublicationTest testMethod=test_a_non_list_events_value_in_the_ledger_never_blocks_a_completion>
+
+    def test_a_non_list_events_value_in_the_ledger_never_blocks_a_completion(self):
+        for _ in passes.run_auto(self.item):
+            pass
+        # Damage a hand edit or an older runner could plausibly leave: `events`
+        # that is not a list. (Unparseable result JSON already broke the
+        # completion payload before this change and is out of scope.)
+        ledger.connect().execute("UPDATE passes SET result=? WHERE item_id=? AND ep_slug='emitter'",
+                                 (json.dumps({"wax_ep_version": 1, "events": {"oops": 1}}), self.item))
+        receipt = finalize.finalize(self.item)
+>       self.assertTrue(receipt["finalized"])
+E       AssertionError: False is not true
+
+tests/pass_events_test.py:437: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ PublicationTest.test_backfill_on_a_finalized_item_is_correlated_to_the_prior_completion _
+
+self = <pass_events_test.PublicationTest testMethod=test_backfill_on_a_finalized_item_is_correlated_to_the_prior_completion>
+
+    def test_backfill_on_a_finalized_item_is_correlated_to_the_prior_completion(self):
+        # The item completed with only `renamer` planned; the emitter was added
+        # afterwards and run by hand (`wax ep run emitter <item>`).
+        self.add_pass("emitter", {"events": self.tickets}, emits=["intake.detected"], auto=False,
+                      requires=["renamer"])
+        self.assertEqual(passes.run_auto(self.item)[0]["state"], "completed")
+        first = finalize.finalize(self.item)
+        self.assertTrue(first["finalized"])
+        self.assertEqual(first["pass_events"], 0)
+        self.assertEqual(self.outbox(INTAKE), [])
+    
+>       self.assertEqual(passes.run(self.item, "emitter")["state"], "completed")
+E       AssertionError: 'failed' != 'completed'
+E       - failed
+E       + completed
+
+tests/pass_events_test.py:341: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_____ PublicationTest.test_backfill_waits_for_the_transcript_and_says_why ______
+
+self = <pass_events_test.PublicationTest testMethod=test_backfill_waits_for_the_transcript_and_says_why>
+
+    def test_backfill_waits_for_the_transcript_and_says_why(self):
+>       self.finalize_new()
+
+tests/pass_events_test.py:354: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pass_events_test.py:253: in finalize_new
+    self.assertEqual([o["state"] for o in outcomes], ["completed", "completed"], outcomes)
+E   AssertionError: Lists differ: ['completed', 'failed'] != ['completed', 'completed']
+E   
+E   First differing element 1:
+E   'failed'
+E   'completed'
+E   
+E   - ['completed', 'failed']
+E   ?                ^^^
+E   
+E   + ['completed', 'completed']
+E   ?                ^^^^ ++
+E    : [{'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'renamer', 'version': 1, 'state': 'completed', 'command_id': '7f7719aa-ccd9-517a-84fb-b66d470addc3', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpyfvgj3ox/vault/20261008-101411-final-title.md', 'changed_fields': ['frontmatter.title-slug', 'transcript.filename']}, {'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'emitter', 'version': 1, 'state': 'failed', 'command_id': '47b5b791-b952-50e4-8c75-48409241a587', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpyfvgj3ox/vault/20261008-101411-final-title.md', 'changed_fields': [], 'error': "events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)", 'reason_code': 'result_apply_failed'}]
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_______ PublicationTest.test_completion_payload_carries_no_inline_events _______
+
+self = <pass_events_test.PublicationTest testMethod=test_completion_payload_carries_no_inline_events>
+
+    def test_completion_payload_carries_no_inline_events(self):
+>       receipt = self.finalize_new()
+                  ^^^^^^^^^^^^^^^^^^^
+
+tests/pass_events_test.py:393: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pass_events_test.py:253: in finalize_new
+    self.assertEqual([o["state"] for o in outcomes], ["completed", "completed"], outcomes)
+E   AssertionError: Lists differ: ['completed', 'failed'] != ['completed', 'completed']
+E   
+E   First differing element 1:
+E   'failed'
+E   'completed'
+E   
+E   - ['completed', 'failed']
+E   ?                ^^^
+E   
+E   + ['completed', 'completed']
+E   ?                ^^^^ ++
+E    : [{'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'renamer', 'version': 1, 'state': 'completed', 'command_id': '7f7719aa-ccd9-517a-84fb-b66d470addc3', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmp2ixmixz1/vault/20261008-101411-final-title.md', 'changed_fields': ['frontmatter.title-slug', 'transcript.filename']}, {'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'emitter', 'version': 1, 'state': 'failed', 'command_id': '47b5b791-b952-50e4-8c75-48409241a587', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmp2ixmixz1/vault/20261008-101411-final-title.md', 'changed_fields': [], 'error': "events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)", 'reason_code': 'result_apply_failed'}]
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ PublicationTest.test_event_ids_are_content_keyed_and_recorded_in_pass_events _
+
+self = <pass_events_test.PublicationTest testMethod=test_event_ids_are_content_keyed_and_recorded_in_pass_events>
+
+    def test_event_ids_are_content_keyed_and_recorded_in_pass_events(self):
+>       self.finalize_new()
+
+tests/pass_events_test.py:279: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pass_events_test.py:253: in finalize_new
+    self.assertEqual([o["state"] for o in outcomes], ["completed", "completed"], outcomes)
+E   AssertionError: Lists differ: ['completed', 'failed'] != ['completed', 'completed']
+E   
+E   First differing element 1:
+E   'failed'
+E   'completed'
+E   
+E   - ['completed', 'failed']
+E   ?                ^^^
+E   
+E   + ['completed', 'completed']
+E   ?                ^^^^ ++
+E    : [{'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'renamer', 'version': 1, 'state': 'completed', 'command_id': '7f7719aa-ccd9-517a-84fb-b66d470addc3', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmphmu5_lqb/vault/20261008-101411-final-title.md', 'changed_fields': ['frontmatter.title-slug', 'transcript.filename']}, {'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'emitter', 'version': 1, 'state': 'failed', 'command_id': '47b5b791-b952-50e4-8c75-48409241a587', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmphmu5_lqb/vault/20261008-101411-final-title.md', 'changed_fields': [], 'error': "events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)", 'reason_code': 'result_apply_failed'}]
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ PublicationTest.test_intake_envelopes_validate_against_the_bloodbank_schema __
+
+self = <pass_events_test.PublicationTest testMethod=test_intake_envelopes_validate_against_the_bloodbank_schema>
+
+    def test_intake_envelopes_validate_against_the_bloodbank_schema(self):
+>       self.finalize_new()
+
+tests/pass_events_test.py:385: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pass_events_test.py:253: in finalize_new
+    self.assertEqual([o["state"] for o in outcomes], ["completed", "completed"], outcomes)
+E   AssertionError: Lists differ: ['completed', 'failed'] != ['completed', 'completed']
+E   
+E   First differing element 1:
+E   'failed'
+E   'completed'
+E   
+E   - ['completed', 'failed']
+E   ?                ^^^
+E   
+E   + ['completed', 'completed']
+E   ?                ^^^^ ++
+E    : [{'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'renamer', 'version': 1, 'state': 'completed', 'command_id': '7f7719aa-ccd9-517a-84fb-b66d470addc3', 'duration_s': 0.02, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmprt9z81xv/vault/20261008-101411-final-title.md', 'changed_fields': ['frontmatter.title-slug', 'transcript.filename']}, {'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'emitter', 'version': 1, 'state': 'failed', 'command_id': '47b5b791-b952-50e4-8c75-48409241a587', 'duration_s': 0.0, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmprt9z81xv/vault/20261008-101411-final-title.md', 'changed_fields': [], 'error': "events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)", 'reason_code': 'result_apply_failed'}]
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ PublicationTest.test_new_completion_drains_completed_then_each_ticket_in_list_order _
+
+self = <pass_events_test.PublicationTest testMethod=test_new_completion_drains_completed_then_each_ticket_in_list_order>
+
+    def test_new_completion_drains_completed_then_each_ticket_in_list_order(self):
+>       receipt = self.finalize_new()
+                  ^^^^^^^^^^^^^^^^^^^
+
+tests/pass_events_test.py:257: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pass_events_test.py:253: in finalize_new
+    self.assertEqual([o["state"] for o in outcomes], ["completed", "completed"], outcomes)
+E   AssertionError: Lists differ: ['completed', 'failed'] != ['completed', 'completed']
+E   
+E   First differing element 1:
+E   'failed'
+E   'completed'
+E   
+E   - ['completed', 'failed']
+E   ?                ^^^
+E   
+E   + ['completed', 'completed']
+E   ?                ^^^^ ++
+E    : [{'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'renamer', 'version': 1, 'state': 'completed', 'command_id': '7f7719aa-ccd9-517a-84fb-b66d470addc3', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpjy8z4zar/vault/20261008-101411-final-title.md', 'changed_fields': ['frontmatter.title-slug', 'transcript.filename']}, {'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'emitter', 'version': 1, 'state': 'failed', 'command_id': '47b5b791-b952-50e4-8c75-48409241a587', 'duration_s': 0.0, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpjy8z4zar/vault/20261008-101411-final-title.md', 'changed_fields': [], 'error': "events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)", 'reason_code': 'result_apply_failed'}]
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+______________ PublicationTest.test_refinalizing_never_duplicates ______________
+
+self = <pass_events_test.PublicationTest testMethod=test_refinalizing_never_duplicates>
+
+    def test_refinalizing_never_duplicates(self):
+>       receipt = self.finalize_new()
+                  ^^^^^^^^^^^^^^^^^^^
+
+tests/pass_events_test.py:293: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pass_events_test.py:253: in finalize_new
+    self.assertEqual([o["state"] for o in outcomes], ["completed", "completed"], outcomes)
+E   AssertionError: Lists differ: ['completed', 'failed'] != ['completed', 'completed']
+E   
+E   First differing element 1:
+E   'failed'
+E   'completed'
+E   
+E   - ['completed', 'failed']
+E   ?                ^^^
+E   
+E   + ['completed', 'completed']
+E   ?                ^^^^ ++
+E    : [{'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'renamer', 'version': 1, 'state': 'completed', 'command_id': '7f7719aa-ccd9-517a-84fb-b66d470addc3', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpdwfdtzx2/vault/20261008-101411-final-title.md', 'changed_fields': ['frontmatter.title-slug', 'transcript.filename']}, {'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'emitter', 'version': 1, 'state': 'failed', 'command_id': '47b5b791-b952-50e4-8c75-48409241a587', 'duration_s': 0.0, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpdwfdtzx2/vault/20261008-101411-final-title.md', 'changed_fields': [], 'error': "events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)", 'reason_code': 'result_apply_failed'}]
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ PublicationTest.test_replanning_into_a_second_completion_does_not_duplicate_tickets _
+
+self = <pass_events_test.PublicationTest testMethod=test_replanning_into_a_second_completion_does_not_duplicate_tickets>
+
+    def test_replanning_into_a_second_completion_does_not_duplicate_tickets(self):
+>       first = self.finalize_new()
+                ^^^^^^^^^^^^^^^^^^^
+
+tests/pass_events_test.py:302: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pass_events_test.py:253: in finalize_new
+    self.assertEqual([o["state"] for o in outcomes], ["completed", "completed"], outcomes)
+E   AssertionError: Lists differ: ['completed', 'failed'] != ['completed', 'completed']
+E   
+E   First differing element 1:
+E   'failed'
+E   'completed'
+E   
+E   - ['completed', 'failed']
+E   ?                ^^^
+E   
+E   + ['completed', 'completed']
+E   ?                ^^^^ ++
+E    : [{'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'renamer', 'version': 1, 'state': 'completed', 'command_id': '7f7719aa-ccd9-517a-84fb-b66d470addc3', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpwm6_thtf/vault/20261008-101411-final-title.md', 'changed_fields': ['frontmatter.title-slug', 'transcript.filename']}, {'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'emitter', 'version': 1, 'state': 'failed', 'command_id': '47b5b791-b952-50e4-8c75-48409241a587', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpwm6_thtf/vault/20261008-101411-final-title.md', 'changed_fields': [], 'error': "events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)", 'reason_code': 'result_apply_failed'}]
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ PublicationTest.test_rerunning_the_pass_with_the_same_keys_republishes_nothing _
+
+self = <pass_events_test.PublicationTest testMethod=test_rerunning_the_pass_with_the_same_keys_republishes_nothing>
+
+    def test_rerunning_the_pass_with_the_same_keys_republishes_nothing(self):
+>       self.finalize_new()
+
+tests/pass_events_test.py:315: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pass_events_test.py:253: in finalize_new
+    self.assertEqual([o["state"] for o in outcomes], ["completed", "completed"], outcomes)
+E   AssertionError: Lists differ: ['completed', 'failed'] != ['completed', 'completed']
+E   
+E   First differing element 1:
+E   'failed'
+E   'completed'
+E   
+E   - ['completed', 'failed']
+E   ?                ^^^
+E   
+E   + ['completed', 'completed']
+E   ?                ^^^^ ++
+E    : [{'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'renamer', 'version': 1, 'state': 'completed', 'command_id': '7f7719aa-ccd9-517a-84fb-b66d470addc3', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpylnfolxh/vault/20261008-101411-final-title.md', 'changed_fields': ['frontmatter.title-slug', 'transcript.filename']}, {'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'emitter', 'version': 1, 'state': 'failed', 'command_id': '47b5b791-b952-50e4-8c75-48409241a587', 'duration_s': 0.0, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpylnfolxh/vault/20261008-101411-final-title.md', 'changed_fields': [], 'error': "events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)", 'reason_code': 'result_apply_failed'}]
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+___ PublicationTest.test_runner_stamps_win_and_follow_the_title_slug_rename ____
+
+self = <pass_events_test.PublicationTest testMethod=test_runner_stamps_win_and_follow_the_title_slug_rename>
+
+    def test_runner_stamps_win_and_follow_the_title_slug_rename(self):
+        stale = self.ticket("Ship it", transcript="20261008-101411-rec.md", item_id="someone-else",
+                            transcription_id="someone-else", transcript_uri="file:///stale.md")
+        self.add_emitter([stale])
+>       self.assertTrue(self.finalize_new()["finalized"])
+                        ^^^^^^^^^^^^^^^^^^^
+
+tests/pass_events_test.py:371: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pass_events_test.py:253: in finalize_new
+    self.assertEqual([o["state"] for o in outcomes], ["completed", "completed"], outcomes)
+E   AssertionError: Lists differ: ['completed', 'failed'] != ['completed', 'completed']
+E   
+E   First differing element 1:
+E   'failed'
+E   'completed'
+E   
+E   - ['completed', 'failed']
+E   ?                ^^^
+E   
+E   + ['completed', 'completed']
+E   ?                ^^^^ ++
+E    : [{'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'renamer', 'version': 1, 'state': 'completed', 'command_id': '7f7719aa-ccd9-517a-84fb-b66d470addc3', 'duration_s': 0.01, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpdo907r36/vault/20261008-101411-final-title.md', 'changed_fields': ['frontmatter.title-slug', 'transcript.filename']}, {'item_id': '8e1c0cfa08f3d906', 'ep_slug': 'emitter', 'version': 1, 'state': 'failed', 'command_id': '47b5b791-b952-50e4-8c75-48409241a587', 'duration_s': 0.0, 'returncode': 0, 'md_path': '/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/tmp/tmpdo907r36/vault/20261008-101411-final-title.md', 'changed_fields': [], 'error': "events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)", 'reason_code': 'result_apply_failed'}]
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ PublicationTest.test_transaction_rolls_back_completion_and_tickets_together __
+
+self = <pass_events_test.PublicationTest testMethod=test_transaction_rolls_back_completion_and_tickets_together>
+
+    def test_transaction_rolls_back_completion_and_tickets_together(self):
+        for _ in passes.run_auto(self.item):
+            pass
+        before = len(self.outbox())
+        with patch.object(ledger, "set_item_state", side_effect=RuntimeError("injected failure")):
+>           with self.assertRaises(RuntimeError):
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AssertionError: RuntimeError not raised
+
+tests/pass_events_test.py:406: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ PublicationTest.test_unbuildable_and_oversized_events_are_dropped_without_raising _
+
+self = <pass_events_test.PublicationTest testMethod=test_unbuildable_and_oversized_events_are_dropped_without_raising>
+
+    def test_unbuildable_and_oversized_events_are_dropped_without_raising(self):
+        for _ in passes.run_auto(self.item):
+            pass
+        huge = {"type": "intake.detected", "key": "huge", "data": {"description": "x" * (1100 * 1024)}}
+        nodot = {"type": "nodot", "key": "bad-type", "data": {}}
+        ledger.connect().execute(
+            "UPDATE passes SET result=? WHERE item_id=? AND ep_slug='emitter'",
+            (json.dumps({"wax_ep_version": 1, "events": [huge, self.tickets[0], nodot]}), self.item))
+        receipt = finalize.finalize(self.item)
+>       self.assertTrue(receipt["finalized"])
+E       AssertionError: False is not true
+
+tests/pass_events_test.py:422: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+___ OrderingTest.test_events_publish_in_plan_order_then_slug_then_list_order ___
+
+self = <pass_events_test.OrderingTest testMethod=test_events_publish_in_plan_order_then_slug_then_list_order>
+
+    def test_events_publish_in_plan_order_then_slug_then_list_order(self):
+        # Alphabetical would be alpha, beta, zeta; the plan walks alpha's requirement first.
+        emits = ["intake.detected"]
+        self.add_pass("zeta-emitter", {"events": [self.ticket("zeta one", 1, 2), self.ticket("zeta two", 2, 2)]},
+                      emits=emits)
+        self.add_pass("alpha-emitter", {"events": [self.ticket("alpha one")]}, emits=emits,
+                      requires=["zeta-emitter"])
+        self.add_pass("beta-emitter", {"events": [self.ticket("beta one")]}, emits=emits)
+        self.assertEqual(passes.ordered(passes.registry()), ["zeta-emitter", "alpha-emitter", "beta-emitter"])
+        passes.run_auto(self.item)
+>       self.assertEqual(finalize.finalize(self.item)["pass_events"], 4)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'pass_events'
+
+tests/pass_events_test.py:462: KeyError
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 zeta-emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+WARNING  wax.passes:passes.py:1145 alpha-emitter dependency_failed for 8e1c0cfa08f3d906 (attempt 1): waiting on zeta-emitter (failed@v1)
+WARNING  wax.passes:passes.py:1355 beta-emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ DependencyGateTest.test_gate_failure_withholds_completion_and_the_fix_converges_with_one_attempt_trail _
+
+self = <pass_events_test.DependencyGateTest testMethod=test_gate_failure_withholds_completion_and_the_fix_converges_with_one_attempt_trail>
+
+    def test_gate_failure_withholds_completion_and_the_fix_converges_with_one_attempt_trail(self):
+        passes.run_auto(self.item)
+        self.assertEqual(finalize.finalize(self.item)["reason_code"], "passes_incomplete")
+        self.set_failing("renamer", False)
+        outcomes = {o["ep_slug"]: o for o in passes.run_auto(self.item)}
+        self.assertEqual(outcomes["renamer"]["state"], "completed")
+>       self.assertEqual(outcomes["emitter"]["state"], "completed")
+E       AssertionError: 'failed' != 'completed'
+E       - failed
+E       + completed
+
+tests/pass_events_test.py:526: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 renamer provider_down for 8e1c0cfa08f3d906 (attempt 1, rc=1): upstream said no
+WARNING  wax.passes:passes.py:1145 emitter dependency_failed for 8e1c0cfa08f3d906 (attempt 1): waiting on renamer (failed@v1)
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 2, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ DependencyGateTest.test_wax_ep_sweep_converges_once_the_dependency_is_repaired _
+
+self = <pass_events_test.DependencyGateTest testMethod=test_wax_ep_sweep_converges_once_the_dependency_is_repaired>
+
+    def test_wax_ep_sweep_converges_once_the_dependency_is_repaired(self):
+        cli = _load_cli()
+        for _ in range(3):
+            passes.run_auto(self.item)
+        self.set_failing("renamer", False)
+        out = cli.ep_sweep(max_attempts=3, slug=None, dry_run=False, limit=0)
+        self.assertEqual(out["candidates"], 1)
+        # With subgraph-gated publication the intake event lands via the
+        # publication pass the moment the emitter's subgraph converges; the
+        # completion follows and its own enqueue is a dedup no-op.
+>       self.assertEqual(out["publications"][self.item]["pass_events"], 1)
+E       AssertionError: 0 != 1
+
+tests/pass_events_test.py:551: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 renamer provider_down for 8e1c0cfa08f3d906 (attempt 1, rc=1): upstream said no
+WARNING  wax.passes:passes.py:1145 emitter dependency_failed for 8e1c0cfa08f3d906 (attempt 1): waiting on renamer (failed@v1)
+WARNING  wax.passes:passes.py:1355 renamer provider_down for 8e1c0cfa08f3d906 (attempt 2, rc=1): upstream said no
+WARNING  wax.passes:passes.py:1145 emitter dependency_failed for 8e1c0cfa08f3d906 (attempt 2): waiting on renamer (failed@v1)
+WARNING  wax.passes:passes.py:511 renamer EXHAUSTED for 8e1c0cfa08f3d906 after 3 attempt(s) (v1): provider_down
+WARNING  wax.passes:passes.py:1355 renamer provider_down for 8e1c0cfa08f3d906 (attempt 3, rc=1): upstream said no
+WARNING  wax.passes:passes.py:1145 emitter dependency_failed for 8e1c0cfa08f3d906 (attempt 3): waiting on renamer (failed@v1)
+WARNING  wax.passes:passes.py:1145 emitter dependency_failed for 8e1c0cfa08f3d906 (attempt 4): waiting on renamer (failed@v1)
+WARNING  wax.passes:passes.py:511 emitter EXHAUSTED for 8e1c0cfa08f3d906 after 5 attempt(s) (v1): result_apply_failed
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 5, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+__ DoctorProbeTest.test_pending_pass_event_report_tracks_finalized_items_only __
+
+self = <pass_events_test.DoctorProbeTest testMethod=test_pending_pass_event_report_tracks_finalized_items_only>
+
+    def test_pending_pass_event_report_tracks_finalized_items_only(self):
+        self.add_renamer()
+        self.add_emitter([self.ticket("One", 1, 2), self.ticket("Two", 2, 2)])
+        passes.run_auto(self.item)
+        self.assertEqual(self.cli.pending_pass_event_report(), [], "not finalized: not due yet")
+>       self.assertEqual(finalize.finalize(self.item)["pass_events"], 2)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'pass_events'
+
+tests/pass_events_test.py:751: KeyError
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+___________ EventSchemaTest.test_valid_events_still_pass_and_publish ___________
+
+self = <passes_chain_test.EventSchemaTest testMethod=test_valid_events_still_pass_and_publish>
+
+    def test_valid_events_still_pass_and_publish(self):
+        self.add_pass("emitter", {"events": [self.ticket("Ship it")]},
+                      emits=["intake.detected"], requires=[])
+>       self.assertEqual(passes.run(self.item, "emitter")["state"], "completed")
+E       AssertionError: 'failed' != 'completed'
+E       - failed
+E       + completed
+
+tests/passes_chain_test.py:324: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+_ EarlyPublicationTest.test_events_publish_when_the_subgraph_is_done_not_the_plan _
+
+self = <passes_chain_test.EarlyPublicationTest testMethod=test_events_publish_when_the_subgraph_is_done_not_the_plan>
+
+    def test_events_publish_when_the_subgraph_is_done_not_the_plan(self):
+        self.add_pass("renamer", {"frontmatter": {"title-slug": "final-title"},
+                                  "transcript": {"slug": "final-title"}})
+        self.add_pass("emitter", {"events": [self.ticket("Ship it")]},
+                      emits=["intake.detected"], requires=["renamer"])
+        self.add_pass("slowpoke", fails=True)  # the wedged sibling
+        passes.run_auto(self.item)
+        # The plan is NOT complete: slowpoke failed, so no completion event.
+        self.assertEqual(self.outbox(COMPLETED), [])
+        published = finalize.publish_pass_events(self.item)
+>       self.assertEqual(published["pass_events"], 1)
+E       AssertionError: 0 != 1
+
+tests/passes_chain_test.py:340: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  wax.passes:passes.py:1355 emitter result_apply_failed for 8e1c0cfa08f3d906 (attempt 1, rc=0): events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+WARNING  wax.passes:passes.py:1355 slowpoke provider_down for 8e1c0cfa08f3d906 (attempt 1, rc=1): upstream said no
+__________ FetchRegistryTest.test_bad_json_and_bad_shape_are_invalid ___________
+
+self = <pjregistry_test.FetchRegistryTest testMethod=test_bad_json_and_bad_shape_are_invalid>
+
+    def test_bad_json_and_bad_shape_are_invalid(self):
+>       self.failure(lambda n: (200, b"<html>", 0), "registry_invalid", requests=1)
+
+tests/pjregistry_test.py:141: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pjregistry_test.py:98: in failure
+    with Server(responder) as server:
+         ^^^^^^^^^^^^^^^^^
+tests/pjregistry_test.py:70: in __init__
+    self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+________________ FetchRegistryTest.test_client_errors_fail_fast ________________
+
+self = <pjregistry_test.FetchRegistryTest testMethod=test_client_errors_fail_fast>
+
+    def test_client_errors_fail_fast(self):
+>       error = self.failure(lambda n: (404, b'{"error":"Unknown registry endpoint","code":"not_found"}', 0),
+                             "registry_unavailable", requests=1)
+
+tests/pjregistry_test.py:124: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pjregistry_test.py:98: in failure
+    with Server(responder) as server:
+         ^^^^^^^^^^^^^^^^^
+tests/pjregistry_test.py:70: in __init__
+    self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+__ FetchRegistryTest.test_never_routes_loopback_through_an_environment_proxy ___
+
+self = <pjregistry_test.FetchRegistryTest testMethod=test_never_routes_loopback_through_an_environment_proxy>
+
+    def test_never_routes_loopback_through_an_environment_proxy(self):
+>       dead = f"http://127.0.0.1:{closed_port()}"
+                                   ^^^^^^^^^^^^^
+
+tests/pjregistry_test.py:112: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pjregistry_test.py:87: in closed_port
+    with socket.socket() as sock:
+         ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+______________ FetchRegistryTest.test_reads_the_snapshot_endpoint ______________
+
+self = <pjregistry_test.FetchRegistryTest testMethod=test_reads_the_snapshot_endpoint>
+
+    def test_reads_the_snapshot_endpoint(self):
+>       with Server(lambda n: ok()) as server:
+             ^^^^^^^^^^^^^^^^^^^^^^
+
+tests/pjregistry_test.py:106: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pjregistry_test.py:70: in __init__
+    self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+___________ FetchRegistryTest.test_refused_connection_is_unavailable ___________
+
+self = <pjregistry_test.FetchRegistryTest testMethod=test_refused_connection_is_unavailable>
+
+    def test_refused_connection_is_unavailable(self):
+        started = time.monotonic()
+        with self.assertRaises(pjregistry.RegistryError) as caught:
+>           pjregistry.fetch_registry(f"http://127.0.0.1:{closed_port()}", attempts=2, backoff=0)
+                                                          ^^^^^^^^^^^^^
+
+tests/pjregistry_test.py:133: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pjregistry_test.py:87: in closed_port
+    with socket.socket() as sock:
+         ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+______ FetchRegistryTest.test_server_errors_are_retried_then_unavailable _______
+
+self = <pjregistry_test.FetchRegistryTest testMethod=test_server_errors_are_retried_then_unavailable>
+
+    def test_server_errors_are_retried_then_unavailable(self):
+>       with Server(lambda n: (503, b'{"error":"db","code":"registry_unavailable"}', 0) if n == 1 else ok()) as server:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/pjregistry_test.py:118: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pjregistry_test.py:70: in __init__
+    self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+________ FetchRegistryTest.test_slow_registry_times_out_as_unavailable _________
+
+self = <pjregistry_test.FetchRegistryTest testMethod=test_slow_registry_times_out_as_unavailable>
+
+    def test_slow_registry_times_out_as_unavailable(self):
+>       self.failure(lambda n: (200, b"{}", 0.5), "registry_unavailable", requests=1, attempts=1, timeout=0.1)
+
+tests/pjregistry_test.py:138: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/pjregistry_test.py:98: in failure
+    with Server(responder) as server:
+         ^^^^^^^^^^^^^^^^^
+tests/pjregistry_test.py:70: in __init__
+    self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+__ PortabilityTest.test_systemd_render_handles_spaces_and_special_characters ___
+
+self = <portability_test.PortabilityTest testMethod=test_systemd_render_handles_spaces_and_special_characters>
+
+    def test_systemd_render_handles_spaces_and_special_characters(self):
+        installer = load_systemd_installer()
+        with tempfile.TemporaryDirectory(prefix="Hey Ma #100% $") as directory:
+            repo = Path(directory)
+            component = repo / "components/wax"
+            template_dir = component / "deploy/systemd/user"
+            template_dir.mkdir(parents=True)
+            source = COMPONENT_ROOT / "deploy/systemd/user/waxd.service"
+            (template_dir / "waxd.service").write_text(source.read_text())
+            executable = repo / "bin/waxd"
+            executable.parent.mkdir()
+            executable.write_text("#!/bin/sh\nexit 0\n")
+            executable.chmod(0o755)
+            rendered = installer.render(component, repo)
+            uri = (component / "docs/WAX-DESIGN.md").as_uri()
+            self.assertIn(f'Documentation={uri.replace("%", "%%")}', rendered)
+            self.assertIn("%%20", rendered)
+            self.assertIn("%%23", rendered)
+            self.assertIn("%%25", rendered)
+            self.assertIn('ExecStart="', rendered)
+            self.assertIn("Hey Ma #100%% \\x24", rendered)
+            self.assertNotIn("@WAX_", rendered)
+            verifier = shutil.which("systemd-analyze")
+            if verifier:
+                unit = repo / "waxd.service"
+                unit.write_text(rendered)
+                result = subprocess.run(
+                    [verifier, "--user", "verify", str(unit)],
+                    capture_output=True,
+                    text=True,
+                )
+>               self.assertEqual(result.returncode, 0, result.stderr)
+E               AssertionError: 1 != 0 : Failed to lookup RuntimeDirectory path: No such device or address
+E               Failed to initialize manager: No such device or address
+
+tests/portability_test.py:210: AssertionError
+____ ProjectExtractionTest.test_executable_runs_under_the_pass_interpreter _____
+
+self = <project_extraction_test.ProjectExtractionTest testMethod=test_executable_runs_under_the_pass_interpreter>
+
+    def test_executable_runs_under_the_pass_interpreter(self):
+>       env = {**os.environ, "PJ_REGISTRY_URL": f"http://127.0.0.1:{closed_port()}", "PJ_PROJECT_REGISTRY": ""}
+                                                                    ^^^^^^^^^^^^^
+
+tests/project_extraction_test.py:309: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/project_extraction_test.py:89: in closed_port
+    with socket.socket() as sock:
+         ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+____ PostJsonTest.test_a_redirect_is_a_failure_and_the_key_never_follows_it ____
+
+self = <provider_test.PostJsonTest testMethod=test_a_redirect_is_a_failure_and_the_key_never_follows_it>
+
+    def test_a_redirect_is_a_failure_and_the_key_never_follows_it(self):
+        seen = []
+    
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen.append((self.path, self.headers.get("Authorization")))
+                self.send_response(302)
+                self.send_header("Location", "/elsewhere")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+    
+            do_GET = do_POST
+    
+            def log_message(self, *_args):
+                pass
+    
+>       server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/provider_test.py:159: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_ OldDaemonRefusalTest.test_a_live_old_socket_beats_a_mirror_that_claims_the_capability _
+
+self = <split_daemon_guard_test.OldDaemonRefusalTest testMethod=test_a_live_old_socket_beats_a_mirror_that_claims_the_capability>
+
+    def test_a_live_old_socket_beats_a_mirror_that_claims_the_capability(self):
+        item_id, audio = self.queued_item("archived")
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:150: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x7b1b796be3c0>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_ OldDaemonRefusalTest.test_refuses_a_queued_item_too_because_the_old_worker_would_pick_it_up _
+
+self = <split_daemon_guard_test.OldDaemonRefusalTest testMethod=test_refuses_a_queued_item_too_because_the_old_worker_would_pick_it_up>
+
+    def test_refuses_a_queued_item_too_because_the_old_worker_would_pick_it_up(self):
+        item_id, audio = self.queued_item("pending")
+        sha = ledger.sha256_file(audio)
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:121: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x7b1c7d747890>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_ OldDaemonRefusalTest.test_refuses_an_item_in_processing_and_changes_nothing __
+
+self = <split_daemon_guard_test.OldDaemonRefusalTest testMethod=test_refuses_an_item_in_processing_and_changes_nothing>
+
+    def test_refuses_an_item_in_processing_and_changes_nothing(self):
+        item_id, audio = self.queued_item("archived")
+        sha = ledger.sha256_file(audio)
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:109: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x7b1c7d746d50>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+__________ OldDaemonRefusalTest.test_the_cli_exits_2_with_the_message __________
+
+self = <split_daemon_guard_test.OldDaemonRefusalTest testMethod=test_the_cli_exits_2_with_the_message>
+
+    def test_the_cli_exits_2_with_the_message(self):
+        item_id, audio = self.queued_item("archived")
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x7b1b79dd3a80>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+____ UnaffectedPathsTest.test_a_finished_item_is_split_under_an_old_daemon _____
+
+self = <split_daemon_guard_test.UnaffectedPathsTest testMethod=test_a_finished_item_is_split_under_an_old_daemon>
+
+    def test_a_finished_item_is_split_under_an_old_daemon(self):
+        # complete/skipped items need no halt: there is no in-flight work to stop or publish
+        item_id, audio = self.queued_item("complete")
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:168: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x7b1b79dd3820>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_______ UnaffectedPathsTest.test_dry_run_still_works_under_an_old_daemon _______
+
+self = <split_daemon_guard_test.UnaffectedPathsTest testMethod=test_dry_run_still_works_under_an_old_daemon>
+
+    def test_dry_run_still_works_under_an_old_daemon(self):
+        item_id, audio = self.queued_item("archived")
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:161: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x7b1c7d736570>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_____ UnaffectedPathsTest.test_no_boundary_is_reported_under_an_old_daemon _____
+
+self = <split_daemon_guard_test.UnaffectedPathsTest testMethod=test_no_boundary_is_reported_under_an_old_daemon>
+
+    def test_no_boundary_is_reported_under_an_old_daemon(self):
+        import shutil
+        dest = paths.INBOX / "talk.ogg"
+        shutil.copy2(sup.fixture_ogg("continuous_activity"), dest)
+        item_id = ledger.upsert_item(dest, origin="inbox")
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x7b1b79604e20>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+____ NewDaemonTest.test_a_daemon_that_advertises_the_fence_may_halt_an_item ____
+
+self = <split_daemon_guard_test.NewDaemonTest testMethod=test_a_daemon_that_advertises_the_fence_may_halt_an_item>
+
+    def test_a_daemon_that_advertises_the_fence_may_halt_an_item(self):
+        item_id, audio = self.queued_item("archived")
+>       self.start_daemon({"daemon": {"pid": 0, "capabilities": [fence.CAPABILITY]}})
+
+tests/split_daemon_guard_test.py:206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x7b1b79c279b0>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_ LiveCaptureUnderAnOldDaemon.test_live_no_boundary_leaves_the_capture_recording _
+tests/split_daemon_guard_test.py:234: in setUp
+    self.old = FakeDaemon(OldDaemonRefusalTest.OLD_SNAPSHOT)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x7b1b79ccfe50>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_ LiveCaptureUnderAnOldDaemon.test_live_split_stops_finalizes_and_holds_without_restarting _
+tests/split_daemon_guard_test.py:234: in setUp
+    self.old = FakeDaemon(OldDaemonRefusalTest.OLD_SNAPSHOT)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x7b1b79ccd350>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_ TicketableTest.test_declared_events_pass_the_runner_validation_for_the_shipped_registry_entry _
+
+self = <ticketable_test.TicketableTest testMethod=test_declared_events_pass_the_runner_validation_for_the_shipped_registry_entry>
+
+    def test_declared_events_pass_the_runner_validation_for_the_shipped_registry_entry(self):
+        validate = getattr(passes, "_validated_events", None)
+        if validate is None:
+            self.skipTest("runner has no pass-event validation")
+        with patch.object(passes, "REGISTRY_DIR", COMPONENT_ROOT / "config" / "passes.d"):
+            entry = passes.registry()["ticketable"]
+        self.assertEqual(entry["emits"], ["intake.detected"])
+        _, result, _, _ = self.run_main(self.note(), tickets(("gruvato", WAITLIST), ("bb", SCHEMA)))
+>       self.assertEqual(validate(entry, result), result["events"])
+                         ^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/ticketable_test.py:317: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ep = {'_path': '/home/delorenj/HeyMa/.worktrees/heyma-18-acceptance/components/wax/config/passes.d/ticketable.yaml', 'auto': False, 'capabilities': ['document'], 'clobber': [], ...}
+result = {'events': [{'data': {'count': 2, 'description': 'Add a waitlist signup form to the gruvato home page.', 'index': 1, '...ank.', 'project_id': 'bb', 'transcript': '20261008-091003-groovato-launch-and-event-schema.md'}]}, 'wax_ep_version': 1}
+
+    def _validated_events(ep: dict[str, Any], result: dict[str, Any]) -> list[dict[str, Any]]:
+        """Validate a result's optional `events` list; return it, or raise PassError.
+    
+        Events are published later by finalize() under a content-keyed id, so the
+        only moment a malformed one can be refused cheaply — and cost the pass
+        nothing but its own state — is here. The registry `emits` allowlist is
+        checked lazily, per result, so a typo in one pass's YAML fails that pass's
+        runs rather than raising out of ordered() and taking down every item.
+    
+        Messages carry indexes and shapes, never `data` content: a transcript-derived
+        description does not belong in a ledger `detail` or a journal line.
+        """
+        slug = ep.get("slug") or "?"
+        emits = ep.get("emits")
+        if emits is not None and (not isinstance(emits, list)
+                                  or any(not isinstance(t, str) or not _EVENT_TYPE.match(t) for t in emits)):
+            raise PassError(f"invalid emits for {slug}: expected a list of '<entity>.<action>' strings")
+        declared = result.get("events")
+        if declared is None:
+            return []
+        if not isinstance(declared, list):
+            raise PassError("enrichment result events must be a list")
+        if not declared:
+            return []
+        if len(declared) > MAX_EVENTS_PER_RESULT:
+            raise PassError(f"enrichment result declares {len(declared)} events; limit is {MAX_EVENTS_PER_RESULT}")
+        if not emits:
+            raise PassError(f"pass {slug} returned events but its registry entry declares no emits")
+        seen: set[str] = set()
+        for index, event in enumerate(declared):
+            where = f"events[{index}]"
+            if not isinstance(event, dict):
+                raise PassError(f"{where} must be an object")
+            if set(event) != {"type", "key", "data"}:
+                raise PassError(f"{where} must have exactly the keys type, key, data")
+            event_type, key, data = event["type"], event["key"], event["data"]
+            if not isinstance(event_type, str) or not _EVENT_TYPE.match(event_type):
+                raise PassError(f"{where}.type must match <entity>.<action> in lowercase")
+            if event_type not in emits:
+                raise PassError(f"{where}.type {event_type} is not declared in {slug} emits")
+            if not isinstance(key, str) or not _EVENT_KEY.match(key):
+                raise PassError(f"{where}.key must match {_EVENT_KEY.pattern}")
+            if key in seen:
+                raise PassError(f"{where}.key duplicates an earlier event key")
+            seen.add(key)
+            if not isinstance(data, dict):
+                raise PassError(f"{where}.data must be an object")
+            if "project" in data:
+                raise PassError(f"{where}.data must not contain 'project': the envelope owns it")
+            try:
+                encoded = json.dumps(data, ensure_ascii=False, allow_nan=False)
+            except (TypeError, ValueError, RecursionError):
+                raise PassError(f"{where}.data is not JSON-serializable") from None
+            if len(encoded.encode("utf-8")) > MAX_EVENT_DATA_BYTES:
+                raise PassError(f"{where}.data exceeds {MAX_EVENT_DATA_BYTES} bytes")
+            # Shape is not the contract — the Bloodbank schema is. A violation fails
+            # this pass with result_apply_failed before the note or ledger moves.
+            try:
+                validate_event_data(event_type, data, relaxed=True)
+            except PassError as exc:
+>               raise PassError(f"{where}.data: {exc}") from None
+E               wax.passes.PassError: events[0].data: no Bloodbank schema for 'intake.detected' at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/h18OFmN/home/code/33GOD/bloodbank/schemas/bloodbank/audio/intake.detected.json; author schemas/bloodbank/audio/intake.detected.json first (schema-first)
+
+src/wax/passes.py:845: PassError
+________ TicketableTest.test_executable_runs_under_the_pass_interpreter ________
+
+self = <ticketable_test.TicketableTest testMethod=test_executable_runs_under_the_pass_interpreter>
+
+    def test_executable_runs_under_the_pass_interpreter(self):
+>       env = {**os.environ, "PJ_REGISTRY_URL": f"http://127.0.0.1:{closed_port()}", "PJ_PROJECT_REGISTRY": ""}
+                                                                    ^^^^^^^^^^^^^
+
+tests/ticketable_test.py:320: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/ticketable_test.py:81: in closed_port
+    with socket.socket() as sock:
+         ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_______________ EmbedTest.test_digest_mismatch_refuses_the_sweep _______________
+
+self = <transcriptions_embed_test.EmbedTest testMethod=test_digest_mismatch_refuses_the_sweep>
+
+    def test_digest_mismatch_refuses_the_sweep(self):
+>       with FakeOllama(digest="0" * 64) as fake:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/transcriptions_embed_test.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/transcriptions_embed_test.py:51: in __init__
+    self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+____ EmbedTest.test_non_unit_vector_is_renormalised_and_wrong_length_raises ____
+
+self = <transcriptions_embed_test.EmbedTest testMethod=test_non_unit_vector_is_renormalised_and_wrong_length_raises>
+
+    def test_non_unit_vector_is_renormalised_and_wrong_length_raises(self):
+>       with FakeOllama(scale=3.0) as fake:
+             ^^^^^^^^^^^^^^^^^^^^^
+
+tests/transcriptions_embed_test.py:119: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/transcriptions_embed_test.py:51: in __init__
+    self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_______ EmbedTest.test_query_digest_mismatch_refuses_and_caches_nothing ________
+
+self = <transcriptions_embed_test.EmbedTest testMethod=test_query_digest_mismatch_refuses_and_caches_nothing>
+
+    def test_query_digest_mismatch_refuses_and_caches_nothing(self):
+        # A re-tagged model must not embed the query into a different space than the stored vectors,
+        # nor leave that vector cached under the active model_id.
+>       with FakeOllama(digest="0" * 64) as fake:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/transcriptions_embed_test.py:138: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/transcriptions_embed_test.py:51: in __init__
+    self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_______________ EmbedTest.test_query_gets_the_instruction_prefix _______________
+
+self = <transcriptions_embed_test.EmbedTest testMethod=test_query_gets_the_instruction_prefix>
+
+    def test_query_gets_the_instruction_prefix(self):
+>       with FakeOllama() as fake:
+             ^^^^^^^^^^^^
+
+tests/transcriptions_embed_test.py:107: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/transcriptions_embed_test.py:51: in __init__
+    self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+__________________ EmbedTest.test_request_shape_and_batching ___________________
+
+self = <transcriptions_embed_test.EmbedTest testMethod=test_request_shape_and_batching>
+
+    def test_request_shape_and_batching(self):
+>       with FakeOllama() as fake:
+             ^^^^^^^^^^^^
+
+tests/transcriptions_embed_test.py:91: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/transcriptions_embed_test.py:51: in __init__
+    self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_______ EmbedTest.test_sweep_stops_before_any_batch_when_the_gpu_is_busy _______
+
+self = <transcriptions_embed_test.EmbedTest testMethod=test_sweep_stops_before_any_batch_when_the_gpu_is_busy>
+
+    def test_sweep_stops_before_any_batch_when_the_gpu_is_busy(self):
+>       with FakeOllama() as fake:
+             ^^^^^^^^^^^^
+
+tests/transcriptions_embed_test.py:152: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/transcriptions_embed_test.py:51: in __init__
+    self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+_____________ EmbedTest.test_unload_asks_ollama_to_drop_the_model ______________
+
+self = <transcriptions_embed_test.EmbedTest testMethod=test_unload_asks_ollama_to_drop_the_model>
+
+    def test_unload_asks_ollama_to_drop_the_model(self):
+>       with FakeOllama() as fake:
+             ^^^^^^^^^^^^
+
+tests/transcriptions_embed_test.py:147: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/transcriptions_embed_test.py:51: in __init__
+    self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:453: in __init__
+    self.socket = socket.socket(self.address_family,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.socket fd=-1, family=0, type=0, proto=0>
+family = <AddressFamily.AF_INET: 2>, type = <SocketKind.SOCK_STREAM: 1>
+proto = 0, fileno = None
+
+    def __init__(self, family=-1, type=-1, proto=-1, fileno=None):
+        # For user code address family and type values are IntEnum members, but
+        # for the underlying _socket.socket they're just integers. The
+        # constructor of _socket.socket converts the given argument to an
+        # integer automatically.
+        if fileno is None:
+            if family == -1:
+                family = AF_INET
+            if type == -1:
+                type = SOCK_STREAM
+            if proto == -1:
+                proto = 0
+>       _socket.socket.__init__(self, family, type, proto, fileno)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socket.py:233: PermissionError
+=========================== short test summary info ============================
+FAILED tests/pass_events_test.py::EventValidationTest::test_events_on_a_reported_skip_are_recorded_but_never_published
+FAILED tests/pass_events_test.py::EventValidationTest::test_valid_events_are_recorded_verbatim_with_the_result
+FAILED tests/pass_events_test.py::PublicationTest::test_a_new_key_from_a_rerun_publishes_only_the_new_ticket
+FAILED tests/pass_events_test.py::PublicationTest::test_a_non_list_events_value_in_the_ledger_never_blocks_a_completion
+FAILED tests/pass_events_test.py::PublicationTest::test_backfill_on_a_finalized_item_is_correlated_to_the_prior_completion
+FAILED tests/pass_events_test.py::PublicationTest::test_backfill_waits_for_the_transcript_and_says_why
+FAILED tests/pass_events_test.py::PublicationTest::test_completion_payload_carries_no_inline_events
+FAILED tests/pass_events_test.py::PublicationTest::test_event_ids_are_content_keyed_and_recorded_in_pass_events
+FAILED tests/pass_events_test.py::PublicationTest::test_intake_envelopes_validate_against_the_bloodbank_schema
+FAILED tests/pass_events_test.py::PublicationTest::test_new_completion_drains_completed_then_each_ticket_in_list_order
+FAILED tests/pass_events_test.py::PublicationTest::test_refinalizing_never_duplicates
+FAILED tests/pass_events_test.py::PublicationTest::test_replanning_into_a_second_completion_does_not_duplicate_tickets
+FAILED tests/pass_events_test.py::PublicationTest::test_rerunning_the_pass_with_the_same_keys_republishes_nothing
+FAILED tests/pass_events_test.py::PublicationTest::test_runner_stamps_win_and_follow_the_title_slug_rename
+FAILED tests/pass_events_test.py::PublicationTest::test_transaction_rolls_back_completion_and_tickets_together
+FAILED tests/pass_events_test.py::PublicationTest::test_unbuildable_and_oversized_events_are_dropped_without_raising
+FAILED tests/pass_events_test.py::OrderingTest::test_events_publish_in_plan_order_then_slug_then_list_order
+FAILED tests/pass_events_test.py::DependencyGateTest::test_gate_failure_withholds_completion_and_the_fix_converges_with_one_attempt_trail
+FAILED tests/pass_events_test.py::DependencyGateTest::test_wax_ep_sweep_converges_once_the_dependency_is_repaired
+FAILED tests/pass_events_test.py::DoctorProbeTest::test_pending_pass_event_report_tracks_finalized_items_only
+FAILED tests/passes_chain_test.py::EventSchemaTest::test_valid_events_still_pass_and_publish
+FAILED tests/passes_chain_test.py::EarlyPublicationTest::test_events_publish_when_the_subgraph_is_done_not_the_plan
+FAILED tests/pjregistry_test.py::FetchRegistryTest::test_bad_json_and_bad_shape_are_invalid
+FAILED tests/pjregistry_test.py::FetchRegistryTest::test_client_errors_fail_fast
+FAILED tests/pjregistry_test.py::FetchRegistryTest::test_never_routes_loopback_through_an_environment_proxy
+FAILED tests/pjregistry_test.py::FetchRegistryTest::test_reads_the_snapshot_endpoint
+FAILED tests/pjregistry_test.py::FetchRegistryTest::test_refused_connection_is_unavailable
+FAILED tests/pjregistry_test.py::FetchRegistryTest::test_server_errors_are_retried_then_unavailable
+FAILED tests/pjregistry_test.py::FetchRegistryTest::test_slow_registry_times_out_as_unavailable
+FAILED tests/portability_test.py::PortabilityTest::test_systemd_render_handles_spaces_and_special_characters
+FAILED tests/project_extraction_test.py::ProjectExtractionTest::test_executable_runs_under_the_pass_interpreter
+FAILED tests/provider_test.py::PostJsonTest::test_a_redirect_is_a_failure_and_the_key_never_follows_it
+FAILED tests/split_daemon_guard_test.py::OldDaemonRefusalTest::test_a_live_old_socket_beats_a_mirror_that_claims_the_capability
+FAILED tests/split_daemon_guard_test.py::OldDaemonRefusalTest::test_refuses_a_queued_item_too_because_the_old_worker_would_pick_it_up
+FAILED tests/split_daemon_guard_test.py::OldDaemonRefusalTest::test_refuses_an_item_in_processing_and_changes_nothing
+FAILED tests/split_daemon_guard_test.py::OldDaemonRefusalTest::test_the_cli_exits_2_with_the_message
+FAILED tests/split_daemon_guard_test.py::UnaffectedPathsTest::test_a_finished_item_is_split_under_an_old_daemon
+FAILED tests/split_daemon_guard_test.py::UnaffectedPathsTest::test_dry_run_still_works_under_an_old_daemon
+FAILED tests/split_daemon_guard_test.py::UnaffectedPathsTest::test_no_boundary_is_reported_under_an_old_daemon
+FAILED tests/split_daemon_guard_test.py::NewDaemonTest::test_a_daemon_that_advertises_the_fence_may_halt_an_item
+FAILED tests/split_daemon_guard_test.py::LiveCaptureUnderAnOldDaemon::test_live_no_boundary_leaves_the_capture_recording
+FAILED tests/split_daemon_guard_test.py::LiveCaptureUnderAnOldDaemon::test_live_split_stops_finalizes_and_holds_without_restarting
+FAILED tests/ticketable_test.py::TicketableTest::test_declared_events_pass_the_runner_validation_for_the_shipped_registry_entry
+FAILED tests/ticketable_test.py::TicketableTest::test_executable_runs_under_the_pass_interpreter
+FAILED tests/transcriptions_embed_test.py::EmbedTest::test_digest_mismatch_refuses_the_sweep
+FAILED tests/transcriptions_embed_test.py::EmbedTest::test_non_unit_vector_is_renormalised_and_wrong_length_raises
+FAILED tests/transcriptions_embed_test.py::EmbedTest::test_query_digest_mismatch_refuses_and_caches_nothing
+FAILED tests/transcriptions_embed_test.py::EmbedTest::test_query_gets_the_instruction_prefix
+FAILED tests/transcriptions_embed_test.py::EmbedTest::test_request_shape_and_batching
+FAILED tests/transcriptions_embed_test.py::EmbedTest::test_sweep_stops_before_any_batch_when_the_gpu_is_busy
+FAILED tests/transcriptions_embed_test.py::EmbedTest::test_unload_asks_ollama_to_drop_the_model
+ERROR tests/chat_chain_deadline_test.py::TruncatedResponseTest::test_a_chain_of_short_bodies_fails_with_reason_code_first
+ERROR tests/chat_chain_deadline_test.py::TruncatedResponseTest::test_the_shared_provider_maps_a_short_body_too
+ERROR tests/chat_chain_deadline_test.py::TruncatedResponseTest::test_title_slug_falls_through_a_short_body_and_the_glm_route_serves
+ERROR tests/chat_chain_deadline_test.py::TruncatedResponseTest::test_title_slug_maps_a_garbled_status_line_to_a_reason_code
+ERROR tests/chat_chain_deadline_test.py::TruncatedResponseTest::test_title_slug_maps_a_short_body_to_a_reason_code
+ERROR tests/chat_chain_deadline_test.py::DeadlineTest::test_a_trickle_is_cut_off_by_the_deadline_and_the_next_member_serves
+ERROR tests/chat_chain_deadline_test.py::DeadlineTest::test_an_exhausted_budget_skips_members_and_still_reports_every_one
+ERROR tests/chat_chain_deadline_test.py::DeadlineTest::test_request_timeouts_shrink_to_what_is_left
+ERROR tests/chat_chain_deadline_test.py::DeadlineTest::test_the_runner_timeout_sets_the_budget
+ERROR tests/chat_chain_deadline_test.py::AnthropicServedTest::test_an_anthropic_served_by_fails_closed_without_falling_through
+ERROR tests/chat_chain_deadline_test.py::AnthropicServedTest::test_provenance_reads_the_gateway_headers
+ERROR tests/chat_chain_deadline_test.py::AnthropicServedTest::test_run_chain_refuses_an_anthropic_answer_and_an_anthropic_member
+ERROR tests/chat_chain_deadline_test.py::AnthropicServedTest::test_the_shared_chat_json_refuses_it
+ERROR tests/chat_chain_deadline_test.py::TicketableProvenanceTest::test_ticketable_records_served_by_and_falls_through_a_short_body
+51 failed, 1167 passed, 22 skipped, 14 errors, 614 subtests passed in 207.29s (0:03:27)
+
+EXIT_CODE=1

@@ -1,0 +1,17 @@
+INFO wax.waxd: waxd 603 starting: root=/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/a185BcL/integration/root ledger=/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/a185BcL/integration/root/var/wax.db vault=/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/a185BcL/integration/vault passes=/home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/a185BcL/integration/passes.d level=INFO
+INFO wax.waxd: transcriber: /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/a185BcL/integration/fake-transcribe (diarization disabled)
+ERROR wax.waxd: socket unavailable ([Errno 1] Operation not permitted); state.json mirror at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/a185BcL/integration/root/var/state.json still written
+WARNING wax.waxd: tray_unavailable: no display
+INFO wax.worker: item 133f633df69ab5c3 -> archived (s3_verified): 2026-11-14/133f633df69a-slow-meeting.ogg (7454774 B, size+md5)
+WARNING wax.worker: item 133f633df69ab5c3 halted by wax split: item 133f633df69ab5c3 was halted by split 20261114-122549-133f633d; refusing a stale write
+INFO wax.worker: item 13e77ed346e44dc3 -> archived (s3_verified): 2026-11-14/13e77ed346e4-unrelated-talk.ogg (7473156 B, size+md5)
+INFO wax.passes: fx-stamp completed for 13e77ed346e44dc3 in 1.02s (attempt 1, 0 field(s) changed)
+INFO wax.worker: linked 20261114-072547-unrelated-talk.md to 1 archived object(s) (un-slugged; note stem used)
+INFO wax.worker: item 8d9e5e1b19d5d3ad -> archived (s3_verified): 2026-11-14/8d9e5e1b19d5-stubborn-meeting.ogg (7454778 B, size+md5)
+WARNING wax.transcribe_adapter: item 8d9e5e1b19d5d3ad was split while transcribing; late transcript parked at /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/a185BcL/integration/root/recovered/split-late/stubborn-meeting.md
+WARNING wax.worker: item 8d9e5e1b19d5d3ad halted by wax split: item 8d9e5e1b19d5d3ad was halted by split 20261114-122601-8d9e5e1b; refusing a stale write
+INFO wax.worker: item d5622cb5c2dd71a3 -> archived (s3_verified): 2026-11-14/d5622cb5c2dd-passslow-meeting.ogg (7454778 B, size+md5)
+WARNING wax.worker: enrichment pass fx-stamp cancelled for passslow-meeting.ogg (item d5622cb5c2dd71a3): reason_code=item_split 
+INFO wax.worker: linked 20261114-072604-passslow-meeting.md to 1 archived object(s) (un-slugged; note stem used)
+WARNING wax.worker: item d5622cb5c2dd71a3 halted by wax split: item d5622cb5c2dd71a3 was halted by split 20261114-122613-d5622cb5; refusing a stale write
+INFO wax.waxd: waxd 603 exiting
