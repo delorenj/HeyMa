@@ -1024,6 +1024,8 @@ def _apply_result(item_id: str, md: Path, ep: dict[str, Any], result: dict[str, 
             if replacement is not None:
                 staged_fm, _ = frontmatter.read(staging)
                 staging.write_text(frontmatter.render(staged_fm, replacement["text"]), encoding="utf-8")
+                # Hash what Wax writes, before the rename: a human save after it is theirs.
+                written_digest = hashlib.sha256(frontmatter.read(staging)[1].encode()).hexdigest()
             now = md.read_bytes()
             if now != original:
                 if attempt + 1 < APPLY_REBASE_ATTEMPTS and _disjoint_change(original, now, updates):
@@ -1039,11 +1041,12 @@ def _apply_result(item_id: str, md: Path, ep: dict[str, Any], result: dict[str, 
             break
         finally:
             staging.unlink(missing_ok=True)
-    if replacement is not None and not document:
-        # Wax wrote this body, so a later body-rebuilding pass may replace it
-        # (ledger.wax_body_digests); only a human's text is protected.
-        _, written = frontmatter.read(current)
-        ledger.record_wax_body(item_id, hashlib.sha256(written.encode()).hexdigest())
+    if (replacement is not None and not document
+            and replacement["sha256"] in ledger.wax_body_digests(item_id)):
+        # Wax wrote this body over a body it also wrote, so a later body-rebuilding
+        # pass may replace it (ledger.wax_body_digests). A pass that edited around a
+        # human's text leaves the record alone: that body stays the human's.
+        ledger.record_wax_body(item_id, written_digest)
     if replacement is not None and not document and ep.get("kind") == "diarization":
         # Only a diarization body carries speaker turns. Any other body edit
         # (summarize, dictionary-correction) must not mark a monolog diarized:
@@ -1498,25 +1501,42 @@ def _rerun_displaced(item_id: str, slug: str, *, live: bool, operator_toggle: bo
     the raw Whisper body, and the retry re-rendered it from the timed ASR. A rebuild
     erases every earlier body edit whatever the ordering says, and old items ran
     dictionary-correction and voice-id outside their (older) plan, so this does not
-    walk `after` edges: every OTHER body-mutating pass whose row is `completed` runs
-    again, in plan order (the item's plan over the live registry), under its own frozen
-    definition when the plan names it. Passes that only read the body (title, projects,
-    clipboard) keep their results; speaker labels do not change what they say.
+    walk `after` edges: every OTHER body-mutating pass whose row is `completed` is
+    displaced. Passes that only read the body (title, projects, clipboard) keep their
+    results; speaker labels do not change what they say.
+
+    Each displaced row is first recorded `failed`/`body_rebuilt` (same attempt), so a
+    crash mid-cascade, a pass that cannot start, or one that is disabled or quarantined
+    now is left visible to `wax failures` and the sweep rather than `completed` over
+    text that is gone. Then the runnable ones run again in plan order (the item's plan
+    over the live registry), each under its frozen definition when the plan names it.
     """
     definitions = dict(registry())
     if not live:
         definitions.update(_plan_definitions(item_id) or {})
-    states = {row["ep_slug"]: row["state"] for row in ledger.connect().execute(
-        "SELECT ep_slug, state FROM passes WHERE item_id=?", (item_id,)).fetchall()}
+    rows = {row["ep_slug"]: dict(row) for row in ledger.connect().execute(
+        "SELECT * FROM passes WHERE item_id=?", (item_id,)).fetchall()}
+    displaced = [other for other, ep in definitions.items()
+                 if other != slug and ep.get("body_mutation") and (rows.get(other) or {}).get("state") == "completed"]
+    runnable = [other for other in ordered(definitions) if other in displaced]
+    for other in displaced:
+        row = rows[other]
+        detail = (f"{slug} rebuilt the body and erased this pass's edit; re-running"
+                  if other in runnable else
+                  f"{slug} rebuilt the body and erased this pass's edit; it is disabled or quarantined, "
+                  f"so `wax ep run {other} {item_id}` restores it once it is runnable")
+        _record(item_id, other, "failed", version=int(row.get("version") or 1),
+                attempt=int(row.get("attempt") or 1), detail=detail, reason_code="body_rebuilt",
+                definition=definitions[other])
+        if other not in runnable:
+            log.warning("%s: %s", item_id, detail)
     out = []
-    for other in ordered(definitions):
-        if (other == slug or not definitions[other].get("body_mutation")
-                or states.get(other) != "completed"):
-            continue
+    for other in runnable:
         log.info("%s rebuilt the body of %s; re-running %s, whose edit it displaced", slug, item_id, other)
         try:
             out.append(run(item_id, other, live=live, operator_toggle=operator_toggle, rerun_displaced=False))
         except PassError as exc:
+            # The row stays failed/body_rebuilt, so the sweep retries it.
             log.warning("%s: re-running displaced %s failed before it started: %s", item_id, other,
                         _first_line(str(exc)))
             out.append({"item_id": item_id, "ep_slug": other, "state": "failed",
@@ -1587,13 +1607,16 @@ def run_auto(item_id: str, *, hold: frozenset[str] = frozenset()) -> list[dict[s
     # a version they already satisfied.
     dependency_versions = {slug: int(ep.get("version") or 1)
                            for slug, ep in definitions.items()}
-    previous = {row["ep_slug"]: dict(row) for row in ledger.connect().execute(
-        "SELECT * FROM passes WHERE item_id=?", (item_id,)).fetchall()}
     out = []
     for slug in ordered(definitions):
         ep = definitions[slug]
         version = int(ep.get("version") or 1)
-        prior = previous.get(slug)
+        # Read fresh, not from a snapshot taken before the walk: an earlier pass in this
+        # walk may have re-run this one (_rerun_displaced), and a stale attempt would
+        # mint its command_id a second time.
+        row = ledger.connect().execute(
+            "SELECT * FROM passes WHERE item_id=? AND ep_slug=?", (item_id, slug)).fetchone()
+        prior = dict(row) if row else None
         if (prior and prior["state"] in ("completed", "skipped") and prior["version"] == version
                 and prior.get("definition_id") in (None, operations.definition_id(ep))):
             out.append({"item_id": item_id, "ep_slug": slug, "version": version,

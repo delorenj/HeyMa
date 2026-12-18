@@ -27,11 +27,17 @@ body change was `dictionary-correction`'s. The ledger had 27 such skips; two wer
 meetings, 24 were pruned junk and one (`bf9cc45a`, October) can't be proven
 to be Wax's own edit, so it was left alone.
 
-**Fix.** `transcripts.wax_body_sha256` records every body Wax writes
-(`ledger.wax_body_digests`, with a snapshot fallback for older rows). Diarization
-skips only a body that is neither the ASR render nor Wax's last write. A
-re-render over Wax edits returns `body_rebuilt`, and the runner re-runs every
-other completed body pass (dictionary-correction, voice-id). The log line now
+**Fix.** `transcripts.wax_body_sha256` records each body Wax writes over a body
+it already vouched for (`ledger.wax_body_digests`), so a pass editing around a
+human's paragraph never launders it. Diarization skips only a body that is neither
+the ASR render nor Wax's last write. A re-render over Wax edits returns
+`body_rebuilt`. The runner marks every other completed body pass
+`failed`/`body_rebuilt` and then re-runs it (dictionary-correction, voice-id), so
+an interrupted cascade is picked up by the sweep. `run_auto` reads each row
+fresh, so a cascade can't reuse an attempt's command_id. The two recoveries
+below used the first cut, which also trusted the newest body-changing snapshot
+for older rows. That was dropped, because snapshots don't record the body a
+pass started from. Both items were confirmed by hand from their snapshot chains. The log line now
 says `skipped (reason)` and never `completed`. To recover an item:
 `wax ep run diarization <item>`. A plan that predates the cascade's ordering
 may also need `wax ep run dictionary-correction|voice-id <item>`.

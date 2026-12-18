@@ -104,25 +104,33 @@ class WaxBodyDigestsTest(Fixture):
             ledger.wax_body_digests(self.item))
         self.assertNotIn(sha(self.body() + "my own words\n"), ledger.wax_body_digests(self.item))
 
-    def test_legacy_rows_recover_the_last_body_write_from_snapshots(self):
+    def test_a_pass_editing_around_human_text_does_not_launder_it(self):
+        # A human added a paragraph; dictionary-correction then fixed a word around it.
+        fm, body = frontmatter.read(self.md)
+        self.md.write_text(frontmatter.render(fm, body + "My own paragraph.\n"))
+        before = ledger.wax_body_digests(self.item)
+        script = self.root / "fake.py"
+        script.write_text(FAKE_PASS)
+        src = str(Path(passes.__file__).resolve().parents[1])
+        ep = {"slug": "dictionary-correction", "enabled": True, "auto": True, "version": 1,
+              "body_mutation": "compare-and-replace",
+              "command": [sys.executable, str(script), src, "{md_path}", "corrected", "0"]}
+        with patch.object(passes, "registry", return_value={"dictionary-correction": ep}):
+            self.assertEqual(passes.run(self.item, "dictionary-correction")["state"], "completed")
+        self.assertIn("My own paragraph.", self.body())
+        self.assertEqual(ledger.wax_body_digests(self.item), before)
+        self.assertNotIn(sha(self.body()), ledger.wax_body_digests(self.item))
+
+    def test_rows_older_than_the_column_vouch_only_for_the_asr_render(self):
+        # Snapshots never record the body a pass started from, so they cannot prove it was Wax's.
         ledger.connect().execute("UPDATE transcripts SET wax_body_sha256=NULL WHERE item_id=?", (self.item,))
         outbox._ensure()
-        corrected = "\n# Transcription\n\nGood to meet you. Hey, Patrick. Corrected.\n"
-        human = "\n# Transcription\n\nA human rewrote this.\n"
-
-        def snapshot(seq, body, changed):
-            ledger.connect().execute(
-                "INSERT INTO transcript_snapshots(seq,item_id,kind,idempotency_key,note_text,payload,created_at) "
-                "VALUES(?,?,?,?,?,?,?)",
-                (seq, self.item, "version", f"k{seq}", frontmatter.render({"x": 1}, body),
-                 json.dumps({"producer_kind": "pass", "pass": {"changed_fields": changed}}), "t"))
-
-        snapshot(1, corrected, ["transcript.body"])
-        # A later frontmatter-only pass captured a human's body: it must not launder it.
-        snapshot(2, human, ["frontmatter.title"])
-        digests = ledger.wax_body_digests(self.item)
-        self.assertIn(sha(frontmatter.split(frontmatter.render({"x": 1}, corrected))[1]), digests)
-        self.assertNotIn(sha(frontmatter.split(frontmatter.render({"x": 1}, human))[1]), digests)
+        ledger.connect().execute(
+            "INSERT INTO transcript_snapshots(seq,item_id,kind,idempotency_key,note_text,payload,created_at) "
+            "VALUES(1,?,'version','k1',?,?,'t')",
+            (self.item, frontmatter.render({"x": 1}, "\ncorrected\n"),
+             json.dumps({"producer_kind": "pass", "pass": {"changed_fields": ["transcript.body"]}})))
+        self.assertEqual(ledger.wax_body_digests(self.item), {sha(frontmatter.read(self.md)[1])})
 
     def test_unknown_item_and_missing_snapshot_table_are_empty_not_errors(self):
         self.assertEqual(ledger.wax_body_digests("nope"), set())
@@ -217,6 +225,34 @@ class RerunDisplacedTest(Fixture):
         self.assertEqual(sorted(r["ep_slug"] for r in result["rerun_displaced"]),
                          ["dictionary-correction", "voice-id"])
         self.assertEqual(sorted(self.body().splitlines()[2:]), ["corrected", "named"])
+
+    def test_a_displaced_pass_that_cannot_rerun_is_left_failed_not_completed(self):
+        self.assertEqual(passes.run(self.item, "dictionary-correction")["state"], "completed")
+        self.assertEqual(passes.run(self.item, "voice-id")["state"], "completed")
+        # voice-id is switched off in the registry now: its erased edit must stay visible.
+        self.registry["voice-id"]["enabled"] = False
+        result = self.run_pass("diarization", "1")
+        self.assertEqual([r["ep_slug"] for r in result["rerun_displaced"]], ["dictionary-correction"])
+        row = ledger.connect().execute(
+            "SELECT state, reason_code, attempt FROM passes WHERE item_id=? AND ep_slug='voice-id'",
+            (self.item,)).fetchone()
+        self.assertEqual(tuple(row), ("failed", "body_rebuilt", 1))
+
+    def test_a_crash_mid_cascade_leaves_the_displaced_rows_for_the_sweep(self):
+        for slug in ("dictionary-correction", "voice-id"):
+            passes.run(self.item, slug)
+        real = passes.run
+
+        def crash(item_id, slug, **kw):
+            if kw.get("rerun_displaced") is False:
+                raise KeyboardInterrupt("waxd killed")
+            return real(item_id, slug, **kw)
+
+        with patch.object(passes, "run", side_effect=crash), self.assertRaises(KeyboardInterrupt):
+            self.run_pass("diarization", "1")
+        states = dict(ledger.connect().execute(
+            "SELECT ep_slug, reason_code FROM passes WHERE item_id=? AND state='failed'", (self.item,)).fetchall())
+        self.assertEqual(states, {"dictionary-correction": "body_rebuilt", "voice-id": "body_rebuilt"})
 
     def test_read_only_and_never_run_successors_are_left_alone(self):
         self.assertEqual(passes.run(self.item, "dictionary-correction")["state"], "completed")
