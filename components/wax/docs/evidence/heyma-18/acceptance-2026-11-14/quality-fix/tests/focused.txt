@@ -1,0 +1,476 @@
+........................................................F.. [ 48%]
+FFFF..FF.F..FF..............................F............F....         [100%]
+=================================== FAILURES ===================================
+_ OldDaemonRefusalTest.test_a_live_old_socket_beats_a_mirror_that_claims_the_capability _
+
+self = <split_daemon_guard_test.OldDaemonRefusalTest testMethod=test_a_live_old_socket_beats_a_mirror_that_claims_the_capability>
+
+    def test_a_live_old_socket_beats_a_mirror_that_claims_the_capability(self):
+        item_id, audio = self.queued_item("archived")
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:150: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x78f2d35c02f0>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_ OldDaemonRefusalTest.test_refuses_a_queued_item_too_because_the_old_worker_would_pick_it_up _
+
+self = <split_daemon_guard_test.OldDaemonRefusalTest testMethod=test_refuses_a_queued_item_too_because_the_old_worker_would_pick_it_up>
+
+    def test_refuses_a_queued_item_too_because_the_old_worker_would_pick_it_up(self):
+        item_id, audio = self.queued_item("pending")
+        sha = ledger.sha256_file(audio)
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:121: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x78f1bf719950>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_ OldDaemonRefusalTest.test_refuses_an_item_in_processing_and_changes_nothing __
+
+self = <split_daemon_guard_test.OldDaemonRefusalTest testMethod=test_refuses_an_item_in_processing_and_changes_nothing>
+
+    def test_refuses_an_item_in_processing_and_changes_nothing(self):
+        item_id, audio = self.queued_item("archived")
+        sha = ledger.sha256_file(audio)
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:109: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x78f1bf718910>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+__________ OldDaemonRefusalTest.test_the_cli_exits_2_with_the_message __________
+
+self = <split_daemon_guard_test.OldDaemonRefusalTest testMethod=test_the_cli_exits_2_with_the_message>
+
+    def test_the_cli_exits_2_with_the_message(self):
+        item_id, audio = self.queued_item("archived")
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:128: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x78f1bf656c40>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+____ UnaffectedPathsTest.test_a_finished_item_is_split_under_an_old_daemon _____
+
+self = <split_daemon_guard_test.UnaffectedPathsTest testMethod=test_a_finished_item_is_split_under_an_old_daemon>
+
+    def test_a_finished_item_is_split_under_an_old_daemon(self):
+        # complete/skipped items need no halt: there is no in-flight work to stop or publish
+        item_id, audio = self.queued_item("complete")
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:168: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x78f1bf656fd0>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_______ UnaffectedPathsTest.test_dry_run_still_works_under_an_old_daemon _______
+
+self = <split_daemon_guard_test.UnaffectedPathsTest testMethod=test_dry_run_still_works_under_an_old_daemon>
+
+    def test_dry_run_still_works_under_an_old_daemon(self):
+        item_id, audio = self.queued_item("archived")
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:161: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x78f2d32e84d0>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_____ UnaffectedPathsTest.test_no_boundary_is_reported_under_an_old_daemon _____
+
+self = <split_daemon_guard_test.UnaffectedPathsTest testMethod=test_no_boundary_is_reported_under_an_old_daemon>
+
+    def test_no_boundary_is_reported_under_an_old_daemon(self):
+        import shutil
+        dest = paths.INBOX / "talk.ogg"
+        shutil.copy2(sup.fixture_ogg("continuous_activity"), dest)
+        item_id = ledger.upsert_item(dest, origin="inbox")
+>       self.start_daemon(self.OLD_SNAPSHOT)
+
+tests/split_daemon_guard_test.py:197: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x78f1bf3716a0>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+____ NewDaemonTest.test_a_daemon_that_advertises_the_fence_may_halt_an_item ____
+
+self = <split_daemon_guard_test.NewDaemonTest testMethod=test_a_daemon_that_advertises_the_fence_may_halt_an_item>
+
+    def test_a_daemon_that_advertises_the_fence_may_halt_an_item(self):
+        item_id, audio = self.queued_item("archived")
+>       self.start_daemon({"daemon": {"pid": 0, "capabilities": [fence.CAPABILITY]}})
+
+tests/split_daemon_guard_test.py:206: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/split_daemon_guard_test.py:80: in start_daemon
+    self.daemon = FakeDaemon(snapshot, **kwargs)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x78f1bf372030>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_ LiveCaptureUnderAnOldDaemon.test_live_no_boundary_leaves_the_capture_recording _
+tests/split_daemon_guard_test.py:234: in setUp
+    self.old = FakeDaemon(OldDaemonRefusalTest.OLD_SNAPSHOT)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x78f1bf63fe50>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+_ LiveCaptureUnderAnOldDaemon.test_live_split_stops_finalizes_and_holds_without_restarting _
+tests/split_daemon_guard_test.py:234: in setUp
+    self.old = FakeDaemon(OldDaemonRefusalTest.OLD_SNAPSHOT)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/split_daemon_guard_test.py:50: in __init__
+    self.server = socketserver.ThreadingUnixStreamServer(str(paths.SOCK), Handler)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.13/socketserver.py:457: in __init__
+    self.server_bind()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socketserver.ThreadingUnixStreamServer object at 0x78f1bf6f4550>
+
+    def server_bind(self):
+        """Called by constructor to bind the socket.
+    
+        May be overridden.
+    
+        """
+        if self.allow_reuse_address and hasattr(socket, "SO_REUSEADDR"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Since Linux 6.12.9, SO_REUSEPORT is not allowed
+        # on other address families than AF_INET/AF_INET6.
+        if (
+            self.allow_reuse_port and hasattr(socket, "SO_REUSEPORT")
+            and self.address_family in (socket.AF_INET, socket.AF_INET6)
+        ):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+>       self.socket.bind(self.server_address)
+E       PermissionError: [Errno 1] Operation not permitted
+
+/usr/lib/python3.13/socketserver.py:478: PermissionError
+___ WaxdInvocationTest.test_the_same_run_outside_wax_root_would_be_rerouted ____
+
+self = <transcribe_scratch_guard_test.WaxdInvocationTest testMethod=test_the_same_run_outside_wax_root_would_be_rerouted>
+
+    def test_the_same_run_outside_wax_root_would_be_rerouted(self):
+        """The control: it is the WAX_ROOT exemption, nothing else, that keeps waxd's /tmp-rooted runs unguarded."""
+        audio = self.wax_root / "inbox" / "clip.ogg"
+        audio.parent.mkdir(parents=True)
+        audio.write_bytes(b"x")
+        cmd, env = self.waxd_command(audio)
+        elsewhere = self.d / "elsewhere" / "clip.ogg"
+        elsewhere.parent.mkdir()
+        elsewhere.write_bytes(b"x")
+        r = self.run_it(cmd[:4] + [str(elsewhere)] + cmd[5:], env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+>       self.assertIn("[scratch]", r.stderr)
+E       AssertionError: '[scratch]' not found in '[lock] Acquired transcription slot.\nWritten: /home/delorenj/.hermes/profiles/heyma-pm/cache/scratch/q18D6GS/tmp/waxd-scratch-guard-wr4g0sww/waxroot/var/logs/0123456789abcdef/output-afce98eu/transcript.md\n'
+
+tests/transcribe_scratch_guard_test.py:137: AssertionError
+__ PortabilityTest.test_systemd_render_handles_spaces_and_special_characters ___
+
+self = <portability_test.PortabilityTest testMethod=test_systemd_render_handles_spaces_and_special_characters>
+
+    def test_systemd_render_handles_spaces_and_special_characters(self):
+        installer = load_systemd_installer()
+        with tempfile.TemporaryDirectory(prefix="Hey Ma #100% $") as directory:
+            repo = Path(directory)
+            component = repo / "components/wax"
+            template_dir = component / "deploy/systemd/user"
+            template_dir.mkdir(parents=True)
+            source = COMPONENT_ROOT / "deploy/systemd/user/waxd.service"
+            (template_dir / "waxd.service").write_text(source.read_text())
+            executable = repo / "bin/waxd"
+            executable.parent.mkdir()
+            executable.write_text("#!/bin/sh\nexit 0\n")
+            executable.chmod(0o755)
+            rendered = installer.render(component, repo)
+            uri = (component / "docs/WAX-DESIGN.md").as_uri()
+            self.assertIn(f'Documentation={uri.replace("%", "%%")}', rendered)
+            self.assertIn("%%20", rendered)
+            self.assertIn("%%23", rendered)
+            self.assertIn("%%25", rendered)
+            self.assertIn('ExecStart="', rendered)
+            self.assertIn("Hey Ma #100%% \\x24", rendered)
+            self.assertNotIn("@WAX_", rendered)
+            verifier = shutil.which("systemd-analyze")
+            if verifier:
+                unit = repo / "waxd.service"
+                unit.write_text(rendered)
+                result = subprocess.run(
+                    [verifier, "--user", "verify", str(unit)],
+                    capture_output=True,
+                    text=True,
+                )
+>               self.assertEqual(result.returncode, 0, result.stderr)
+E               AssertionError: 1 != 0 : Failed to lookup RuntimeDirectory path: No such device or address
+E               Failed to initialize manager: No such device or address
+
+tests/portability_test.py:212: AssertionError
+=========================== short test summary info ============================
+FAILED tests/split_daemon_guard_test.py::OldDaemonRefusalTest::test_a_live_old_socket_beats_a_mirror_that_claims_the_capability
+FAILED tests/split_daemon_guard_test.py::OldDaemonRefusalTest::test_refuses_a_queued_item_too_because_the_old_worker_would_pick_it_up
+FAILED tests/split_daemon_guard_test.py::OldDaemonRefusalTest::test_refuses_an_item_in_processing_and_changes_nothing
+FAILED tests/split_daemon_guard_test.py::OldDaemonRefusalTest::test_the_cli_exits_2_with_the_message
+FAILED tests/split_daemon_guard_test.py::UnaffectedPathsTest::test_a_finished_item_is_split_under_an_old_daemon
+FAILED tests/split_daemon_guard_test.py::UnaffectedPathsTest::test_dry_run_still_works_under_an_old_daemon
+FAILED tests/split_daemon_guard_test.py::UnaffectedPathsTest::test_no_boundary_is_reported_under_an_old_daemon
+FAILED tests/split_daemon_guard_test.py::NewDaemonTest::test_a_daemon_that_advertises_the_fence_may_halt_an_item
+FAILED tests/split_daemon_guard_test.py::LiveCaptureUnderAnOldDaemon::test_live_no_boundary_leaves_the_capture_recording
+FAILED tests/split_daemon_guard_test.py::LiveCaptureUnderAnOldDaemon::test_live_split_stops_finalizes_and_holds_without_restarting
+FAILED tests/transcribe_scratch_guard_test.py::WaxdInvocationTest::test_the_same_run_outside_wax_root_would_be_rerouted
+FAILED tests/portability_test.py::PortabilityTest::test_systemd_render_handles_spaces_and_special_characters
+12 failed, 109 passed, 15 subtests passed in 103.03s (0:01:43)
+
+EXIT_CODE=1
