@@ -276,7 +276,8 @@ def notify_stage_failure(slug: str, reason_code: str, *, item: str = "",
     if detail:
         body += "\n" + detail.strip()[:300]
     log.warning("stage failed: slug=%s reason_code=%s item=%s", key[0], key[1], item or "-")
-    return notify(f"Wax: {key[0]} failed", body)
+    # A full shared GPU is contention the sweep rides out (wax.gpu), not a fault to drop everything for.
+    return notify(f"Wax: {key[0]} failed", body, urgency="normal" if key[1] == "gpu_busy" else "critical")
 
 
 def clear_stage_failure(slug: str | None = None) -> None:

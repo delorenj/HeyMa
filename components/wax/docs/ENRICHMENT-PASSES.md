@@ -188,6 +188,7 @@ command: ["{component_root}/config/passes.d/bin/title-slug", "{md_path}", "{item
 | `emits` | `<entity>.<action>` event types the pass may declare in `events`. Absent means it may declare none. |
 | `env` | Variables added to the child's environment (placeholders expanded). They win over the unit and the shell. |
 | `frontmatter_schema` | Vault base taxonomy stamped onto the note before the command runs (best effort, never fatal). |
+| `gpu_min_free_mib` | Free VRAM (MiB, `nvidia-smi`) a CUDA pass needs before the runner starts it. Below it the run records `failed`/`gpu_busy` without spawning anything; an unmeasurable GPU runs the pass. Separately, any pass whose stderr shows a CUDA OOM is recorded `gpu_busy` whatever reason it gave. `gpu_busy` is retried on `DEFAULT_MAX_ATTEMPTS + ledger.GPU_BUSY_EXTRA_ATTEMPTS` (96, about a day at the sweep's 15-minute spacing) before it dead-letters (`wax.gpu`). |
 | `timeout_s` | Hard limit for the command; default 900. A timeout is `timeout`. |
 | `command` | argv. Placeholders: `{component_root}`, `{home}`, `{item_id}`, `{md_path}`. |
 

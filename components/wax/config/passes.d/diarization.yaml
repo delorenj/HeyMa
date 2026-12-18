@@ -21,5 +21,9 @@ when:
   - {field: classification, not_equals: monolog}
 body_mutation: compare-and-replace
 clobber: [diarized, diarization-requested, diarization-device-requested, diarization-device]
+# Sortformer needs ~3000 MiB free VRAM (plus ~1.3 GB for the aligner, which only
+# degrades without it). Below this the runner records gpu_busy without loading
+# anything; the sweep retries on the longer gpu_busy budget (wax.gpu).
+gpu_min_free_mib: 3500
 timeout_s: 86400
 command: ["{component_root}/config/passes.d/bin/diarization", "{md_path}", "{item_id}"]

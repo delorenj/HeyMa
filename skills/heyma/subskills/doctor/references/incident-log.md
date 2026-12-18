@@ -11,6 +11,30 @@ the code still matches; where the code has since moved, the entry says so.
 
 ---
 
+## 2026-12-17 · diarization and voice-id OOMed for an afternoon · *the shared 3090 was full of ComfyUI*
+
+**Signature.** `diarization_failed` and `voice_id_failed` whose detail starts
+mid-message: `has 52.78 MiB memory in use ... PYTORCH_CUDA_ALLOC_CONF`. The OOM
+text names `Process 1538198 has 10.02 GiB`. This was the only GPU OOM episode in
+30 days of waxd logs: 7 lines, all on 2026-12-17 between 16:00 and 17:00 EST.
+
+**Cause.** PID 1538198 had gone by the 17:38 reboot, but the ComfyUI container's
+log has the episode. A queue of Qwen-Image/WanVAE renders ran from 14:47 to
+17:40 EST, one every 5-6 minutes. Each loaded about 8 GB (`loaded partially;
+8202 MB usable, 8022 MB loaded`) on top of buffers, and ComfyUI sizes each load
+to whatever VRAM is free. Ollama (5.3 GiB embedder), Vinyl (2x ~740 MiB) and the
+TTS engine took the rest, so Sortformer (~3 GB) and TitaNet couldn't load. The
+3-attempt budget nearly ran out: voice-id got through on its last attempt, and
+diarization's retry fell into the `human_edits` bug below.
+
+**Fix.** `wax.gpu`. A CUDA OOM in any pass's stderr is now `gpu_busy`. So is a
+CUDA pass started with less than its `gpu_min_free_mib` free (diarization 3500,
+voice-id 1500); that pass is recorded without loading anything, so it never
+squeezes a render. `gpu_busy` retries for about a day (96 attempts at the
+sweep's 15-minute spacing) before it dead-letters, and its desktop notice is
+`normal`. Wax does not manage ComfyUI: the card is shared on purpose, and the
+pass waits.
+
 ## 2026-12-17 · a 40-minute interview came out undiarized · *shape 3: a retry misread Wax's own edit as a human's and skipped*
 
 **Signature.** `diarized: false` on a `meeting`, and `wax.passes.diarization` reads

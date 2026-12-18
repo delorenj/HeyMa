@@ -68,7 +68,7 @@ import yaml
 import tempfile
 from functools import wraps
 
-from . import archive, component, events, fence, frontmatter, ledger, operations, paths, provider, rename, sentinel
+from . import archive, component, events, fence, frontmatter, gpu, ledger, operations, paths, provider, rename, sentinel
 from . import settings as operator_settings
 
 log = logging.getLogger("wax." + __name__.rsplit(".", 1)[-1])
@@ -98,6 +98,16 @@ _SIZE_OPS = {"length", "min_length", "max_length"}
 # The sweep bound lives here so the CLI, the worker's scheduled sweep and the
 # exhaustion dead-letter all agree on what "final attempt" means.
 DEFAULT_MAX_ATTEMPTS = 3
+
+
+def attempt_bound(reason_code: Optional[str], max_attempts: int = DEFAULT_MAX_ATTEMPTS) -> int:
+    """The attempt at which a pass failing with `reason_code` is exhausted.
+
+    A busy GPU (gpu.GPU_BUSY) is contention, not a fault: it gets the longer
+    ledger.GPU_BUSY_EXTRA_ATTEMPTS budget (about a day at the sweep's spacing),
+    so a long render queue on the shared card cannot dead-letter a meeting.
+    """
+    return max_attempts + (ledger.GPU_BUSY_EXTRA_ATTEMPTS if reason_code == gpu.GPU_BUSY else 0)
 
 # Fields the runner stamps onto every pass event's data at emission time. A
 # pass cannot know them, so the result-time schema check relaxes `required`
@@ -579,10 +589,11 @@ def sweep_exhaustions(max_attempts: int = DEFAULT_MAX_ATTEMPTS) -> list[dict[str
         return []
     rows = conn.execute(
         "SELECT item_id, ep_slug, version, attempt, reason_code, detail, command_id "
-        "FROM passes WHERE state='failed' AND attempt>=? AND exhausted_at IS NULL "
+        "FROM passes WHERE state='failed' AND exhausted_at IS NULL "
+        "AND attempt >= CASE WHEN reason_code=? THEN ? ELSE ? END "
         "AND COALESCE(reason_code,'') != 'dependency_failed' "
         f"AND item_id NOT IN ({ledger._PRUNED_ITEMS})",   # no note: nobody can act on it
-        (max_attempts,)).fetchall()
+        (gpu.GPU_BUSY, attempt_bound(gpu.GPU_BUSY, max_attempts), max_attempts)).fetchall()
     fired = []
     for row in rows:
         if _emit_exhausted(row["item_id"], row["ep_slug"],
@@ -1309,6 +1320,31 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
     if not argv:
         raise PassError(f"pass {slug!r} has no command")
     version = int(ep.get("version") or 1)
+    need = ep.get("gpu_min_free_mib")
+    free = gpu.free_mib() if need else None
+    if need and free is not None and free < int(need):
+        # Do not load a model into a card someone else has filled: that only
+        # OOMs here, or squeezes their job into one. Same shape as the
+        # dependency gate: a real attempt, recorded and noted, no command issued.
+        detail = f"GPU busy: {free} MiB free, this pass needs {int(need)} MiB; the sweep retries"
+        _record(item_id, slug, "failed", version=version, attempt=attempt,
+                detail=detail, reason_code=gpu.GPU_BUSY, definition=ep)
+        try:
+            _write_pass_note(md, item_id, slug, {
+                "state": "failed", "at": sentinel.utcnow(), "version": version,
+                "attempt": attempt, "reason_code": gpu.GPU_BUSY, "detail": detail,
+            })
+        except OSError:
+            pass
+        _capture(item_id, slug, kind="pass_run", state="failed", md_path=md, pass_version=version,
+                 attempt=attempt, command_id=None, reason_code=gpu.GPU_BUSY, detail=detail,
+                 definition=ep, pass_result=None, changed_fields=[], duration_s=None)
+        if attempt >= attempt_bound(gpu.GPU_BUSY):
+            _emit_exhausted(item_id, slug, version=version, attempt=attempt,
+                            reason_code=gpu.GPU_BUSY, detail=detail, command_id=None)
+        log.warning("%s gpu_busy for %s (attempt %d): %s", slug, item_id, attempt, detail)
+        return {"item_id": item_id, "ep_slug": slug, "version": version, "state": "failed",
+                "attempt": attempt, "reason_code": gpu.GPU_BUSY, "error": detail}
     # A frozen plan names the executable by path, so the bytes can move on after
     # it was minted. The ledger keeps the plan's definition_id (finalize matches
     # on it); task.started carries the hash that actually ran, and a mismatch is
@@ -1341,6 +1377,7 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
     changed_fields: list[str] = []
     reason_code: Optional[str] = None
     pass_result = {}
+    stderr_full = ""
     try:
         # Tracked so `wax split` can stop exactly this item's pass child.
         r = fence.run_tracked(item_id, argv, env=pass_env, timeout=timeout_s)
@@ -1353,7 +1390,8 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
         # wrote the stderr — a pass that emits the header authored the lines
         # right after it, while an unannotated pass is being read for the tail
         # of a traceback.
-        reason_code, stderr_body = _split_reason(r.stderr or "")
+        stderr_full = r.stderr or ""
+        reason_code, stderr_body = _split_reason(stderr_full)
         ok, rc = r.returncode == 0, r.returncode
         err = stderr_body[:800] if reason_code else stderr_body[-800:]
         if ok:
@@ -1401,10 +1439,14 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
     # Exit code alone only ever separated "the process ran" from "it did not";
     # a code the pass reported about itself always wins over that guess.
     failure = reason_code if state == "skipped" else (None if ok else (reason_code or ("nonzero_exit" if rc is not None else "run_error")))
+    if not ok and failure not in ("timeout", "item_split") and gpu.is_cuda_oom(stderr_full):
+        # Out of VRAM on the shared card is contention, whatever the pass called it
+        # (diarization_failed, voice_id_failed): retried on the gpu_busy budget.
+        failure = gpu.GPU_BUSY
     _record(item_id, slug, state, version=version, attempt=attempt,
             command_id=cid, detail=err if not ok else "", reason_code=failure,
             result=pass_result, definition=ep)
-    if state == "failed" and attempt >= DEFAULT_MAX_ATTEMPTS:
+    if state == "failed" and attempt >= attempt_bound(failure):
         # The final permitted attempt just failed: this is the dead-letter
         # moment. Without an event here the item sits enrichment_pending
         # forever, invisible to everything that isn't watching the tray.

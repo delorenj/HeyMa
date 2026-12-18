@@ -1164,6 +1164,13 @@ def _age_cutoff(min_age_s: float) -> str:
     return when.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+# A pass that found the shared GPU full (gpu.GPU_BUSY) gets this many attempts
+# on top of the normal bound: at the scheduled sweep's 15-minute spacing, about a
+# day. A render queue held ~10 GiB for three hours on 2026-12-17 and a 3-attempt
+# budget runs out in half an hour.
+GPU_BUSY_EXTRA_ATTEMPTS = 93
+
+
 def failed_passes_for_sweep(max_attempts: int, min_age_s: float = 0.0) -> list[tuple[str, str, int]]:
     """Stranded failed passes worth re-driving, as (item_id, slug, next_attempt).
 
@@ -1201,11 +1208,12 @@ def failed_passes_for_sweep(max_attempts: int, min_age_s: float = 0.0) -> list[t
     rows = connect().execute(
         "SELECT p.item_id, p.ep_slug, p.attempt FROM passes p JOIN transcripts t USING(item_id) "
         f"WHERE p.state='failed' AND p.ep_slug IN ({placeholders}) "
-        "AND (p.attempt < ? OR p.reason_code='dependency_failed') "
+        "AND (p.attempt < ? OR p.reason_code='dependency_failed' "
+        "     OR (p.reason_code='gpu_busy' AND p.attempt < ?)) "
         "AND p.updated_at <= ? AND t.pruned_at IS NULL "
         "AND p.item_id NOT IN (SELECT item_id FROM item_fences) "
         "ORDER BY p.updated_at",
-        (*slugs, max_attempts, _age_cutoff(min_age_s)),
+        (*slugs, max_attempts, max_attempts + GPU_BUSY_EXTRA_ATTEMPTS, _age_cutoff(min_age_s)),
     ).fetchall()
     return [(row["item_id"], row["ep_slug"], int(row["attempt"] or 0) + 1) for row in rows]
 

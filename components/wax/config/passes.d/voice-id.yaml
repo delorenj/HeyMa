@@ -13,6 +13,9 @@ auto: true
 requires: []
 body_mutation: compare-and-replace
 clobber: [voices]
+# TitaNet plus its features peak near 1 GiB; below this much free VRAM the runner
+# records gpu_busy without loading anything and the sweep retries (wax.gpu).
+gpu_min_free_mib: 1500
 timeout_s: 900
 env:
   WAX_VOICE_OWNER: Jarad
