@@ -54,8 +54,14 @@ def build_result(md, item_id):
         raise RuntimeError("timed ASR source identity mismatch")
     _, body = frontmatter.read(md)
     digest = hashlib.sha256(body.encode()).hexdigest()
-    if digest != row["body_sha256"]:
+    # Wax's own later body edits (dictionary-correction, voice-id) are not human
+    # edits. A retry after a failed first attempt (CUDA OOM) used to find the
+    # corrected body, call it human and skip forever: 62aee421, 2026-12-17.
+    if digest != row["body_sha256"] and digest not in ledger.wax_body_digests(item_id):
         return {"wax_ep_version": 1, "state": "skipped", "reason_code": "human_edits"}
+    # Re-rendering from the timed ASR drops those later pass edits; the runner
+    # re-runs the passes that made them (passes._rerun_displaced).
+    rerendered = digest != row["body_sha256"]
     script = component.ROOT.parents[1] / "scripts" / "transcribe.py"
     spec = importlib.util.spec_from_file_location("wax_asr_renderer", script)
     module = importlib.util.module_from_spec(spec)
@@ -73,6 +79,7 @@ def build_result(md, item_id):
     _, replacement = frontmatter.split(rendered)
     segments = result["segments"]
     return {"wax_ep_version": 1,
+            **({"body_rebuilt": True} if rerendered else {}),
             # Interpolated word times are a quieter, worse split; make the degrade readable.
             "evidence": {"speaker_turns": len(turns),
                          "speakers": len({t["speaker"] for t in turns}),

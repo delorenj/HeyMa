@@ -11,6 +11,31 @@ the code still matches; where the code has since moved, the entry says so.
 
 ---
 
+## 2026-12-17 · a 40-minute interview came out undiarized · *shape 3: a retry misread Wax's own edit as a human's and skipped*
+
+**Signature.** `diarized: false` on a `meeting`, and `wax.passes.diarization` reads
+`state: skipped`, `reason_code: human_edits`, `attempt: 2`. The journal says
+`diarization completed ... (attempt 2, 0 field(s) changed)`. `wax status` shows
+diarization `ok`, because health leaves skips out.
+
+**Cause.** Attempt 1 hit CUDA OOM: another process held 10 GiB of the 3090.
+`after:` orders passes but does not gate them, so `dictionary-correction` ran
+anyway and corrected the raw Whisper body. The sweep's attempt 2 compared the
+body to the ASR render (`body_sha256`), found a difference and called it a human
+edit. Nobody had touched the note. Transcript snapshots showed that the only
+body change was `dictionary-correction`'s. The ledger had 27 such skips; two were live
+meetings, 24 were pruned junk and one (`bf9cc45a`, October) can't be proven
+to be Wax's own edit, so it was left alone.
+
+**Fix.** `transcripts.wax_body_sha256` records every body Wax writes
+(`ledger.wax_body_digests`, with a snapshot fallback for older rows). Diarization
+skips only a body that is neither the ASR render nor Wax's last write. A
+re-render over Wax edits returns `body_rebuilt`, and the runner re-runs every
+other completed body pass (dictionary-correction, voice-id). The log line now
+says `skipped (reason)` and never `completed`. To recover an item:
+`wax ep run diarization <item>`. A plan that predates the cascade's ordering
+may also need `wax ep run dictionary-correction|voice-id <item>`.
+
 ## 2026-11-19 · the interview was never recorded · *shape 1: a ghost capture the next toggle press stopped*
 
 **Signature.** The operator pressed record at 09:27 for an interview and Wax did not start. A Linux capture from

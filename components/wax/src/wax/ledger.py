@@ -216,8 +216,10 @@ def connect() -> sqlite3.Connection:
                        "exhausted_at": "TEXT"},
             # pruned_at: `wax transcripts prune` moved the note to the vault
             # trash (prune.py); its leftover pass rows are history.
+            # wax_body_sha256: the body Wax itself last wrote (ASR render, then every
+            # pass body_replace); body_sha256 stays the ASR render. See wax_body_digests.
             "transcripts": {"asr_path": "TEXT", "body_sha256": "TEXT", "processing_seconds": "REAL",
-                            "pruned_at": "TEXT"},
+                            "pruned_at": "TEXT", "wax_body_sha256": "TEXT"},
             # A matched legless Telnyx recording is retained but never given a second note.
             # audio_*_db: sanity.audio_levels, measured once per item before ASR (any source).
             "items": {"duplicate_of_call_session_id": "TEXT", "twin_of_recording_key": "TEXT",
@@ -863,6 +865,47 @@ def audio_gain(item_id: str) -> Optional[float]:
     except sqlite3.Error:
         return None
     return row["audio_gain_db"] if row else None
+
+
+def record_wax_body(item_id: str, digest: str) -> None:
+    """Remember the sha256 of the transcript body Wax just wrote (ASR render or a pass's body_replace)."""
+    connect().execute("UPDATE transcripts SET wax_body_sha256=? WHERE item_id=?", (digest, item_id))
+
+
+def wax_body_digests(item_id: str) -> set[str]:
+    """Every transcript body digest Wax wrote itself and can vouch for: not a human edit.
+
+    The ASR render (`body_sha256`) and the body Wax last wrote (`wax_body_sha256`). A
+    body-rebuilding pass (diarization re-renders from the timed ASR) may replace either;
+    anything else is a human's text. Before the column existed (2026-12-17), the last
+    write is recovered from the newest transcript snapshot whose pass changed
+    `transcript.body`: that snapshot is the note exactly as the pass left it. A later
+    frontmatter-only snapshot is never used, so a human body it captured stays human.
+    """
+    try:
+        row = connect().execute(
+            "SELECT body_sha256, wax_body_sha256 FROM transcripts WHERE item_id=?", (item_id,)).fetchone()
+    except sqlite3.Error:
+        return set()
+    if not row:
+        return set()
+    digests = {d for d in (row["body_sha256"], row["wax_body_sha256"]) if d}
+    if row["wax_body_sha256"]:
+        return digests
+    try:
+        snapshot = connect().execute(
+            "SELECT note_text FROM transcript_snapshots WHERE item_id=? AND kind='version' "
+            "AND note_text IS NOT NULL AND json_extract(payload,'$.producer_kind')='pass' "
+            "AND EXISTS (SELECT 1 FROM json_each(json_extract(payload,'$.pass.changed_fields')) "
+            "            WHERE value='transcript.body') "
+            "ORDER BY seq DESC LIMIT 1", (item_id,)).fetchone()
+    except sqlite3.Error:
+        return digests
+    if snapshot:
+        from . import frontmatter  # frontmatter never imports ledger
+        _, body = frontmatter.split(snapshot["note_text"])
+        digests.add(hashlib.sha256(body.encode()).hexdigest())
+    return digests
 
 
 def source_of(origin: Optional[str], name: Optional[str]) -> str:

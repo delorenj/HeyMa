@@ -1039,6 +1039,11 @@ def _apply_result(item_id: str, md: Path, ep: dict[str, Any], result: dict[str, 
             break
         finally:
             staging.unlink(missing_ok=True)
+    if replacement is not None and not document:
+        # Wax wrote this body, so a later body-rebuilding pass may replace it
+        # (ledger.wax_body_digests); only a human's text is protected.
+        _, written = frontmatter.read(current)
+        ledger.record_wax_body(item_id, hashlib.sha256(written.encode()).hexdigest())
     if replacement is not None and not document and ep.get("kind") == "diarization":
         # Only a diarization body carries speaker turns. Any other body edit
         # (summarize, dictionary-correction) must not mark a monolog diarized:
@@ -1141,7 +1146,8 @@ def _drop_late_result(item_id: str, slug: str, version: int, attempt: int, ep: d
 @serialized
 def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
          definition=None, dependency_versions: Optional[dict[str, int]] = None,
-         live: bool = False, operator_toggle: bool = True) -> dict[str, Any]:
+         live: bool = False, operator_toggle: bool = True,
+         rerun_displaced: bool = True) -> dict[str, Any]:
     """Run one pass against one item. Independent of its siblings, gated only by `requires`.
 
     `attempt` defaults to one past the highest attempt already recorded for
@@ -1161,6 +1167,11 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
     skip satisfies dependents and finalize exactly as a `when:` skip does.
     `operator_toggle=False` is the explicit `wax ep run`: naming one pass for
     one item is a stronger instruction than a standing switch.
+
+    A result that declares `body_rebuilt` (diarization re-rendering from the timed
+    ASR over a body later passes had already edited) is followed by a re-run of
+    those displaced passes; see _rerun_displaced. `rerun_displaced=False` is that
+    re-run itself, so the cascade happens once, from the top.
     """
     # `wax split` halted this item: nothing may run or publish for it any more. Not
     # recorded and not an error, so the sweep and `wax failures` never see a fault.
@@ -1444,16 +1455,73 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
              changed_fields=changed_fields, duration_s=took, pre_rename_md=md)
 
     if ok:
-        log.info("%s completed for %s in %ss (attempt %d, %d field(s) changed)",
-                 slug, item_id, took, attempt, len(changed_fields))
+        # A pass-reported skip is not a completion; "diarization completed ... 0 field(s)"
+        # hid a human_edits skip that left a meeting undiarized (2026-12-17).
+        log.info("%s %s for %s in %ss (attempt %d, %d field(s) changed)",
+                 slug, state if state != "skipped" else f"skipped ({failure})", item_id, took,
+                 attempt, len(changed_fields))
     else:
         log.warning("%s %s for %s (attempt %d, rc=%s): %s",
                     slug, failure, item_id, attempt, rc, _first_line(err))
 
+    rerun: list[dict[str, Any]] = []
+    if (rerun_displaced and state == "completed" and not document
+            and isinstance(pass_result, dict) and pass_result.get("body_rebuilt")
+            and "transcript.body" in changed_fields):
+        rerun = _rerun_displaced(item_id, slug, live=live, operator_toggle=operator_toggle)
+
     return {"item_id": item_id, "ep_slug": slug, "version": version,
             "state": state, "command_id": cid, "duration_s": took,
             "returncode": rc, "md_path": str(current_md), "changed_fields": changed_fields,
+            **({"rerun_displaced": rerun} if rerun else {}),
             **({"error": err, "reason_code": failure} if not ok else {})}
+
+
+def _plan_definitions(item_id: str) -> Optional[dict[str, dict[str, Any]]]:
+    """The item's frozen plan definitions, or None when it has no readable plan."""
+    row = ledger.connect().execute(
+        "SELECT definitions FROM processing_plans WHERE item_id=?", (item_id,)).fetchone()
+    if not row:
+        return None
+    try:
+        plan = json.loads(row["definitions"])
+    except (TypeError, ValueError):
+        return None
+    return {s: p for s, p in plan.items() if isinstance(p, dict)} if isinstance(plan, dict) else None
+
+
+def _rerun_displaced(item_id: str, slug: str, *, live: bool, operator_toggle: bool) -> list[dict[str, Any]]:
+    """`slug` rebuilt the body from source: run again every body pass whose edit it erased.
+
+    In the normal walk the rebuilding pass runs first and nothing is displaced. A late
+    retry is different: diarization OOMed, dictionary-correction and voice-id then edited
+    the raw Whisper body, and the retry re-rendered it from the timed ASR. A rebuild
+    erases every earlier body edit whatever the ordering says, and old items ran
+    dictionary-correction and voice-id outside their (older) plan, so this does not
+    walk `after` edges: every OTHER body-mutating pass whose row is `completed` runs
+    again, in plan order (the item's plan over the live registry), under its own frozen
+    definition when the plan names it. Passes that only read the body (title, projects,
+    clipboard) keep their results; speaker labels do not change what they say.
+    """
+    definitions = dict(registry())
+    if not live:
+        definitions.update(_plan_definitions(item_id) or {})
+    states = {row["ep_slug"]: row["state"] for row in ledger.connect().execute(
+        "SELECT ep_slug, state FROM passes WHERE item_id=?", (item_id,)).fetchall()}
+    out = []
+    for other in ordered(definitions):
+        if (other == slug or not definitions[other].get("body_mutation")
+                or states.get(other) != "completed"):
+            continue
+        log.info("%s rebuilt the body of %s; re-running %s, whose edit it displaced", slug, item_id, other)
+        try:
+            out.append(run(item_id, other, live=live, operator_toggle=operator_toggle, rerun_displaced=False))
+        except PassError as exc:
+            log.warning("%s: re-running displaced %s failed before it started: %s", item_id, other,
+                        _first_line(str(exc)))
+            out.append({"item_id": item_id, "ep_slug": other, "state": "failed",
+                        "reason_code": "run_error", "error": str(exc)})
+    return out
 
 
 @serialized

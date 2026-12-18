@@ -598,9 +598,10 @@ def _transcribe_locked(audio: Path, *, item_id: Optional[str] = None,
                 _, body = frontmatter.read(final)
                 processing_s = __import__("time").monotonic() - started
                 ledger.connect().execute(
-                    "UPDATE transcripts SET asr_path=?,body_sha256=?,processing_seconds=?,diarized=?,engine_model=? WHERE item_id=?",
+                    "UPDATE transcripts SET asr_path=?,body_sha256=?,wax_body_sha256=?,processing_seconds=?,"
+                    "diarized=?,engine_model=? WHERE item_id=?",
                     (str(asr_path), hashlib.sha256(body.encode()).hexdigest(),
-                     processing_s, int(bool(meta.get("diarized"))),
+                     hashlib.sha256(body.encode()).hexdigest(), processing_s, int(bool(meta.get("diarized"))),
                      meta.get("model"), item_id),
                 )
                 ledger.set_item_state(item_id, "transcribed", cause="gate_passed",

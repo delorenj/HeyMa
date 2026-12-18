@@ -192,7 +192,8 @@ attribution.
 | Device | **Required and GPU-strict by default**: `WAX_DIARIZATION=1`, `WAX_DIARIZATION_DEVICE=cuda`. Independent of Whisper's device, so an ASR CPU retry cannot move Sortformer off CUDA |
 | Input | The durable timed ASR (`logs/<item>/asr.json`, checked against the item's `source_sha256`). It never repeats Whisper |
 | Output | `diarized: true`, `diarization-requested`, `diarization-device-requested`, `diarization-device` (the proven device, with GPU name) and a replaced body. Requested and actual device are recorded |
-| Human edits | If the body no longer hashes to the stored `body_sha256`, the pass records `skipped`/`human_edits` and leaves the human text |
+| Human edits | If the body hashes to neither the ASR render (`body_sha256`) nor the body Wax last wrote (`wax_body_sha256`, set on every pass `body_replace`; recovered from the newest body-changing transcript snapshot for rows older than the column), the pass records `skipped`/`human_edits` and leaves the human text |
+| Late retry | A retry after an earlier failure (CUDA OOM) usually finds the body already edited by `dictionary-correction` and `voice-id`. That is Wax's text, so the pass re-renders from `asr.json` and returns `body_rebuilt`; the runner then re-runs every other completed body pass (dictionary-correction, voice-id, a summary), in plan order, because a rebuild erases them all. Before 2026-12-17 this skipped as `human_edits` and the note stayed undiarized |
 | Failure | Raises `diarization_failed` (for example CUDA out of memory at Sortformer load). Needs about 3000 MiB free VRAM for Sortformer plus ~1.3 GB for the aligner (an aligner OOM only degrades to interpolation); on 2026-11-05 the 3090 had 7.6 GB free |
 | Doctor proof | `wax doctor` and `doctor.sh` run a **real Sortformer CUDA forward pass**, not an import-only check |
 
