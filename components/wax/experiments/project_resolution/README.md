@@ -29,6 +29,7 @@ uv run python cli.py start --file ~/code/DeLoDocs/Transcripts/<note>.md --rescor
 uv run python cli.py resume <thread-id> --accept soundjangler                       # or --reject / --abstain
 uv run python cli.py retry  <thread-id>                                              # finish a run that died mid-fan-out
 
+uv run python compare.py ~/code/DeLoDocs/Transcripts/<notes>.md > ~/.local/state/wax/pr-compare.json  # before/after, no labels needed
 uv run python labels.py draft --recent 15 > ~/.local/state/wax/pr-labels.yaml     # then fill every gold by hand
 uv run python eval.py --labels ~/.local/state/wax/pr-labels.yaml                   # baseline vs graph on your labels
 ```
@@ -54,6 +55,7 @@ First real case (12/16, `20261215-141617`, `--rescore`): pjangler 0.88 auto-acce
 | `jev_scorer.py` | `JevScorer` (live question wording, one `jev.decide` per window, halve-once on too-large, per-call provenance) and `CachingScorer`. |
 | `live.py` | Read-only bridges to the live pass: its script, the registry candidates with alias hints, the key, and note reading. |
 | `labels.py` | Drafts a hand-label YAML file from recent transcripts. |
+| `compare.py` | Before/after without labels: the note's current tags, the live rule on a fresh score, and the graph's three-way routing on the same score. |
 | `cli.py` | `start` / `show` / `resume` / `retry` against the SQLite checkpoint. |
 
 ## First result (stub scorer, 9 synthetic cases; illustrative only)
