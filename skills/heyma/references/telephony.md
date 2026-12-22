@@ -70,4 +70,4 @@ Require signed raw-body provider ingress; idempotent control receipts; a proven 
 
 Only then add archive-first suppression for **actually blocked** calls: preserve any received audio, verify backup before parking it, and skip ASR/enrichment. Shadow decisions must never use that gate.
 
-Related: [calls](calls.md), [capture](capture.md), [config-and-deploy](config-and-deploy.md).
+Related: [calls](calls.md), [capture](capture.md), [config-and-deploy](config-and-deploy.md). Sending a fax, and the Telnyx account map (keys, number, connections, balance): the `telnyx` skill.
