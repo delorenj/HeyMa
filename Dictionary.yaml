@@ -151,7 +151,7 @@ terms:
   DigitalOcean: {heard: [digital ocean], about: "the cloud host for IntelliForia staging"}
   Cloudflare: {heard: [cloud flare, cloudfare], about: "DNS, tunnels and Workers for the speaker's domains"}
   Vercel: {heard: [versel, versal], about: "a hosting platform"}
-  Tauri: "the Rust desktop app framework"
+  Tauri: {heard: [Tori], about: "the Rust desktop app framework"}
   BlueBubbles: {heard: [blue bubbles], about: "the iMessage bridge server"}
   shadcn: {heard: [shad cn], about: "the UI component library"}
   Zapier: {heard: [zappier], about: "an integration platform"}
