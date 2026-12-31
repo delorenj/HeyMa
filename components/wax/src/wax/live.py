@@ -7,6 +7,7 @@ import select
 import signal
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -19,7 +20,7 @@ RATE = 16000
 FRAME = 1600  # 100 ms
 FLOOR = 300  # frames of recent loudness the room's own level is read from
 LEAD = 3  # frames kept from before the first loud one, so its first sound isn't cut
-CLICK = 3  # a phrase with fewer loud frames than this is a click or a key press
+CLICK = 2  # a phrase with fewer loud frames than this is a click or a key press
 
 
 def _quiet():
@@ -36,7 +37,7 @@ def _decode(path):
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
         return result.stdout
     except (OSError, subprocess.SubprocessError):
-        return b""
+        return None  # ffmpeg never got to it: worth another try
 
 
 def _post(pcm):
@@ -116,9 +117,10 @@ def run(*, follow=False, since=0):
             levels = split._Levels(); levels.feed(frame)
             db = float(levels.result()[0].mean())
             # Every frame counts, loud ones too: a noisy room must raise its own
-            # floor. Speech has enough gaps to keep the tenth percentile low.
+            # floor. Speech has enough gaps to keep the tenth percentile low; the
+            # cap is for a voice that has none.
             recent.append(db)
-            floor = sorted(recent)[len(recent) // 10]
+            floor = min(-40.0, sorted(recent)[len(recent) // 10])
             active = db > max(-50.0, floor + 9.0)
             if active:
                 if not phrase:
@@ -133,22 +135,42 @@ def run(*, follow=False, since=0):
             else:
                 lead.append(frame)
             cursor += FRAME
-            if phrase and (cursor - last_voice >= int(.6 * RATE) or cursor - phrase_start >= 12 * RATE):
+            # Someone who goes on and on is cut at the next breath, not mid-word.
+            quiet, length = cursor - last_voice, cursor - phrase_start
+            if phrase and (quiet >= int(.6 * RATE) or (length >= 8 * RATE and quiet >= 2 * FRAME)
+                           or length >= 15 * RATE):
                 deliver(cursor)
         if flush and phrase:
             deliver(cursor)
+
+    def follow_segments():
+        """Hear whatever the recording's files hold beyond what was already heard."""
+        files = sentinel.segments(current)
+        for p in files:
+            if p.name in completed:
+                continue
+            data = _decode(p)
+            if data is None:
+                return  # in order or not at all
+            n = positions.get(p.name, 0)
+            if len(data) // 2 > n:
+                consume(data[n * 2:])
+                positions[p.name] = len(data) // 2
+            if p != files[-1]:
+                completed.add(p.name)
 
     first = True
     try:
         while not stopped:
             snap = state.stream_state(run_preflight=False)
             rid = snap.get("rid") if snap["state"] == "recording" else None
+            # After a stop the encoder still writes its last words.
+            finalizing = bool(current) and not rid and snap["state"] == "not-ready" and snap.get("rid") == current
             if current and current != rid:
-                for p in sentinel.segments(current):
-                    if p.name in completed:
-                        continue
-                    data = _decode(p); n = positions.get(p.name, 0)
-                    consume(data[n * 2:]); positions[p.name] = len(data) // 2
+                follow_segments()
+                if finalizing and follow and sentinel.segments(current):
+                    time.sleep(.2)
+                    continue
                 consume(b"", flush=True)
                 current = None
             new_state = (bool(rid), rid)
@@ -165,26 +187,27 @@ def run(*, follow=False, since=0):
                 except (KeyError, ValueError, TypeError):
                     started = dt.datetime.now(dt.timezone.utc)
                 last_at = None
-                files = sentinel.segments(rid)
-                data = [(p, _decode(p)) for p in files]
-                total = sum(len(d)//2 for _, d in data)
-                skip = max(0, total - int(since * RATE)) if first else 0
-                cursor = skip
-                for p, d in data:
-                    count = len(d)//2; n = min(skip, count); skip -= n
-                    positions[p.name] = count
-                    consume(d[n*2:])
-                completed.update(p.name for p, _ in data[:-1])
+                cursor = 0
+                files = sentinel.segments(rid) if first else []
+                if files:
+                    # Only as many files as `since` asks for: a recording can be a day long.
+                    want = int(since * RATE)
+                    data = []
+                    while files and (not data or sum(len(d) // 2 for _, d in data) < want):
+                        p = files.pop()
+                        data.insert(0, (p, _decode(p) or b""))
+                    completed.update(p.name for p in files)
+                    # The muxer cuts every file to the same length, so one tells for all.
+                    cursor = len(files) * len(_decode(files[0]) or b"") // 2 if files else 0
+                    skip = max(0, sum(len(d) // 2 for _, d in data) - want)
+                    cursor += skip
+                    for p, d in data:
+                        n = min(skip, len(d) // 2); skip -= n
+                        positions[p.name] = len(d) // 2
+                        consume(d[n * 2:])
+                    completed.update(p.name for p, _ in data[:-1])
             if current:
-                files = sentinel.segments(current)
-                for p in files:
-                    if p.name in completed:
-                        continue
-                    data = _decode(p); n = positions.get(p.name, 0)
-                    if len(data)//2 > n:
-                        consume(data[n*2:]); positions[p.name] = len(data)//2
-                    if p != files[-1]:
-                        completed.add(p.name)
+                follow_segments()
             first = False
             if not follow:
                 consume(b"", flush=True)
