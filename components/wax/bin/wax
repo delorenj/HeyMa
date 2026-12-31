@@ -294,6 +294,7 @@ def _redact(name: str, value: Optional[str], *, is_default: bool = False) -> Opt
 # a config report that omits a variable is worse than none, because it is the
 # omitted one that is misconfigured.
 ENV_SPECS: tuple[tuple[str, str, str], ...] = (
+    ("WAX_LIVE_ASR_URL", "wax/live.py", "http://127.0.0.1:8766/v1/audio/transcriptions"),
     ("WAX_ROOT", "wax/paths.py", str(Path.home() / "HeyMa")),
     ("WAX_AUDIO_ROOT", "wax/paths.py (legacy alias for WAX_ROOT)", "<unset>"),
     ("WAX_VAULT", "wax/paths.py", str(Path.home() / "d" / "Transcripts")),
@@ -3274,6 +3275,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(prog="wax", parents=[common])
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    tap = sub.add_parser("live", help="read live capture phrases as JSON lines", parents=[common])
+    tap.add_argument("--follow", action="store_true", help="wait for and follow captures")
+    tap.add_argument("--since", type=float, default=0, metavar="SECONDS", help="read this many seconds back")
+
     rec = sub.add_parser("rec", help="capture lifecycle", parents=[common]).add_subparsers(dest="sub", required=True)
     s = rec.add_parser("start", parents=[common]); s.add_argument("--label"); s.add_argument("--bitrate", default="32k")
     rec.add_parser("stop", parents=[common]).add_argument("rid", nargs="?")
@@ -3716,6 +3721,12 @@ def main() -> int:
     # Python 3.14's argparse lets a subparser's `--json` default (False) overwrite a leading `wax --json …`;
     # the comment above promises any position, and Holocene spawns `wax --json transcripts browse`.
     J = bool(args.json) or "--json" in sys.argv[1:]
+
+    if args.cmd == "live":
+        if not 0 <= args.since < float("inf"):
+            ap.error("--since must be a finite non-negative number")
+        from wax import live
+        return live.run(follow=args.follow, since=args.since)
 
     if args.cmd == "watch-folders":
         try:

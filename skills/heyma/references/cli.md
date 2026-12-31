@@ -10,6 +10,7 @@ Exit codes: 0 clean, 2 failure or unhealthy where noted, 130 interrupted (Ctrl-C
 
 | Command | What it does |
 |---|---|
+| `wax live [--follow] [--since SECONDS]` | Read live capture phrases as JSON lines; follow waits for recordings, and since starts that many seconds back. Uses the local ASR server; writes no transcripts |
 | `wax rec start [--label L] [--bitrate 32k]` | Begin a capture. Writes the intent sentinel before the first audio byte |
 | `wax rec stop [rid]` | Stop and finalize a capture |
 | `wax rec cancel [rid]` | Discard a capture |

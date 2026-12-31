@@ -54,12 +54,8 @@ def _ffmpeg_argv(source: str, out: Path, rid: str, *, channels: int, rate: int, 
         "--unit", f"wax-{rid}",
         "--",
         "ffmpeg", "-hide_banner", "-loglevel", "info", "-nostats",
-        # Flush every packet to disk instead of filling a ~32 KiB AVIO buffer
-        # first. Measured: without this a SIGKILLed capture leaves a 0-byte
-        # file — the buffer dies with the process. The audio is the
-        # irreplaceable artifact, so we trade a few syscalls per second (at
-        # 32 kbps this is nothing) for a partial that is always current and
-        # therefore always salvageable.
+        # Flush the outer muxer too; the segment's own muxer needs the
+        # segment_format_options below to make the in-flight Ogg readable.
         "-flush_packets", "1",
         "-f", "pulse", "-i", source,
         "-af", "silencedetect=noise=-50dB:d=5",
@@ -71,6 +67,7 @@ def _ffmpeg_argv(source: str, out: Path, rid: str, *, channels: int, rate: int, 
         "-f", "segment",
         "-segment_time", str(paths.SEGMENT_SECONDS),
         "-segment_format", "ogg",
+        "-segment_format_options", "flush_packets=1",
         "-reset_timestamps", "1",
         str(out),
     ]
@@ -261,10 +258,24 @@ def _await_exit(rec: dict[str, Any], timeout: float, *, observe_nonparent: bool 
             if done == pid:
                 return status
         except (ChildProcessError, OSError):
-            if not sentinel.encoder_alive(rec):
-                return exited_status() if observe_nonparent else None
+            pass
         if not sentinel.encoder_alive(rec):
-            return exited_status() if observe_nonparent else None
+            if observe_nonparent:
+                status = exited_status()
+                if status is not None:
+                    return status
+                # /proc/pid/exe disappears during exit before stat becomes a
+                # zombie. Give that transition time to expose the exit status.
+                try:
+                    stat = Path(f"/proc/{pid}/stat").read_text()
+                    fields = stat[stat.rindex(")") + 2:].split()
+                    if (fields[0] != "Z" and str(fields[19]) == str(rec.get("starttime"))
+                            and rec.get("boot_id") == procutil.boot_id()):
+                        time.sleep(0.01)
+                        continue
+                except (OSError, ValueError, IndexError):
+                    pass
+            return None
         time.sleep(0.05)
     raise TimeoutError("encoder did not exit within grace period")
 
