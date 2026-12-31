@@ -54,12 +54,8 @@ def _ffmpeg_argv(source: str, out: Path, rid: str, *, channels: int, rate: int, 
         "--unit", f"wax-{rid}",
         "--",
         "ffmpeg", "-hide_banner", "-loglevel", "info", "-nostats",
-        # Flush every packet to disk instead of filling a ~32 KiB AVIO buffer
-        # first. Measured: without this a SIGKILLed capture leaves a 0-byte
-        # file — the buffer dies with the process. The audio is the
-        # irreplaceable artifact, so we trade a few syscalls per second (at
-        # 32 kbps this is nothing) for a partial that is always current and
-        # therefore always salvageable.
+        # Flush the outer muxer too; the segment's own muxer needs the
+        # segment_format_options below to make the in-flight Ogg readable.
         "-flush_packets", "1",
         "-f", "pulse", "-i", source,
         "-af", "silencedetect=noise=-50dB:d=5",
@@ -71,6 +67,7 @@ def _ffmpeg_argv(source: str, out: Path, rid: str, *, channels: int, rate: int, 
         "-f", "segment",
         "-segment_time", str(paths.SEGMENT_SECONDS),
         "-segment_format", "ogg",
+        "-segment_format_options", "flush_packets=1",
         "-reset_timestamps", "1",
         str(out),
     ]
