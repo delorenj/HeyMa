@@ -1,0 +1,184 @@
+"""Read-only, ephemeral speech tap on the current capture."""
+import datetime as dt
+import io
+import json
+import os
+import select
+import signal
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import wave
+from collections import deque
+
+from . import paths, sentinel, split, state
+
+RATE = 16000
+FRAME = 1600  # 100 ms
+
+
+def _decode(path):
+    # A growing Ogg may end in an incomplete page. ffmpeg still returns all
+    # complete packets before it; neither that nor a vanished file is fatal.
+    try:
+        result = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(path),
+                                 "-vn", "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
+        return result.stdout
+    except (OSError, subprocess.SubprocessError):
+        return b""
+
+
+def _post(pcm):
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setnchannels(1); wav.setsampwidth(2); wav.setframerate(RATE)
+        wav.writeframes(pcm)
+    boundary = "wax-live-phrase-boundary"
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="response_format"\r\n\r\nverbose_json\r\n'
+            f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="phrase.wav"\r\n'
+            'Content-Type: audio/wav\r\n\r\n').encode() + out.getvalue() + f'\r\n--{boundary}--\r\n'.encode()
+    url = os.environ.get("WAX_LIVE_ASR_URL", "http://127.0.0.1:8766/v1/audio/transcriptions")
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
+        raise ValueError("WAX_LIVE_ASR_URL must use local HTTP")
+    request = urllib.request.Request(url, data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return str(json.load(response).get("text") or "").strip()
+
+
+def run(*, follow=False, since=0):
+    stopped = False
+    def stop(_sig, _frame):
+        nonlocal stopped
+        stopped = True
+    old = {s: signal.signal(s, stop) for s in (signal.SIGTERM, signal.SIGINT)}
+    def emit(obj):
+        print(json.dumps(obj, ensure_ascii=False), flush=True)
+    current = None
+    positions = {}
+    completed = set()
+    buffer = b""
+    cursor = 0
+    phrase = []
+    phrase_start = 0
+    last_voice = 0
+    noise = deque(maxlen=100)
+    outage = False
+    started = None
+    last_at = None
+    last_state = None
+
+    def deliver(end):
+        nonlocal phrase, outage, last_at
+        if not phrase:
+            return
+        pcm = b"".join(phrase)
+        phrase = []
+        try:
+            text = _post(pcm)
+            outage = False
+        except (OSError, ValueError, urllib.error.URLError) as exc:
+            if not outage:
+                emit({"type": "error", "message": f"live ASR unavailable: {exc}"})
+                outage = True
+            return
+        if not text:
+            return
+        at = started + dt.timedelta(seconds=end / RATE)
+        if last_at is not None:
+            at = max(at, last_at)
+        last_at = at
+        emit({"type": "speech", "rid": current, "start": round(phrase_start / RATE, 3),
+              "end": round(end / RATE, 3), "at": at.isoformat(timespec="milliseconds").replace("+00:00", "Z"), "text": text})
+
+    def consume(data, flush=False):
+        nonlocal buffer, cursor, phrase_start, last_voice, phrase
+        buffer += data
+        size = FRAME * 2
+        while len(buffer) >= size:
+            frame, buffer = buffer[:size], buffer[size:]
+            # Reuse split's established RMS frame analyzer.
+            levels = split._Levels(); levels.feed(frame)
+            db = float(levels.result()[0].mean())
+            floor = sorted(noise)[len(noise)//5] if noise else -60.0
+            active = db > max(-50.0, floor + 9.0)
+            if not active:
+                noise.append(db)
+            if active:
+                if not phrase:
+                    phrase_start = cursor
+                last_voice = cursor + FRAME
+            if phrase or active:
+                phrase.append(frame)
+            cursor += FRAME
+            if phrase and (cursor - last_voice >= int(.6 * RATE) or cursor - phrase_start >= 12 * RATE):
+                deliver(cursor)
+        if flush and phrase:
+            deliver(cursor)
+
+    first = True
+    try:
+        while not stopped:
+            snap = state.stream_state(run_preflight=False)
+            rid = snap.get("rid") if snap["state"] == "recording" else None
+            if current and current != rid:
+                for p in sentinel.segments(current):
+                    if p.name in completed:
+                        continue
+                    data = _decode(p); n = positions.get(p.name, 0)
+                    consume(data[n * 2:]); positions[p.name] = len(data) // 2
+                consume(b"", flush=True)
+                current = None
+            new_state = (bool(rid), rid)
+            if new_state != last_state:
+                emit({"type": "state", "recording": bool(rid), **({"rid": rid} if rid else {})})
+                last_state = new_state
+            if rid != current and rid:
+                current = rid; positions = {}; completed = set(); buffer = b""; phrase = []; noise.clear()
+                rec = sentinel.read_json(paths.rec_path(rid)) or {}
+                try:
+                    started = dt.datetime.fromisoformat(rec["started_at"].replace("Z", "+00:00"))
+                    if started.tzinfo is None: started = started.replace(tzinfo=dt.timezone.utc)
+                    started = started.astimezone(dt.timezone.utc)
+                except (KeyError, ValueError, TypeError):
+                    started = dt.datetime.now(dt.timezone.utc)
+                last_at = None
+                files = sentinel.segments(rid)
+                data = [(p, _decode(p)) for p in files]
+                total = sum(len(d)//2 for _, d in data)
+                skip = max(0, total - int(since * RATE)) if first else 0
+                cursor = skip
+                for p, d in data:
+                    count = len(d)//2; n = min(skip, count); skip -= n
+                    positions[p.name] = count
+                    consume(d[n*2:])
+                completed.update(p.name for p, _ in data[:-1])
+            if current:
+                files = sentinel.segments(current)
+                for p in files:
+                    if p.name in completed:
+                        continue
+                    data = _decode(p); n = positions.get(p.name, 0)
+                    if len(data)//2 > n:
+                        consume(data[n*2:]); positions[p.name] = len(data)//2
+                    if p != files[-1]:
+                        completed.add(p.name)
+            first = False
+            if not follow:
+                consume(b"", flush=True)
+                break
+            # A closed pipe should end even while no recording produces output.
+            poller = select.poll()
+            poller.register(sys.stdout.fileno(), select.POLLERR | select.POLLHUP)
+            if poller.poll(1000 if current else 2000):
+                break
+        return 0
+    except BrokenPipeError:
+        # Suppress the interpreter's final flush of a broken pipe.
+        sys.stdout = open(os.devnull, "w")
+        return 0
+    finally:
+        for sig, handler in old.items(): signal.signal(sig, handler)

@@ -27,6 +27,10 @@ There is **no `wax reset` command**; older notes that mention one are wrong.
 `wax state` and `wax status` exit 2 when the stream is `error` or
 `error-partial`, which is a capture fault and not a broken CLI.
 
+## Live tap
+
+`wax live [--follow] [--since SECONDS]` reads the active capture without changing it and emits state and transcribed speech as JSON lines. `--follow` waits for captures; without it the command processes the requested lookback and exits. The default lookback is zero. It sends speech to the local server at `WAX_LIVE_ASR_URL` (default `http://127.0.0.1:8766/v1/audio/transcriptions`); results are ephemeral, not the transcript of record. The segment muxer flushes packets during recording, so complete pages of the active segment are readable before it closes. A partial trailing page may not yet decode.
+
 ## The stream state machine
 
 `wax state stream --json` returns `state`, `clause`, `cause_code` and

@@ -3,6 +3,13 @@ bin wax
 about "Control and inspect the Wax recorder"
 flag --json help="Machine-readable output"
 flag --usage-spec help="Print the usage specification"
+cmd live help="Read live capture phrases as JSON lines" {
+    flag --json help="Machine-readable output"
+    flag --follow help="Wait for and follow captures"
+    flag --since help="Read this many seconds back" {
+        arg <SECONDS>
+    }
+}
 cmd rec help="Capture lifecycle" {
     flag --json help="Machine-readable output"
     cmd start help="Start a capture" {

@@ -258,10 +258,24 @@ def _await_exit(rec: dict[str, Any], timeout: float, *, observe_nonparent: bool 
             if done == pid:
                 return status
         except (ChildProcessError, OSError):
-            if not sentinel.encoder_alive(rec):
-                return exited_status() if observe_nonparent else None
+            pass
         if not sentinel.encoder_alive(rec):
-            return exited_status() if observe_nonparent else None
+            if observe_nonparent:
+                status = exited_status()
+                if status is not None:
+                    return status
+                # /proc/pid/exe disappears during exit before stat becomes a
+                # zombie. Give that transition time to expose the exit status.
+                try:
+                    stat = Path(f"/proc/{pid}/stat").read_text()
+                    fields = stat[stat.rindex(")") + 2:].split()
+                    if (fields[0] != "Z" and str(fields[19]) == str(rec.get("starttime"))
+                            and rec.get("boot_id") == procutil.boot_id()):
+                        time.sleep(0.01)
+                        continue
+                except (OSError, ValueError, IndexError):
+                    pass
+            return None
         time.sleep(0.05)
     raise TimeoutError("encoder did not exit within grace period")
 
