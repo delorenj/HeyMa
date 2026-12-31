@@ -17,6 +17,14 @@ from . import paths, sentinel, split, state
 
 RATE = 16000
 FRAME = 1600  # 100 ms
+FLOOR = 300  # frames of recent loudness the room's own level is read from
+LEAD = 3  # frames kept from before the first loud one, so its first sound isn't cut
+CLICK = 3  # a phrase with fewer loud frames than this is a click or a key press
+
+
+def _quiet():
+    """Until a room has been heard for a while, assume it is a quiet one."""
+    return deque([-60.0] * (FLOOR // 10 + 1), maxlen=FLOOR)
 
 
 def _decode(path):
@@ -65,7 +73,9 @@ def run(*, follow=False, since=0):
     phrase = []
     phrase_start = 0
     last_voice = 0
-    noise = deque(maxlen=100)
+    loud = 0
+    recent = _quiet()
+    lead = deque(maxlen=LEAD)
     outage = False
     started = None
     last_at = None
@@ -77,6 +87,8 @@ def run(*, follow=False, since=0):
             return
         pcm = b"".join(phrase)
         phrase = []
+        if loud < CLICK:
+            return
         try:
             text = _post(pcm)
             outage = False
@@ -95,7 +107,7 @@ def run(*, follow=False, since=0):
               "end": round(end / RATE, 3), "at": at.isoformat(timespec="milliseconds").replace("+00:00", "Z"), "text": text})
 
     def consume(data, flush=False):
-        nonlocal buffer, cursor, phrase_start, last_voice, phrase
+        nonlocal buffer, cursor, phrase_start, last_voice, phrase, loud
         buffer += data
         size = FRAME * 2
         while len(buffer) >= size:
@@ -103,16 +115,23 @@ def run(*, follow=False, since=0):
             # Reuse split's established RMS frame analyzer.
             levels = split._Levels(); levels.feed(frame)
             db = float(levels.result()[0].mean())
-            floor = sorted(noise)[len(noise)//5] if noise else -60.0
+            # Every frame counts, loud ones too: a noisy room must raise its own
+            # floor. Speech has enough gaps to keep the tenth percentile low.
+            recent.append(db)
+            floor = sorted(recent)[len(recent) // 10]
             active = db > max(-50.0, floor + 9.0)
-            if not active:
-                noise.append(db)
             if active:
                 if not phrase:
-                    phrase_start = cursor
+                    phrase = list(lead)
+                    phrase_start = cursor - len(lead) * FRAME
+                    loud = 0
+                loud += 1
                 last_voice = cursor + FRAME
             if phrase or active:
                 phrase.append(frame)
+                lead.clear()
+            else:
+                lead.append(frame)
             cursor += FRAME
             if phrase and (cursor - last_voice >= int(.6 * RATE) or cursor - phrase_start >= 12 * RATE):
                 deliver(cursor)
@@ -137,7 +156,7 @@ def run(*, follow=False, since=0):
                 emit({"type": "state", "recording": bool(rid), **({"rid": rid} if rid else {})})
                 last_state = new_state
             if rid != current and rid:
-                current = rid; positions = {}; completed = set(); buffer = b""; phrase = []; noise.clear()
+                current = rid; positions = {}; completed = set(); buffer = b""; phrase = []; recent = _quiet(); lead.clear()
                 rec = sentinel.read_json(paths.rec_path(rid)) or {}
                 try:
                     started = dt.datetime.fromisoformat(rec["started_at"].replace("Z", "+00:00"))
