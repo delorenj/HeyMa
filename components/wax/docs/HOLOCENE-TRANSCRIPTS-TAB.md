@@ -360,6 +360,8 @@ It runs these queries as `ro` with `statement_timeout = 5000`. Rows come from `t
   "tags": ["holocene"],
   "project_ids": ["holocene"],
   "projects": ["Holocene"],
+  "domain_ids": ["product"],
+  "domains": ["Product"],
   "language": "en",
   "diarized": false,
   "audio_available": true,

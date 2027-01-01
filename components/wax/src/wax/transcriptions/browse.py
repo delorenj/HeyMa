@@ -37,7 +37,7 @@ FILED = ("published", "adopted")
 ROW_FIELDS = ("transcript_id", "wax_item_id", "classification", "classification_detail",
               "classification_confidence", "classification_source", "title", "summary", "effective_at",
               "duration_s", "word_count", "speaker_count", "origin", "source_hint", "tags", "project_ids",
-              "projects", "language", "diarized", "audio_available", "harvest")
+              "projects", "domain_ids", "domains", "language", "diarized", "audio_available", "harvest")
 HARVEST_FIELDS = ("state", "run_count", "ticket_count", "item_count", "last_harvested_at")
 TICKET_FIELDS = ("harvest_id", "harvested_at", "item_id", "title", "category", "item_status", "gate_state",
                  "quote", "provider", "board_id", "publish_status", "ticket_ref", "ticket_url", "project_id",
@@ -55,6 +55,7 @@ SELECT t.transcript_id, t.wax_item_id,
        c.display_title, c.summary, t.effective_at,
        coalesce(t.audio_duration_s, t.asr_duration_s, v.fm_audio_duration_s, v.stamped_duration_s),
        c.word_count, c.speaker_count, t.origin, t.audio_source_hint, c.tags, c.project_ids, v.projects,
+       c.domain_ids, v.domains,
        coalesce(t.language, v.fm_language), c.diarized, (t.audio_s3_key IS NOT NULL)
   FROM tx.transcript t
   JOIN tx.transcript_current c USING (transcript_id)
@@ -63,7 +64,7 @@ SELECT t.transcript_id, t.wax_item_id,
 _SELECT_NAMES = ("transcript_id", "wax_item_id", "classification", "classification_detail",
                  "classification_confidence", "classification_source", "title", "summary", "effective_at",
                  "duration_s", "word_count", "speaker_count", "origin", "source_hint", "tags", "project_ids",
-                 "projects", "language", "diarized", "audio_available")
+                 "projects", "domain_ids", "domains", "language", "diarized", "audio_available")
 _FROM_COUNTS = """
   FROM tx.transcript t
   JOIN tx.transcript_current c USING (transcript_id)
@@ -106,10 +107,15 @@ def _confidence(value: Any) -> Optional[float]:
     return round(number, 3) if number is not None else None
 
 
+def _named(ids: Any, names: Any) -> tuple[list[str], list[str]]:
+    """Ids with their index-aligned names; an id without a name is its own name."""
+    ids, names = [str(i) for i in ids or []], list(names or [])
+    return ids, [str(names[i]) if i < len(names) and names[i] else one for i, one in enumerate(ids)]
+
+
 def _row(record: dict[str, Any], harvest_by_id: dict[int, dict[str, Any]]) -> dict[str, Any]:
-    ids = [str(p) for p in record.get("project_ids") or []]
-    names = list(record.get("projects") or [])
-    project_names = [str(names[i]) if i < len(names) and names[i] else pid for i, pid in enumerate(ids)]
+    ids, project_names = _named(record.get("project_ids"), record.get("projects"))
+    domain_ids, domain_names = _named(record.get("domain_ids"), record.get("domains"))
     duration = _num(record.get("duration_s"))
     row = {
         "transcript_id": int(record["transcript_id"]),
@@ -129,6 +135,8 @@ def _row(record: dict[str, Any], harvest_by_id: dict[int, dict[str, Any]]) -> di
         "tags": [str(t) for t in record.get("tags") or []],
         "project_ids": ids,
         "projects": project_names,
+        "domain_ids": domain_ids,
+        "domains": domain_names,
         "language": record.get("language"),
         "diarized": record.get("diarized"),
         "audio_available": bool(record.get("audio_available")),

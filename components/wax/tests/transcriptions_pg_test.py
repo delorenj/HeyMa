@@ -1010,6 +1010,7 @@ class TranscriptionsStoreTest(unittest.TestCase):
                           row["classification_detail"]), ("phone_call", "rule:telnyx", 0.973, None))
         self.assertEqual((row["project_ids"], row["projects"], row["title"]), (["pilot"], ["Pilot"],
                                                                                  "Pharmacy Callback"))
+        self.assertEqual((row["domain_ids"], row["domains"]), (["product", "3d-art"], ["Product", "3D Art"]))
         self.assertEqual(row["harvest"]["state"], "none")
         self.assertEqual(phone["projects"], [{"project_id": "pilot", "name": "Pilot", "count": 1}])
         self.assertEqual([r["transcript_id"] for r in browse.run(project="pilot")["rows"]], [cls.phone_tid])
