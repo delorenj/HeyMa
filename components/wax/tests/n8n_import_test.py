@@ -103,7 +103,7 @@ class N8nImportTest(unittest.TestCase):
             patch.object(passes, "REGISTRY_DIR", self.registry),
             patch.object(pipelines, "PIPELINES_DIR", self.pipes),
             patch.object(passes, "_run_frontmatters", side_effect=_fake_frontmatters),
-            patch.object(events, "emit_ep_command", return_value="command-id"),
+            patch.object(events, "emit_ep_requested", return_value="command-id"),
             patch.object(events, "emit"),
         ]
         for p in self.stack:

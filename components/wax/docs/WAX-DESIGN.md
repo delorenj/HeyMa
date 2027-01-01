@@ -295,24 +295,23 @@ elsewhere — no longer exist on the bus, and would now be rejected by
 | `bloodbank.evt.audio.transcription.started` | event | `transcription_id` (**= item_id**, not `$execution.id`), `item_id`, `sha256`, `s3_key`, `audio_duration_s`, `engine`, `engine_model`, `attempt`, `output_md_path` |
 | `bloodbank.evt.audio.transcription.completed` | event | `item_id`, `md_path`, `audio_duration_s`, `asr_duration_s`, `duration_ratio`, `last_segment_end_s`, `word_count`, `segment_count`, `diarized`, `device_used`, `degraded[]`, `s3_key`, `s3_tagged` |
 | `bloodbank.evt.audio.transcription.failed` | event | `item_id`, `reason_code` (`worker_nonzero`\|`duration_mismatch`\|`no_written_path`\|`empty_transcript`\|`timeout`\|`source_changed`), `audio_duration_s`, `asr_duration_s`, `duration_ratio`, `returncode`, `stderr_tail`, `log_path`, `attempt` |
-| `bloodbank.cmd.audio.task.start` | **command** | `ep_slug`, `item_id`, `md_path`, `attempt`, `pass_version`, `argv` |
-| `bloodbank.evt.audio.task.requested` | **event (mirror)** | `command_id`, `command_subject`, `idempotency_key`, `ep_slug`, `item_id`, `attempt`, `pass_version`, `argv`, `invoked_by` |
+| `bloodbank.evt.audio.task.requested` | event | `command_id`, `idempotency_key`, `ep_slug`, `item_id`, `attempt`, `argv`, `invoked_by` |
 | `bloodbank.evt.audio.task.started` / `.completed` / `.failed` | event | `ep_slug`, `item_id`, `attempt`, `pass_version`, `command_id`, `changed_fields[]`, `duration_s`, `reason_code`, `stderr_tail`, `log_path` |
 | `bloodbank.evt.audio.heartbeat.recorded` | event | `generation`, `stream_state`, `inbox_state`, `pending`, `failed`, `outbox_backlog`, `preflight_ok`, `free_bytes`, `uptime_s` |
 
 **Correlation / causation — how you find the COMMAND that invoked an EP.**
 
-`command_id = uuid5(WAX_NS, "ep:<item_id>:<ep_slug>:<attempt>")` (deterministic). For a root-issued command, `correlationid == command_id` per §11. Wax publishes the command on `bloodbank.cmd.audio.task.start` **and immediately mirrors it** as `bloodbank.evt.audio.task.requested` carrying the same `command_id`, `command_subject`, `idempotency_key` and `argv`. Every subsequent `task.started/completed/failed` sets `correlationid = causationid = command_id`.
+`command_id = uuid5(WAX_NS, "ep:<item_id>:<ep_slug>:<attempt>")` (deterministic). `correlationid == command_id` per §11. Wax runs its own passes, so it publishes no command: until 2027-01-01 it also sent `bloodbank.cmd.audio.task.start`, which nothing consumed (BB-49). The record of the invocation is `bloodbank.evt.audio.task.requested`, which carries `command_id`, `idempotency_key` and `argv`. Every subsequent `task.started/completed/failed` sets `correlationid = causationid = command_id`.
 
 ```bash
 # from any EP event, causationid IS the command_id:
 curl -s 'http://127.0.0.1:8683/events?type=bloodbank.audio.task.completed&limit=1' | jq -r '.events[0].causationid'
 curl -s http://127.0.0.1:8683/sessions/<that-id> | jq '[.events[].type]'
 # -> ["bloodbank.audio.task.requested","...task.started","...task.completed"]
-curl -s http://127.0.0.1:8683/sessions/<that-id> | jq '.events[]|select(.type|endswith("task.requested"))|.data|{command_id,command_subject,argv}'
+curl -s http://127.0.0.1:8683/sessions/<that-id> | jq '.events[]|select(.type|endswith("task.requested"))|.data|{command_id,argv}'
 ```
 
-**The mirror is not optional and here is why (re-measured 2026-08-28, not from docs):** `curl http://127.0.0.1:8683/dapr/subscribe` returns exactly `[{"pubsubname": "bloodbank-pubsub", "topic": "bloodbank.evt.>", "route": "/events/all"}]` — note the topic is the whole event kind, with **no version segment**; the earlier reading of this same endpoint recorded `bloodbank.evt.v1.>` and is superseded. Candystore ingests **events only**: `select kind, count(*) from events group by kind` on `candystore-postgres` returns a single row, `event | 724958`, so 0 command rows out of 724,958. (718,498 of those rows carry historical v1-shaped types from before the rename; new traffic is 4-token.) And `BLOODBANK_COMMANDS` is a **workqueue** stream with `max_age` 1 day. So a raw command is both invisible in Candystore *and* gone in 24 h.
+**Why an event and not a command (re-measured 2026-08-28, not from docs):** `curl http://127.0.0.1:8683/dapr/subscribe` returns exactly `[{"pubsubname": "bloodbank-pubsub", "topic": "bloodbank.evt.>", "route": "/events/all"}]` — note the topic is the whole event kind, with **no version segment**; the earlier reading of this same endpoint recorded `bloodbank.evt.v1.>` and is superseded. Candystore ingests **events only**: `select kind, count(*) from events group by kind` on `candystore-postgres` returns a single row, `event | 724958`, so 0 command rows out of 724,958. (718,498 of those rows carry historical v1-shaped types from before the rename; new traffic is 4-token.) And `BLOODBANK_COMMANDS` is a **workqueue** stream with `max_age` 1 day. So a raw command is both invisible in Candystore *and* gone in 24 h.
 
 **Explicitly rejected:** adding a `bloodbank.cmd.>` Dapr subscription to Candystore. Two independent reasons — `ingest.py`'s `SUBSCRIBE_MODE`/`EXPLICIT_TOPICS` is an XOR between a hardcoded 9-topic list and the wildcard (flipping it silently *stops* ingesting everything else), and pointing a consumer at a **workqueue** stream means Candystore's ack **deletes** each command. The audit viewer would destroy the audit trail. Mirror events, full stop.
 
@@ -622,7 +621,7 @@ Verify: all four defect tests from the table above.
 Verify: `cd /home/delorenj/code/33GOD/bloodbank && mise run smoketest:schemas` passes with **no** `validate.py` edit. Record a clip → `docker logs bloodbank-event-toaster --tail 20` toasts it → `curl -s 'http://127.0.0.1:8683/events?domain=audio&limit=10' | jq '.events[0]|{actor,causationid,project:.summary.project}'` shows `actor` populated and `project=="wax"`. **Outbox proof:** `docker stop bloodbank-nats`, record, assert `select count(*) from outbox where published_at is null` > 0 and tray YELLOW; `docker start`, assert drain to 0 and every event in Candystore in order.
 
 **Phase 8 — EP framework + command mirror.** *(~400 LOC, 1 day)*
-Verify: `wax ep run transcription-enhance <item_id>` → `curl 'http://127.0.0.1:8683/events?type=bloodbank.audio.task.requested&limit=5' | jq '.events[].data|{ep_slug,command_id,command_subject}'` returns the invoking command. Feed that `command_id` to `/sessions/<id>` → `[task.requested, task.started, task.completed]`. **Independence:** make `wikification` exit 1, run `mem-ops` on the same item, assert `select ep_slug,state from passes where item_id=...` shows `wikification=failed` alongside `mem-ops=completed`.
+Verify: `wax ep run transcription-enhance <item_id>` → `curl 'http://127.0.0.1:8683/events?type=bloodbank.audio.task.requested&limit=5' | jq '.events[].data|{ep_slug,command_id}'` returns the invoking command. Feed that `command_id` to `/sessions/<id>` → `[task.requested, task.started, task.completed]`. **Independence:** make `wikification` exit 1, run `mem-ops` on the same item, assert `select ep_slug,state from passes where item_id=...` shows `wikification=failed` alongside `mem-ops=completed`.
 
 **Phase 9 — Hardening + Candystore visibility.** *(~300 LOC, 1 day)*
 Heartbeat, nightly `mc cp ~/HeyMa/var/wax.db delo/recordings/_ledger/`, log rotation, `wax reconcile --rebuild`. Candystore: audio summarizers + FilterBar chips + **rebuild the image** (`docker compose ... build candystore && up -d --force-recreate candystore` — it has no bind mounts).

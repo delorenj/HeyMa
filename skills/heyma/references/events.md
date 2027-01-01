@@ -23,7 +23,7 @@ Read from the live outbox on 2026-11-05 (subjects `bloodbank.evt.audio.*` unless
 | `status.updated` | A state-machine transition |
 | `transcription.completed` | Every planned pass is done (plan-gated, the summary fact) |
 | `transcription.failed` | Item goes `suspect` or `failed` |
-| `task.requested`, `task.started`, `task.completed`, `task.failed`, `task.skipped` | One pass run; paired with `bloodbank.cmd.audio.task.start` |
+| `task.requested`, `task.started`, `task.completed`, `task.failed`, `task.skipped` | One pass run. Wax runs its own passes, so it sends no command |
 | `task.exhausted` | A pass used its attempts. Once per (item, slug, version): the dead-letter signal |
 
 Not emitted anywhere in the code, although WAX-DESIGN lists them: `session.failed`, `session.canceled`, `transcription.started`, `heartbeat.recorded`. Do not subscribe expecting them. `bloodbank.audio.intake.detected` is defined and relayed but currently silent, because its only producer, `ticketable`, is disabled (see [passes/catalog](passes/catalog.md)).

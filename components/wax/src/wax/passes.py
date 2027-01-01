@@ -38,9 +38,9 @@ sibling must not hold ready events hostage to the whole plan.
 
 Traceability: every run mints a DETERMINISTIC command_id
     uuid5(WAX_NS, "ep:<item_id>:<ep_slug>:<attempt>")
-issues `bloodbank.cmd.audio.task.start`, and mirrors it as
-`...task.requested` carrying that same id. Because Candystore ingests events
-only, that mirror is what makes the invoking COMMAND findable at all.
+and records `bloodbank.audio.task.requested` carrying it. Wax runs its own
+passes, so there is no command on the bus; that event is what makes the
+invocation findable in Candystore.
 
 The durable link is **correlationid**, not causationid. Measured: Candystore
 persists [actor, cli, correlationid, data, domain, id, producer, project,
@@ -1390,7 +1390,7 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
     # finishes, with every member's evidence, before the kill below.
     pass_env[provider.PASS_TIMEOUT_ENV] = f"{timeout_s:g}"
 
-    cid = events.emit_ep_command(item_id, slug, argv, attempt)
+    cid = events.emit_ep_requested(item_id, slug, argv, attempt)
     _record(item_id, slug, "running", version=version, attempt=attempt, command_id=cid, definition=ep)
     events.emit("task", "started",
                 {"ep_slug": slug, "item_id": item_id, "attempt": attempt,

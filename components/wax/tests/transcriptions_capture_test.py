@@ -62,8 +62,8 @@ class CaptureHarness(unittest.TestCase):
             patch.object(paths, "DB", self.runtime / "wax.db"), patch.object(paths, "VAR", self.runtime),
             patch.object(paths, "VAULT", self.vault), patch.object(passes, "REGISTRY_DIR", self.registry),
             patch.object(passes, "_run_frontmatters", side_effect=_fake_frontmatters),
-            # One command id per attempt, as events.emit_ep_command mints them (uuid5 over item/slug/attempt).
-            patch.object(events, "emit_ep_command",
+            # One command id per attempt, as events.emit_ep_requested mints them (uuid5 over item/slug/attempt).
+            patch.object(events, "emit_ep_requested",
                          side_effect=lambda item, slug, argv, attempt: str(
                              uuid.uuid5(uuid.NAMESPACE_URL, f"ep:{item}:{slug}:{attempt}"))),
             patch.object(events, "emit"),

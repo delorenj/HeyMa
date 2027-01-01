@@ -84,7 +84,7 @@ class GpuBusyRunnerTest(unittest.TestCase):
         self.stack.enter_context(patch.object(passes, "registry", side_effect=lambda: self.registry))
         self.stack.enter_context(patch.object(passes, "_run_frontmatters"))
         self.stack.enter_context(patch.object(passes, "_capture"))
-        self.stack.enter_context(patch.object(events, "emit_ep_command", return_value="command-id"))
+        self.stack.enter_context(patch.object(events, "emit_ep_requested", return_value="command-id"))
         self.stack.enter_context(patch.object(events, "emit"))
         self.exhausted = self.stack.enter_context(patch.object(passes, "_emit_exhausted", return_value=True))
 

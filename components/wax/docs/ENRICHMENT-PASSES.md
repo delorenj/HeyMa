@@ -221,8 +221,8 @@ raises on definition content.
 The runner holds a per-item lock while the child runs, so a command must not
 shell out to a `wax` command that needs the same item. Each run mints a
 deterministic command id (`uuid5(WAX_NS, "ep:<item>:<slug>:<attempt>")`) and
-issues `bloodbank.cmd.audio.task.start`, mirrored as `task.requested`, then
-`task.started` and `task.completed|failed|skipped`, all correlated on that id. A
+records `task.requested`, then `task.started` and
+`task.completed|failed|skipped`, all correlated on that id. A
 `dependency_failed` gate or a `skip_when` skip issues none of these: no command
 was run.
 

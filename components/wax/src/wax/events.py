@@ -27,11 +27,10 @@ is already in ALLOWED_ENTITIES, so nothing here is blocked on a schema PR.
 NOTE on commands: Candystore subscribes to `bloodbank.evt.>` — the version-free
 wildcard, which catches legacy `evt.v1.*` and current `evt.<domain>.*` alike.
 (An `evt.v1.>` durable is exactly the bug candystore/ingest.py warns about: it
-silently matches nothing once producers drop the version.) The command stream
-is a separate workqueue with a short max_age, so a raw command is invisible in
-Candystore and gone within a day regardless. That is why every command Wax
-issues is ALSO mirrored as `...task.requested` carrying the same command_id —
-that mirror is what makes "find the command that invoked this EP" answerable.
+silently matches nothing once producers drop the version.) Wax issues none:
+waxd runs its own passes, so a command would sit unread on the command stream
+until it expired (BB-49). `...task.requested` is the record that a pass was
+asked for, and its command_id is what makes "what invoked this EP" answerable.
 """
 
 import json
@@ -159,15 +158,12 @@ def command_id_for(item_id: str, ep_slug: str, attempt: int = 1) -> str:
     return str(uuid.uuid5(WAX_NS, f"ep:{item_id}:{ep_slug}:{attempt}"))
 
 
-def emit_ep_command(item_id: str, ep_slug: str, argv: list[str], attempt: int = 1) -> str:
-    """Issue an EP command AND mirror it as an event so Candystore can see it."""
+def emit_ep_requested(item_id: str, ep_slug: str, argv: list[str], attempt: int = 1) -> str:
+    """Record that Wax is about to run an EP. An event, never a command: no one else runs it."""
     cid = command_id_for(item_id, ep_slug, attempt)
-    payload = {"ep_slug": ep_slug, "item_id": item_id, "attempt": attempt, "argv": argv}
-    emit("task", "start", payload, kind="command", command_id=cid, correlationid=cid)
     emit("task", "requested",
-         {**payload, "command_id": cid,
-          "command_subject": "bloodbank.cmd.audio.task.start",
-          "idempotency_key": cid, "invoked_by": "wax"},
+         {"ep_slug": ep_slug, "item_id": item_id, "attempt": attempt, "argv": argv,
+          "command_id": cid, "idempotency_key": cid, "invoked_by": "wax"},
          correlationid=cid, causationid=cid)
     return cid
 

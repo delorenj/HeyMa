@@ -1036,7 +1036,7 @@ class _RealUntitledHarness(_Env):
         for p in (patch.object(passes, "REGISTRY_DIR", registry),
                   patch.object(pipelines, "PIPELINES_DIR", pipes),
                   patch.object(passes, "_run_frontmatters", side_effect=_fake_frontmatters),
-                  patch.object(events, "emit_ep_command", return_value="c"),
+                  patch.object(events, "emit_ep_requested", return_value="c"),
                   patch.object(events, "emit")):
             p.start()
             self.addCleanup(p.stop)

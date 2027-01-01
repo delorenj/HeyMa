@@ -68,7 +68,7 @@ class Fixture(unittest.TestCase):
                                  (self.item, "day/source.ogg", "recordings", audio.stat().st_size,
                                   sentinel.utcnow(), "size+md5"))
         self.stack.enter_context(patch.object(passes, "_run_frontmatters"))
-        self.stack.enter_context(patch.object(events, "emit_ep_command", return_value="command-id"))
+        self.stack.enter_context(patch.object(events, "emit_ep_requested", return_value="command-id"))
         self.stack.enter_context(patch.object(events, "emit"))
         self.stack.enter_context(patch.object(passes, "_capture"))
 

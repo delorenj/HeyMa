@@ -62,7 +62,7 @@ class EnrichmentPassContractTest(unittest.TestCase):
                     patch.object(paths, "VAULT", vault), \
                     patch.object(passes, "REGISTRY_DIR", registry), \
                     patch.object(passes, "_run_frontmatters", side_effect=fake_frontmatters), \
-                    patch.object(events, "emit_ep_command", return_value="command-id"), \
+                    patch.object(events, "emit_ep_requested", return_value="command-id"), \
                     patch.object(events, "emit"):
                 _close_test_connection()
                 try:

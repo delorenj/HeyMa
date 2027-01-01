@@ -144,7 +144,7 @@ pass's own `requires` subgraph completes, with id
 `uuid5(WAX_NS, "ep-event:<item>:<slug>:<type>:<key>")`, not behind slow siblings.
 `transcription.completed` stays plan-gated, one per plan, id
 `uuid5(WAX_NS, "completion:<item>:<plan_id>")`. A **document** run rejects
-`events`. Each run also issues `bloodbank.cmd.audio.task.start` and the
+`events`. Each run also records the
 `task.requested/started/completed|failed|skipped` chain, correlated on
 `uuid5(WAX_NS, "ep:<item>:<slug>:<attempt>")`. Full schemas and relays are in
 [events](../events.md).

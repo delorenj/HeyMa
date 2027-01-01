@@ -42,7 +42,7 @@ class PlanFrozenManualRetryTest(unittest.TestCase):
         self.registry = {"diarization": dict(self.planned)}
         self.stack.enter_context(patch.object(passes, "registry", side_effect=lambda: self.registry))
         self.stack.enter_context(patch.object(passes, "_run_frontmatters"))
-        self.stack.enter_context(patch.object(events, "emit_ep_command", return_value="command-id"))
+        self.stack.enter_context(patch.object(events, "emit_ep_requested", return_value="command-id"))
         self.stack.enter_context(patch.object(events, "emit"))
         self.stack.enter_context(patch.object(finalize, "audio_url", return_value="https://s3.example/a"))
         passes.ensure_plan(self.item)
