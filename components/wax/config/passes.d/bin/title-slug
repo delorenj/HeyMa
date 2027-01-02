@@ -36,6 +36,7 @@ import sys
 import unicodedata
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 from typing import Any, Optional
 
@@ -258,6 +259,7 @@ def _api_request(url: str, *, key: str, model: str, timeout: float,
     headers = {"Authorization": f"Bearer {key}", "User-Agent": "HeyMa-Wax/1.0"}
     if data is not None:
         headers["Content-Type"] = "application/json"
+        headers.update(chat_provider.ledger_headers(url, os.environ.get("WAX_LEDGER_ITEM_ID", "")))
     if "openrouter.ai" in url:
         # OpenRouter attributes spend and rate limits to these. Without them
         # wax's usage is indistinguishable from every other holder of the key.
@@ -473,6 +475,7 @@ def _request_timeout() -> float:
 
 
 def build_result(md: Path, item_id: str = "") -> dict[str, Any]:
+    os.environ["WAX_LEDGER_ITEM_ID"] = item_id if re.fullmatch(r"[A-Za-z0-9_-]{1,120}", item_id) else str(uuid.uuid4())
     fm, body = frontmatter.read(md)
     if not body.strip():
         # An empty DOCUMENT (key `doc-...`) has nothing to title: skip it. An

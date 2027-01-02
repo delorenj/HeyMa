@@ -32,7 +32,9 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+import uuid
 from typing import Any, NamedTuple, Optional
 
 USER_AGENT = "HeyMa-Wax/1.0"
@@ -284,6 +286,13 @@ def transport_error(exc: BaseException, url: str, timeout: Optional[float]) -> P
         return ProviderError(f"{url} answered with a malformed HTTP response ({type(exc).__name__})",
                              "provider_bad_response", detail_code="malformed_response")
     return ProviderError(f"cannot reach {url}: {type(exc).__name__}: {exc}", "provider_unreachable")
+
+
+def ledger_headers(base: str, item_id: str) -> dict[str, str]:
+    """Identify a recording only to the AutomaticAI gateway."""
+    if urllib.parse.urlparse(base).hostname not in {"api.automaticai.io", "api-direct.automaticai.io"}:
+        return {}
+    return {"X-AutomaticAI-Session-Id": item_id if re.fullmatch(r"[A-Za-z0-9_-]{1,120}", item_id) else str(uuid.uuid4())}
 
 
 def post_json(url: str, payload: dict[str, Any], *, key: str, timeout: float,

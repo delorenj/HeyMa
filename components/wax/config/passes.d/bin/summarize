@@ -173,13 +173,14 @@ def summarize(text: str) -> tuple[str, list[str], dict[str, Any]]:
     timeout = provider.env_number("WAX_SUMMARY_REQUEST_TIMEOUT_S", DEFAULT_REQUEST_TIMEOUT_S, minimum=1.0)
     window, omitted = context_window(text)
     user = json.dumps({"document": window}, ensure_ascii=False)
+    ledger = provider.ledger_headers(base, os.environ.get("WAX_LEDGER_ITEM_ID", ""))
 
     def ask(model: str, request_timeout: float) -> provider.Answer:
         origin: dict[str, str] = {}
         answer = provider.chat_json(base=base, model=model, key=key, system=SYSTEM_PROMPT, user=user,
                                     schema=RESULT_SCHEMA, schema_name="document_summary",
                                     max_tokens=MAX_OUTPUT_TOKENS, timeout=request_timeout,
-                                    temperature=0.1, provenance=origin)
+                                    temperature=0.1, provenance=origin, headers=ledger)
         return provider.Answer(normalize(answer), origin)
 
     # A member the key cannot see is skipped (missing_model), never a reason to stop.
@@ -244,6 +245,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print("usage: summarize DOCUMENT.md [ITEM_ID]", file=sys.stderr)
         return 2
     md = Path(args[0]).expanduser()
+    os.environ["WAX_LEDGER_ITEM_ID"] = args[1] if len(args) > 1 else ""
     if not md.is_file():
         return provider.fail("run_error", f"not a document file: {md}")
     try:
