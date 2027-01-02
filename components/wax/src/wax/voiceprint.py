@@ -383,6 +383,29 @@ def fingerprint_item(spec: dict, embedder: "Embedder | None" = None) -> dict:
     return out
 
 
+def window_embeddings(spec: dict, embedder: "Embedder | None" = None) -> dict[str, list[list[float]]]:
+    """Every speech window of each region, embedded: who is anywhere on this recording, before
+    anyone has split it into speakers (the venv's half of `wax.privacy`).
+
+    spec: {"audio", "regions" (as fingerprint_item), "device", "limit": windows per region}
+    """
+    import librosa
+
+    embedder = embedder or Embedder(spec["device"])
+    regions = spec["regions"]
+    stereo = any(r.get("channel") is not None for r in regions.values())
+    signal, _ = librosa.load(spec["audio"], sr=SAMPLE_RATE, mono=not stereo)
+    out = {}
+    for label, region in regions.items():
+        channel = region.get("channel")
+        track = signal if signal.ndim == 1 else (signal[channel] if channel is not None else signal.mean(axis=0))
+        limit = track.shape[-1] / SAMPLE_RATE
+        spans = spread(windows([(a, min(b, limit)) for a, b in region["spans"] if a < limit]), spec["limit"])
+        emb, _, _ = embedder.embed(track, spans)
+        out[label] = [[float(x) for x in e] for e in emb]
+    return out
+
+
 def _slug(label: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "-", label).strip("-") or "speaker"
 

@@ -729,6 +729,19 @@ cmd voices help="The voice registry: who the voice-id pass has heard, and naming
         arg <VOICE> help="Voice id (or a unique prefix) or current name"
         arg <NAME> help="Who it is, as it should appear in transcripts"
     }
+    cmd enroll help="Register a named voice from one speaker of a processed recording (no quote, no clip)" {
+        flag --json help="Machine-readable output"
+        arg <NAME> help="Who it is"
+        arg <ITEM> help="The recording's item id"
+        arg <LABEL> help="The speaker label in it, e.g. 'Speaker 2'"
+    }
+    cmd private help="Which outside AI may see recordings with this voice; no arguments lists the rules" {
+        flag --json help="Machine-readable output"
+        arg "[VOICE]" required=#false help="Voice id (or a unique prefix) or name"
+        arg "[RULE]" required=#false help="none: no outside AI (default); deepinfra: DeepInfra only; normal: remove the rule" {
+            choices "none" "deepinfra" "normal"
+        }
+    }
     cmd merge help="The same person registered twice: fold one voice into another" {
         flag --json help="Machine-readable output"
         arg <KEEP> help="The voice to keep"

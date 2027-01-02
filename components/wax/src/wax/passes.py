@@ -69,7 +69,7 @@ import yaml
 import tempfile
 from functools import wraps
 
-from . import archive, component, events, fence, frontmatter, gpu, ledger, operations, paths, provider, rename, sentinel
+from . import archive, component, events, fence, frontmatter, gpu, ledger, operations, paths, privacy, provider, rename, sentinel
 from . import settings as operator_settings
 
 log = logging.getLogger("wax." + __name__.rsplit(".", 1)[-1])
@@ -1328,6 +1328,13 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
                     skip_reason = "condition_unmet"
                     skip_detail = failure
                     break
+    gate = privacy.RUN
+    if not skip_reason:
+        # A private voice on the recording: no outside AI, or only the route its rule names. Read live
+        # (never from the frozen plan), so a rule holds for every plan already minted.
+        gate = privacy.gate(item_id, slug, md, document=document)
+        if gate.action == "skip":
+            skip_reason, skip_detail = privacy.SKIPPED, gate.detail
     if skip_reason:
         _record(item_id, slug, "skipped", version=int(ep["version"]), attempt=attempt,
                 reason_code=skip_reason, detail=skip_detail,
@@ -1349,29 +1356,34 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
     version = int(ep.get("version") or 1)
     need = ep.get("gpu_min_free_mib")
     free = gpu.free_mib() if need else None
-    if need and free is not None and free < int(need):
+    held = None
+    if gate.action == "fail":
+        held = (privacy.CHECK_FAILED, gate.detail)
+    elif need and free is not None and free < int(need):
         # Do not load a model into a card someone else has filled: that only
-        # OOMs here, or squeezes their job into one. Same shape as the
-        # dependency gate: a real attempt, recorded and noted, no command issued.
-        detail = f"GPU busy: {free} MiB free, this pass needs {int(need)} MiB; the sweep retries"
+        # OOMs here, or squeezes their job into one.
+        held = (gpu.GPU_BUSY, f"GPU busy: {free} MiB free, this pass needs {int(need)} MiB; the sweep retries")
+    if held:
+        # Same shape as the dependency gate: a real attempt, recorded and noted, no command issued.
+        held_code, detail = held
         _record(item_id, slug, "failed", version=version, attempt=attempt,
-                detail=detail, reason_code=gpu.GPU_BUSY, definition=ep)
+                detail=detail, reason_code=held_code, definition=ep)
         try:
             _write_pass_note(md, item_id, slug, {
                 "state": "failed", "at": sentinel.utcnow(), "version": version,
-                "attempt": attempt, "reason_code": gpu.GPU_BUSY, "detail": detail,
+                "attempt": attempt, "reason_code": held_code, "detail": detail,
             })
         except OSError:
             pass
         _capture(item_id, slug, kind="pass_run", state="failed", md_path=md, pass_version=version,
-                 attempt=attempt, command_id=None, reason_code=gpu.GPU_BUSY, detail=detail,
+                 attempt=attempt, command_id=None, reason_code=held_code, detail=detail,
                  definition=ep, pass_result=None, changed_fields=[], duration_s=None)
-        if attempt >= attempt_bound(gpu.GPU_BUSY):
+        if attempt >= attempt_bound(held_code):
             _emit_exhausted(item_id, slug, version=version, attempt=attempt,
-                            reason_code=gpu.GPU_BUSY, detail=detail, command_id=None)
-        log.warning("%s gpu_busy for %s (attempt %d): %s", slug, item_id, attempt, detail)
+                            reason_code=held_code, detail=detail, command_id=None)
+        log.warning("%s %s for %s (attempt %d): %s", slug, held_code, item_id, attempt, detail)
         return {"item_id": item_id, "ep_slug": slug, "version": version, "state": "failed",
-                "attempt": attempt, "reason_code": gpu.GPU_BUSY, "error": detail}
+                "attempt": attempt, "reason_code": held_code, "error": detail}
     # A frozen plan names the executable by path, so the bytes can move on after
     # it was minted. The ledger keeps the plan's definition_id (finalize matches
     # on it); task.started carries the hash that actually ran, and a mismatch is
@@ -1381,10 +1393,13 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
         log.warning("%s: %s changed since this definition was frozen (%s, now %s); "
                     "task.started records the executed hash", slug, argv[0],
                     str(ep["command_sha256"])[:12], executed_sha256[:12])
-    timeout_s = float(ep.get("timeout_s") or DEFAULT_TIMEOUT_S)
+    timeout_s = max(float(ep.get("timeout_s") or DEFAULT_TIMEOUT_S), gate.min_timeout_s)
     pass_env = dict(os.environ)
     for key, value in (ep.get("env") or {}).items():
         pass_env[str(key)] = _expand(value, item_id=item_id, md=md)
+    for key in gate.drop:
+        pass_env.pop(key, None)
+    pass_env.update(gate.env)
     # The timeout this runner enforces, after the env block so no YAML can
     # misstate it: a chat pass budgets its whole model chain against it and
     # finishes, with every member's evidence, before the kill below.
@@ -1451,7 +1466,7 @@ def run(item_id: str, slug: str, *, attempt: Optional[int] = None,
         if ledger.fence_of(item_id) is not None:
             return _drop_late_result(item_id, slug, version, attempt, ep)
         ok, rc, reason_code = False, None, "timeout"
-        err = f"timeout after {ep.get('timeout_s')}s"
+        err = f"timeout after {timeout_s:g}s"
     except OSError as e:
         if ledger.fence_of(item_id) is not None:
             return _drop_late_result(item_id, slug, version, attempt, ep)

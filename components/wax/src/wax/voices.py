@@ -201,6 +201,37 @@ def register(conn, *, item_id: str, label: str, domain: str, seconds: float, vec
     return voice
 
 
+def enroll(conn, *, name: str, item_id: str, label: str) -> Voice:
+    """Register a named voice from a fingerprint already on file: one speaker of one recording.
+
+    The note says who it is and nothing that was said: no quote, no clip.
+    """
+    with locked():
+        row = conn.execute("SELECT * FROM voice_sightings WHERE item_id=? AND (label=? OR rendered=?) AND model=?",
+                           (item_id, label, label, voiceprint.MODEL_NAME)).fetchone()
+        if row is None or row["vec"] is None:
+            raise ValueError(f"no fingerprint on file for {label!r} in {item_id}")
+        if row["voice_id"]:
+            raise ValueError(f"{label!r} in {item_id} is already {row['voice_id']}; name that voice instead")
+        if resolve(conn, name):
+            raise ValueError(f"there is already a voice named {name!r}")
+        voice_id = new_voice_id(conn)
+        note = "\n".join(["---", f"voice-id: {voice_id}", f"name: {_yaml_str(name)}", "relationship: ",
+                          f"status: {STATUS_NAMED}", f"registered: {now()[:10]}", "tags: [voice]", "---", "",
+                          f"# {name} (`{voice_id}`)", ""])
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            voice = register(conn, item_id=item_id, label=row["label"], domain=row["domain"], seconds=row["seconds"],
+                             vec=from_blob(row["vec"]), name=name, note=note, voice_id=voice_id)
+            conn.execute("UPDATE voice_sightings SET voice_id=? WHERE item_id=? AND label=?",
+                         (voice_id, item_id, row["label"]))
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+    return voice
+
+
 def record_sighting(conn, *, item_id: str, label: str, rendered: str, voice_id: str | None, verdict: str,
                     score: float | None, runner_up: float | None, domain: str, seconds: float,
                     vec: np.ndarray | None, turns: list[str] | None = None) -> None:
@@ -369,6 +400,8 @@ def merge(conn, keep: str, drop: str) -> int:
     restore its bytes and roll back the transaction while holding the registry lock.
     A lost COMMIT acknowledgement is reported as uncertain, not rolled back blindly.
     """
+    from . import privacy
+
     if keep == drop:
         raise ValueError("a voice cannot be merged into itself")
     with locked():
@@ -387,6 +420,10 @@ def merge(conn, keep: str, drop: str) -> int:
             if not note.is_file():
                 raise FileNotFoundError(f"dropped voice note is missing: {note}")
             original = note.read_bytes()
+            # A private voice stays private under either id. First, so a failed merge leaves too strict a rule, never none.
+            rules = [privacy.rule_of(rows[v]["note_path"]) for v in (keep, drop)]
+            if privacy.strictest(rules) != rules[0]:
+                frontmatter.merge(Path(rows[keep]["note_path"]), {privacy.NOTE_KEY: privacy.strictest(rules)})
             moved = conn.execute("UPDATE voice_sightings SET voice_id=? WHERE voice_id=?", (keep, drop)).rowcount
             conn.execute("INSERT OR IGNORE INTO voice_exemplars SELECT ?, item_id, label, domain, seconds, vec, "
                          "added_at FROM voice_exemplars WHERE voice_id=?", (keep, drop))

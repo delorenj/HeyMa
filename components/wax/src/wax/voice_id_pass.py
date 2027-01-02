@@ -38,7 +38,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import component, frontmatter, ledger, paths, provider, sanity, voice_context, voiceprint, voices
+from . import component, frontmatter, ledger, paths, privacy, provider, sanity, voice_context, voiceprint, voices
 
 WHOLE = "(whole recording)"
 
@@ -284,7 +284,11 @@ def _context(fm: dict, body: str, order: list[str], prints: dict, regions: dict,
     and says so in the evidence: the voice's own verdict stands."""
     if not settings.enabled:
         return {}, {}
-    names = {vid: (v.name if v.status != voices.STATUS_IGNORE else None) for vid, v in registry.items()}
+    # A private voice is never put to the context either: the question would carry its name and the
+    # titles of its recordings. Its own recordings are settled by the voice alone.
+    private = privacy.private_voices(conn)
+    names = {vid: (v.name if v.status != voices.STATUS_IGNORE and vid not in private else None)
+             for vid, v in registry.items()}
     exemplars = {vid: v.exemplars for vid, v in registry.items()}
     pending: dict[str, list[voice_context.Candidate]] = {}
     shown: dict[str, str] = {}

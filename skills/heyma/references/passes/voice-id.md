@@ -213,6 +213,40 @@ notification and one ntfy (`~/.local/bin/ntfy-alert`, topic `infra` unless
 `WAX_VOICE_NTFY_URL`), never per speaker. `WAX_VOICE_NOTIFY=0` silences both;
 the test suites pin it off.
 
+## Private voices: who may not go to our usual outside AI
+
+A voice can carry a rule in its note, `outside-ai:` (`wax voices private <voice> none|deepinfra|normal`).
+Added 2027-01-02. Code: `components/wax/src/wax/privacy.py`; tests: `tests/privacy_test.py`.
+
+| Rule | A recording with this voice |
+|---|---|
+| `none` | No outside AI at all. `classification`, `dictionary-correction`, `project-extraction`, `domain-extraction`, `title-slug`, `summarize` and `ticketable` are `skipped` (`private_voice`); `voice-id` runs without its Jev question. ASR, speakers, clipboard and the stamp are local and still run. The note keeps its timestamp name |
+| `deepinfra` | Those passes run against one route only, `config/private-route.json` (no fallbacks, no house keys). The Jev passes ask the same questions of that chat model (`jev.decide` with a `chat+https://...` URL); their bars were measured on Jev, so expect rougher sorting. Without a `key_op` in that file nothing is sent |
+| `normal` or absent | The usual routes |
+
+**When it is decided.** `passes.run` asks `privacy.gate` before any pass that can send words out. The
+first one (`classification`, before speakers are split) embeds up to 120 windows per channel on this
+machine and compares them with the private voices only: mean of the three best windows at least 0.50, or
+0.38 against a voice known only on the other channel. A contact name from the call log and a later
+`voice-id` match count too. The answer is kept in `var/wax.db` `item_privacy` and the recording's note is
+stamped `outside-ai:`, which also covers the note when it is later run as a document. About 10 s, once per
+recording, and nothing at all while no voice has a rule.
+
+- **Live, not frozen.** The rule is read at run time, so it covers plans already minted. Changing it
+  applies to the next pass of every recording; it does not redo finished ones.
+- **Fails closed.** A check that cannot run fails the pass (`privacy_check_failed`, retried by the
+  sweep). A new pass must be listed in `privacy.OUTSIDE`; until then it is skipped on private recordings.
+- **Two private voices**: the stricter rule wins. A merge keeps the stricter rule.
+- **Other recordings**: a private voice is never offered to the context step, which would send its name.
+- **Enroll someone already recorded** with `wax voices enroll "<name>" <item> "<label>"`: it uses the
+  fingerprint on file and writes a note with no quote and no clip.
+- **Not covered**: the note still goes where the vault goes (the DeLoDocs remote), and a person or agent
+  who opens the transcript sends it wherever that agent's model runs.
+
+Measured 2027-01-02: one voice on two recordings three weeks apart scored 0.82 on both (each against the
+other's fingerprint); 88 recordings of other people reached at most 0.44, calls 0.29. Nobody was wrongly
+held. The phone bar (0.38) is reasoned from the cross-channel scores above, not measured.
+
 ## Commands
 
 | Command | Does |
@@ -220,6 +254,8 @@ the test suites pin it off.
 | `wax voices list [--json]` | Every voice, most heard first; how many are waiting for a name |
 | `wax voices show <voice>` | One voice (id, id prefix or name) and every sighting |
 | `wax voices name <voice> <name> [--no-sync]` | Name it (note and cache), merge namesakes, then relabel its transcripts |
+| `wax voices enroll <name> <item> <label>` | Register a named voice from one speaker of a processed recording; no quote, no clip |
+| `wax voices private [<voice> [none\|deepinfra\|normal]]` | Set which outside AI may see recordings with this voice; no arguments lists the rules |
 | `wax voices merge <keep> <drop>` | The same person registered twice: sightings and exemplars move to `keep`; `drop`'s note is marked `merged` (nothing deleted). If the note write fails, the registry rolls back; retry once the note is writable. If note restoration itself fails, stop and inspect the reported note and registry before retrying |
 | `wax voices tui [--no-sync] [--no-play]` | Full-screen naming and merging with audio (below); the same `set_name`, `merge_namesakes` and `merge` as `name` and `merge` |
 | `wax voices sync [--dry-run]` | Merge namesakes, then rerun `voice-id --live` on stale turns and links, including unaliased `[[voice-id]]` links and links to merged-away IDs whose shown name already matches the survivor |

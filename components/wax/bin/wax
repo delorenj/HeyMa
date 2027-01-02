@@ -3063,6 +3063,40 @@ def voices_command(args, J: bool) -> int:
         if args.no_sync:
             return 0
         return 1 if relabel(voices.needs_relabel(conn)) else 0
+    if args.sub == "enroll":
+        try:
+            voice = voices.enroll(conn, name=args.name, item_id=args.item, label=args.label)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(f"{voice.voice_id} is {args.name}, from {args.label} in {args.item}")
+        return 0
+    if args.sub == "private":
+        from wax import privacy
+
+        if args.voice is None:
+            rows = [{"voice_id": vid, "name": v.name, "outside_ai": rule, "fingerprints": len(v.exemplars)}
+                    for vid, (v, rule) in sorted(privacy.private_voices(conn).items())]
+            if J:
+                _emit(rows, True)
+                return 0
+            for r in rows:
+                print(f"  {r['voice_id']}  {(r['name'] or '—'):<22}{r['outside_ai']:<11}{r['fingerprints']} fingerprint(s)")
+            print(f"{len(rows)} private voice(s)")
+            return 0
+        voice = find(args.voice)
+        if voice is None:
+            return 1
+        try:
+            privacy.set_rule(conn, voice["voice_id"], None if args.rule == "normal" else args.rule)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(f"{voice['name'] or voice['voice_id']}: " + {
+            "none": "no outside AI on any recording with this voice",
+            "deepinfra": "recordings with this voice use DeepInfra only",
+            "normal": "no rule; the usual outside AI routes"}[args.rule])
+        return 0
     if args.sub == "merge":
         keep, drop = find(args.keep), find(args.drop)
         if keep is None or drop is None:
@@ -3675,6 +3709,16 @@ def main() -> int:
     von.add_argument("voice", help="voice id (or a unique prefix) or current name")
     von.add_argument("name", help="who it is, as it should appear in transcripts")
     von.add_argument("--no-sync", action="store_true", help="do not relabel transcripts now")
+    voe = vo_.add_parser("enroll", parents=[common],
+                         help="register a named voice from one speaker of a processed recording (no quote, no clip)")
+    voe.add_argument("name", help="who it is")
+    voe.add_argument("item", help="the recording's item id")
+    voe.add_argument("label", help="the speaker label in it, e.g. 'Speaker 2'")
+    vop = vo_.add_parser("private", parents=[common],
+                         help="which outside AI may see recordings with this voice; no arguments lists the rules")
+    vop.add_argument("voice", nargs="?", help="voice id (or a unique prefix) or name")
+    vop.add_argument("rule", nargs="?", choices=("none", "deepinfra", "normal"), default="none",
+                     help="none: no outside AI (default); deepinfra: DeepInfra only; normal: remove the rule")
     vom = vo_.add_parser("merge", parents=[common], help="the same person registered twice: fold one voice into another")
     vom.add_argument("keep", help="the voice to keep")
     vom.add_argument("drop", help="the voice folded into it (its note is marked merged, never deleted)")

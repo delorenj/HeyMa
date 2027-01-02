@@ -31,6 +31,10 @@ the pass is in the post-transcription flow, `manual` when it runs only by name
 | `transcription-enhance` | no | manual | 1 | none declared | none | none (placeholder) | nothing |
 | `wikification` | no | manual | 1 | none declared | none | none (placeholder) | nothing |
 
+On a recording with a private voice the model column does not apply: the pass is skipped or uses the one
+route that voice allows ([voice-id, private voices](voice-id.md#private-voices-who-may-not-go-to-our-usual-outside-ai)).
+A new pass must say what it sends out in `privacy.OUTSIDE`.
+
 The four placeholders are registered stubs ("TODO, write the script then flip
 `enabled`"); they have no `version` key (default 1), no capabilities and no
 executable under `passes.d/bin/`.
