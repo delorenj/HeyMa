@@ -40,7 +40,7 @@ terms:
   Candybar: {heard: [candy bar, candy-bar], about: "the 33GOD single recurring-schedule clock and desktop app (not the snack)"}
   Candystore: {heard: [candy store, candy-store], about: "the 33GOD event and audit store"}
   Holocene: {heard: [hollow scene, holo scene, holiseen], about: "the 33GOD control-plane dashboard"}
-  Hindsight: "the agent project-memory service (api.hs.delo.sh)"
+  Hindsight: "the agent project-memory service (api-hs.delo.sh)"
   Hermes: "the agent runtime and gateway"
   Momo: "the human-driven project-manager agent"
   Flume: "the original 33GOD agent delegation component"
