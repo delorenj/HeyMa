@@ -2,6 +2,6 @@
   "deepinfra": {
     "api_base": "https://api.deepinfra.com/v1/openai",
     "model": "zai-org/GLM-5.3-Flash",
-    "key_op": ""
+    "key_op": "op://DeLoSecrets/6htjt9ytwfok75nqulkibb2dq0/credential"
   }
 }
